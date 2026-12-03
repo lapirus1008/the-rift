@@ -3,6 +3,8 @@ import { STAGES } from '../data/stages';
 import { load, clearedStage, bagValid } from '../core/save';
 import { W, H, C, txt, button, panel, toast, starsText } from '../ui/theme';
 import { texKey } from './BootScene';
+import { RARITY_COLOR } from '../data/units';
+import { SUMMON_COST_1 } from '../core/gacha';
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -17,8 +19,9 @@ export class MenuScene extends Phaser.Scene {
     txt(this, W / 2, 262, '균열 스택', 32, C.accent, true);
     this.tweens.add({ targets: title, y: 182, yoyo: true, repeat: -1, duration: 1400, ease: 'Sine.inOut' });
 
-    panel(this, W / 2, 335, 260, 56);
-    txt(this, W / 2, 335, `골드  ${save.gold}`, 26, C.gold, true);
+    panel(this, W / 2, 335, 440, 56);
+    txt(this, W / 2 - 100, 335, `골드 ${save.gold}`, 26, C.gold, true);
+    txt(this, W / 2 + 100, 335, `보석 ${save.gems}`, 26, RARITY_COLOR.rare, true);
 
     // 현재 가방 미리보기
     panel(this, W / 2, 445, 640, 130);
@@ -40,6 +43,18 @@ export class MenuScene extends Phaser.Scene {
       b.setEnabled(!locked);
     });
 
-    button(this, W / 2, 1160, 400, 90, '가방 편성', () => this.scene.start('BagEdit'), 0x3d6b4a, 32);
+    button(this, W / 2 - 150, 1160, 270, 96, '가방 편성', () => this.scene.start('BagEdit'), 0x3d6b4a, 30);
+
+    // 소환 버튼: 전설 용사가 버튼 위에서 반짝이며 유혹
+    const sx = W / 2 + 150;
+    const glow = this.add.image(sx, 1160, 'orb').setTint(RARITY_COLOR.legend).setScale(9, 4.5).setAlpha(0.5);
+    this.tweens.add({ targets: glow, alpha: 0.15, yoyo: true, repeat: -1, duration: 800 });
+    button(this, sx, 1160, 270, 96, '용사 소환', () => this.scene.start('Summon'), 0x7a4a1a, 30);
+    const peek = this.add.image(sx + 112, 1100, texKey('dragon')).setDisplaySize(72, 72);
+    this.tweens.add({ targets: peek, y: 1092, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.inOut' });
+    if (save.gems >= SUMMON_COST_1) {
+      const badge = txt(this, sx - 112, 1110, '소환 가능!', 18, C.good, true);
+      this.tweens.add({ targets: badge, scale: 1.15, yoyo: true, repeat: -1, duration: 500 });
+    }
   }
 }

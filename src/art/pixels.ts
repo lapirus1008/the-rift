@@ -264,6 +264,18 @@ export const SPRITES: Record<string, string[]> = {
   ],
 };
 
+/** 기존 도트를 색만 바꿔 새 용사 임시 그림을 만든다 (드리미나 그림이 오기 전까지) */
+function recolor(base: string[], map: Record<string, string>): string[] {
+  return base.map((row) => [...row].map((ch) => map[ch] ?? ch).join(''));
+}
+
+SPRITES.guard = recolor(SPRITES.knight, { a: 'y', A: 'O', b: 'r', y: 'w' });
+SPRITES.sniper = recolor(SPRITES.archer, { g: 'A', G: 'k', o: 'h' });
+SPRITES.twin = recolor(SPRITES.spear, { r: 'c', A: 'b', o: 'a' });
+SPRITES.oracle = recolor(SPRITES.mage, { p: 'b', P: 'c', c: 'y', y: 'w' });
+SPRITES.riftchild = recolor(SPRITES.priest, { w: 'P', y: 'c', o: 'p' });
+SPRITES.dragon = recolor(SPRITES.knight, { a: 'r', A: 'R', b: 'O', y: 'y', w: 'O' });
+
 /** 16x16 문자열 → 캔버스 (scale 배 확대, 최근접 보간) */
 export function renderSprite(rows: string[], scale = 4): HTMLCanvasElement {
   const size = 16;

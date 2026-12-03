@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { Bag, shuffle } from '../core/Bag';
 import { Board, Stackable } from '../core/Board';
-import { load, persist } from '../core/save';
-import { UNITS, UnitDef, starMul, levelMul } from '../data/units';
+import { load, persist, awakenOf } from '../core/save';
+import { UNITS, UnitDef, starMul, levelMul, awakenMul, RARITY_COLOR } from '../data/units';
 import { ENEMIES, EnemyDef } from '../data/enemies';
 import { STAGES, StageDef } from '../data/stages';
 import { W, H, C, txt, button, panel, toast, starsText, hex } from '../ui/theme';
@@ -19,6 +19,10 @@ const HUD_H = 96;
 const SPAWN_Y = 120;
 const PANEL_TOP = 1062;
 const UNIT_SIZE = 92;
+/** 용사 몸통 반경(px) — 적은 이 원을 피해 돌아간다 */
+const HERO_R = 40;
+/** 근접 적이 용사를 발견하고 달려드는 거리 */
+const AGGRO = 190;
 
 const laneX = (c: number) => CELL_W * (c + 0.5);
 const cellY = (r: number) => BOARD_BOTTOM - (r + 0.5) * CELL_H;
@@ -46,15 +50,25 @@ interface EnemyRt {
   hp: number;
   maxHp: number;
   atk: number;
-  lane: number;
   x: number;
   y: number;
+  /** 목표가 없을 때 향하는 가로 위치 (계속 흔들림 → 자유롭게 돌아다니는 느낌) */
+  homeX: number;
+  target?: UnitRt;
   cd: number;
   slow: number;
   dead: boolean;
+  seed: number;
   view: Phaser.GameObjects.Container;
   img: Phaser.GameObjects.Image;
   bar: Phaser.GameObjects.Graphics;
+}
+
+interface Pos {
+  x: number;
+  y: number;
+  col: number;
+  row: number;
 }
 
 export class BattleScene extends Phaser.Scene {
@@ -63,6 +77,7 @@ export class BattleScene extends Phaser.Scene {
   private bag!: Bag<string>;
   private units: UnitRt[] = [];
   private enemies: EnemyRt[] = [];
+  private pos = new Map<UnitRt, Pos>();
   private uidSeq = 0;
 
   private phase: Phase = 'intro';
@@ -77,11 +92,11 @@ export class BattleScene extends Phaser.Scene {
   private holdUsed = false;
   private drawsLeft = 0;
   private placeTimer = 0;
+  private placeTimeMax = 0;
   private hoverCol = -1;
 
   // 전투 상태
-  private spawnQueue: { id: string; lane: number }[] = [];
-  private lanePreview?: Phaser.GameObjects.Container;
+  private spawnQueue: { id: string; x: number }[] = [];
   private spawnTimer = 0;
 
   // UI
@@ -103,6 +118,8 @@ export class BattleScene extends Phaser.Scene {
   private discardBtn!: ReturnType<typeof button>;
   private speedBtn!: ReturnType<typeof button>;
   private fightInfo!: Phaser.GameObjects.Text;
+  private wavePreview?: Phaser.GameObjects.Container;
+  private pauseLayer?: Phaser.GameObjects.Container;
 
   constructor() {
     super('Battle');
@@ -111,9 +128,11 @@ export class BattleScene extends Phaser.Scene {
   init(data: { stageId: number }) {
     this.stage = STAGES.find((s) => s.id === data.stageId) ?? STAGES[0];
     this.board = new Board<UnitRt>(COLS, ROWS);
+    this.board.wildcards.add('riftchild');
     this.bag = new Bag(load().bag);
     this.units = [];
     this.enemies = [];
+    this.pos = new Map();
     this.phase = 'intro';
     this.waveIdx = 0;
     this.baseHp = this.stage.baseHp;
@@ -149,16 +168,13 @@ export class BattleScene extends Phaser.Scene {
     g.clear();
     for (let c = 0; c < COLS; c++) {
       const hl = this.phase === 'place' && c === this.hoverCol;
-      g.fillStyle(hl ? 0xb48ae0 : 0xffffff, hl ? 0.14 : 0.03);
-      g.fillRect(c * CELL_W + 3, hl ? HUD_H : BOARD_TOP, CELL_W - 6, hl ? BOARD_BOTTOM - HUD_H : ROWS * CELL_H);
+      if (hl) g.fillStyle(0xb48ae0, 0.16).fillRect(c * CELL_W + 3, BOARD_TOP - 40, CELL_W - 6, ROWS * CELL_H + 40);
       for (let r = 0; r < ROWS; r++) {
+        g.fillStyle(0xffffff, 0.03).fillRoundedRect(c * CELL_W + 8, BOARD_TOP + (ROWS - 1 - r) * CELL_H + 6, CELL_W - 16, CELL_H - 12, 10);
         g.lineStyle(2, 0x5a4790, 0.45);
         g.strokeRoundedRect(c * CELL_W + 8, BOARD_TOP + (ROWS - 1 - r) * CELL_H + 6, CELL_W - 16, CELL_H - 12, 10);
       }
     }
-    // 레인 구분선 (점선)
-    g.fillStyle(0xffffff, 0.06);
-    for (let c = 1; c < COLS; c++) for (let y = HUD_H + 20; y < BOARD_TOP; y += 24) g.fillRect(c * CELL_W - 1, y, 2, 12);
     // 기지 방벽
     g.fillStyle(0x5a4790, 1).fillRect(0, BOARD_BOTTOM + 2, W, 10);
     g.fillStyle(0xb48ae0, 1);
@@ -206,7 +222,7 @@ export class BattleScene extends Phaser.Scene {
     hz.on('pointerup', () => this.doHold());
     c.add(hz);
 
-    // 현재 캐릭터
+    // 현재 용사
     c.add(panel(this, 268, 1190, 236, 140, 0x2a1f48, C.gold));
     this.curImg = this.add.image(212, 1190, 'px');
     this.curName = txt(this, 322, 1160, '', 24, C.white, true);
@@ -215,11 +231,11 @@ export class BattleScene extends Phaser.Scene {
     this.curTrait = txt(this, W / 2, 1092, '', 20, C.accent).setDepth(801);
     c.add(this.curTrait);
 
-    // NEXT
+    // NEXT (점성술사가 있으면 5개)
     c.add(panel(this, 548, 1190, 296, 140, 0x1b1430));
     c.add(txt(this, 548, 1140, 'NEXT', 20, C.dim, true));
-    for (let i = 0; i < 3; i++) {
-      const img = this.add.image(460 + i * 88, 1200, 'px');
+    for (let i = 0; i < 5; i++) {
+      const img = this.add.image(0, 1200, 'px');
       this.nextImgs.push(img);
       c.add(img);
     }
@@ -250,32 +266,44 @@ export class BattleScene extends Phaser.Scene {
     return img.setTexture(texKey(id)).setDisplaySize(size, size).setVisible(true).clearTint();
   }
 
+  private hasOnBoard(defId: string) {
+    return this.units.some((u) => u.defId === defId && !u.dead);
+  }
+
   // ── 배치 단계 ───────────────────────────────────────────
   private startPlacement() {
     const wave = this.stage.waves[this.waveIdx];
     this.phase = 'place';
     this.drawsLeft = wave.draw;
-    this.placeTimer = this.stage.placeTime;
+    this.placeTimeMax = this.stage.placeTime + (this.hasOnBoard('oracle') ? 4 : 0);
+    this.placeTimer = this.placeTimeMax;
     this.holdUsed = false;
     this.current = this.bag.next();
     this.spawnQueue = this.makePlan();
-    this.showLanePreview();
+    this.showWavePreview();
     this.placeUi.setVisible(true);
     this.fightUi.setVisible(false);
     this.refreshHud();
     this.refreshPlaceUi();
-    toast(this, `캐릭터 ${wave.draw}개를 열에 떨어뜨리세요`, 420, C.gold);
+    toast(this, `용사 ${wave.draw}명을 열에 떨어뜨리세요`, 520, C.gold);
   }
 
   private refreshPlaceUi() {
     this.setSprite(this.curImg, this.current, 84);
     if (this.current) {
       const d = UNITS[this.current];
-      this.curName.setText(d.name);
+      this.curName.setText(d.name).setColor(hex(d.rarity === 'common' ? C.white : RARITY_COLOR[d.rarity]));
       this.curTrait.setText(d.trait);
     }
     this.drawsTxt.setText(`남은 배치 ${this.drawsLeft}`);
-    this.bag.peek(3).forEach((id, i) => this.setSprite(this.nextImgs[i], id, i === 0 ? 72 : 58).setAlpha(i === 0 ? 1 : 0.7));
+    const n = this.hasOnBoard('oracle') ? 5 : 3;
+    const step = n === 5 ? 56 : 88;
+    const peek = this.bag.peek(n);
+    this.nextImgs.forEach((img, i) => {
+      if (i >= n) return img.setVisible(false);
+      const size = n === 5 ? (i === 0 ? 56 : 46) : i === 0 ? 72 : 58;
+      this.setSprite(img, peek[i], size).setAlpha(i === 0 ? 1 : 0.7).setX(548 - ((n - 1) * step) / 2 + i * step);
+    });
     this.setSprite(this.holdImg, this.hold, 80);
     if (this.hold) this.holdImg.setAlpha(this.holdUsed ? 0.4 : 1);
     const stuck = !!this.current && this.board.validColumns(this.current).length === 0;
@@ -309,22 +337,37 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.setSprite(this.ghost, this.current, UNIT_SIZE).setAlpha(0.45).setPosition(x, cellY(r.row));
+    const wild = r.kind === 'merge' && this.board.top(this.hoverCol)!.defId !== this.current;
     this.ghostLabel
-      .setText(r.kind === 'merge' ? '합체! ★UP' : '')
+      .setText(wild ? '만능 합체!' : '합체! ★UP')
       .setPosition(x, cellY(r.row) - 62)
-      .setColor(hex(C.gold))
+      .setColor(hex(wild ? RARITY_COLOR.legend : C.gold))
       .setVisible(r.kind === 'merge');
+  }
+
+  /** 실제 낙하. 성공하면 true */
+  private dropUnit(col: number, id: string): boolean {
+    const res = this.board.drop(col, id, () => this.makeUnit(id, col), (u) => this.onMerge(u));
+    if (res.kind === 'blocked') return false;
+    if (res.kind === 'place') this.animateDrop(this.board.at(col, res.row)!);
+    return true;
   }
 
   private dropAt(col: number) {
     const id = this.current;
     if (!id) return;
-    const res = this.board.drop(col, id, () => this.makeUnit(id, col), (u) => this.onMerge(u));
-    if (res.kind === 'blocked') {
+    if (!this.dropUnit(col, id)) {
       this.cameras.main.shake(120, 0.004);
       return;
     }
-    if (res.kind === 'place') this.animateDrop(this.board.at(col, res.row)!);
+    // 쌍둥이 검사: 옆 열에도 한 명 더
+    if (id === 'twin') {
+      const side = [col + 1, col - 1].find((c) => c >= 0 && c < COLS && this.board.preview(c, 'twin').kind !== 'blocked');
+      if (side !== undefined) {
+        this.time.delayedCall(120, () => this.dropUnit(side, 'twin'));
+        toast(this, '쌍둥이 합류!', BOARD_TOP - 80, RARITY_COLOR.epic);
+      }
+    }
     this.afterPlaced();
   }
 
@@ -377,14 +420,21 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  // ── 유닛 ───────────────────────────────────────────────
+  // ── 용사 ───────────────────────────────────────────────
   private makeUnit(defId: string, col: number): UnitRt {
     const def = UNITS[defId];
     const view = this.add.container(laneX(col), BOARD_TOP - 160).setDepth(100);
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    if (def.rarity !== 'common') {
+      // 특별 용사는 등급 색 오라 → 보드 위에서 눈에 띄게 (갖고 싶게 만드는 장치)
+      const aura = this.add.image(0, -4, 'orb').setTint(RARITY_COLOR[def.rarity]).setScale(5.2).setAlpha(0.45);
+      this.tweens.add({ targets: aura, alpha: 0.2, scale: 4.6, yoyo: true, repeat: -1, duration: 700 });
+      parts.push(aura);
+    }
     const img = this.add.image(0, -6, texKey(defId)).setDisplaySize(UNIT_SIZE, UNIT_SIZE);
     const bar = this.add.graphics();
     const starTxt = txt(this, -46, -46, '', 18, C.gold, true).setOrigin(0, 0.5);
-    view.add([img, bar, starTxt]);
+    view.add([...parts, img, bar, starTxt]);
     const u: UnitRt = {
       uid: ++this.uidSeq, defId, def, star: 1, hp: 0, maxHp: 0, atk: 0, cd: 0, dead: false,
       buffAtk: 1, buffSpd: 1, view, img, bar, starTxt,
@@ -395,7 +445,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private applyStats(u: UnitRt, full: boolean) {
-    const m = starMul(u.star) * levelMul(load().levels[u.defId] ?? 1);
+    const save = load();
+    const m = starMul(u.star) * levelMul(save.levels[u.defId] ?? 1) * awakenMul(awakenOf(save, u.defId));
     u.maxHp = Math.round(u.def.hp * m);
     u.atk = u.def.atk * m;
     if (full) u.hp = u.maxHp;
@@ -412,14 +463,14 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private animateDrop(u: UnitRt) {
-    const pos = this.board.rowOf(u)!;
+    const p = this.board.rowOf(u)!;
     this.tweens.add({
-      targets: u.view, y: cellY(pos.row), duration: 320, ease: 'Bounce.out',
+      targets: u.view, y: cellY(p.row), duration: 320, ease: 'Bounce.out',
       onComplete: () => this.dust(u.view.x, u.view.y + 40),
     });
   }
 
-  /** 중력: 열 정리 후 모든 유닛을 제자리로 */
+  /** 중력: 열 정리 후 모든 용사를 제자리로 */
   private layoutUnits() {
     this.board.columns.forEach((col, c) =>
       col.forEach((u, r) => {
@@ -440,65 +491,71 @@ export class BattleScene extends Phaser.Scene {
     g.fillStyle(u.hp / u.maxHp > 0.35 ? C.good : C.bad, 1).fillRect(-w / 2, 42, (w * Math.max(0, u.hp)) / u.maxHp, 6);
   }
 
-  // ── 전투 단계 ───────────────────────────────────────────
-  private startFight() {
-    this.phase = 'fight';
-    this.fightUi.setVisible(true);
-    this.lanePreview?.destroy();
-    this.spawnTimer = 0.3;
-    this.refreshHud();
-  }
-
-  /** 이번 웨이브 적의 등장 순서와 열을 미리 정한다 → 배치 단계에서 예고 */
-  private makePlan(): { id: string; lane: number }[] {
+  // ── 웨이브 예고 ─────────────────────────────────────────
+  /** 이번 웨이브 적의 등장 순서와 진입 위치를 미리 정한다 → 배치 단계에서 예고 */
+  private makePlan(): { id: string; x: number }[] {
     const wave = this.stage.waves[this.waveIdx];
     const ids = shuffle(wave.spawns.flatMap(([id, n]) => Array<string>(n).fill(id)));
     const bi = ids.findIndex((id) => ENEMIES[id].boss);
     if (bi >= 0) ids.push(...ids.splice(bi, 1)); // 보스는 마지막
-    // 웨이브마다 적이 몰려오는 '주력 열' 2개를 정해 편중시킨다 → 어느 열에 쌓을지 고민거리
+    // 웨이브마다 적이 주로 쏟아져 나오는 '균열 지점' 2곳 → 어느 쪽을 두껍게 쌓을지 고민거리
     const hot = shuffle([0, 1, 2, 3, 4]).slice(0, 2);
-    return ids.map((id) => ({
-      id,
-      lane: ENEMIES[id].boss
-        ? Phaser.Math.Between(1, COLS - 2)
-        : Math.random() < 0.55 ? Phaser.Utils.Array.GetRandom(hot) : Phaser.Math.Between(0, COLS - 1),
-    }));
+    return ids.map((id) => {
+      const seg = ENEMIES[id].boss ? 2 : Math.random() < 0.6 ? Phaser.Utils.Array.GetRandom(hot) : Phaser.Math.Between(0, 4);
+      return { id, x: laneX(seg) + Phaser.Math.Between(-40, 40) };
+    });
   }
 
-  private showLanePreview() {
-    this.lanePreview?.destroy();
-    const c = (this.lanePreview = this.add.container(0, 0).setDepth(350));
-    for (let lane = 0; lane < COLS; lane++) {
-      const counts = new Map<string, number>();
-      for (const s of this.spawnQueue) if (s.lane === lane) counts.set(s.id, (counts.get(s.id) ?? 0) + 1);
-      const total = [...counts.values()].reduce((a, b) => a + b, 0);
-      const x = laneX(lane);
-      const heat = Math.min(1, total / 6);
+  private showWavePreview() {
+    this.wavePreview?.destroy();
+    const c = (this.wavePreview = this.add.container(0, 0).setDepth(350));
+    // 진입 지점 세기
+    for (let seg = 0; seg < COLS; seg++) {
+      const n = this.spawnQueue.filter((s) => Math.floor(s.x / CELL_W) === seg).length;
+      if (!n) continue;
+      const heat = Math.min(1, n / 8);
       const g = this.add.graphics();
-      g.fillStyle(C.bad, 0.06 + heat * 0.22).fillRect(lane * CELL_W + 3, HUD_H + 40, CELL_W - 6, BOARD_TOP - HUD_H - 50);
+      g.fillStyle(C.bad, 0.1 + heat * 0.3).fillTriangle(seg * CELL_W + 20, HUD_H + 34, (seg + 1) * CELL_W - 20, HUD_H + 34, laneX(seg), HUD_H + 34 + 40 + heat * 90);
       c.add(g);
-      c.add(txt(this, x, HUD_H + 70, total ? `${total}` : '-', 30, total >= 5 ? C.bad : C.white, true));
-      [...counts.entries()].forEach(([id, n], i) => {
-        const y = HUD_H + 130 + i * 70;
-        c.add(this.add.image(x - 14, y, texKey(id)).setDisplaySize(56, 56).setAlpha(0.9));
-        c.add(txt(this, x + 34, y + 14, `x${n}`, 22, C.white, true));
-      });
+      c.add(txt(this, laneX(seg), HUD_H + 54, `${n}`, 26, heat > 0.6 ? C.bad : C.white, true));
     }
+    // 적 구성
+    const counts = new Map<string, number>();
+    for (const s of this.spawnQueue) counts.set(s.id, (counts.get(s.id) ?? 0) + 1);
+    const entries = [...counts.entries()];
+    const step = 130;
+    entries.forEach(([id, n], i) => {
+      const x = W / 2 - ((entries.length - 1) * step) / 2 + i * step;
+      const y = 330;
+      c.add(this.add.image(x - 20, y, texKey(id)).setDisplaySize(64, 64));
+      c.add(txt(this, x + 34, y + 16, `x${n}`, 24, ENEMIES[id].boss ? C.bad : C.white, true));
+      if (ENEMIES[id].flying) c.add(txt(this, x - 20, y - 44, '비행', 16, C.accent));
+      if (ENEMIES[id].range) c.add(txt(this, x - 20, y - 44, '원거리', 16, C.accent));
+    });
+    c.add(txt(this, W / 2, 270, '이번 웨이브', 20, C.dim));
     c.setAlpha(0);
     this.tweens.add({ targets: c, alpha: 1, duration: 300 });
   }
 
-  private spawnEnemy(id: string, lane: number) {
+  // ── 전투 단계 ───────────────────────────────────────────
+  private startFight() {
+    this.phase = 'fight';
+    this.fightUi.setVisible(true);
+    this.wavePreview?.destroy();
+    this.spawnTimer = 0.3;
+    this.refreshHud();
+  }
+
+  private spawnEnemy(id: string, x: number) {
     const def = ENEMIES[id];
-    const x = laneX(lane) + (def.boss ? 0 : Phaser.Math.Between(-12, 12));
     const view = this.add.container(x, SPAWN_Y).setDepth(def.flying ? 300 : 200);
     const img = this.add.image(0, 0, texKey(id)).setDisplaySize(def.size, def.size);
     const bar = this.add.graphics();
     view.add([img, bar]);
     const p = this.stage.power;
     const e: EnemyRt = {
-      def, hp: def.hp * p, maxHp: def.hp * p, atk: def.atk * p, lane, x, y: SPAWN_Y,
-      cd: def.cd * 0.5, slow: 0, dead: false, view, img, bar,
+      def, hp: def.hp * p, maxHp: def.hp * p, atk: def.atk * p, x, y: SPAWN_Y, homeX: x,
+      cd: def.cd * 0.5, slow: 0, dead: false, seed: Math.random() * 1000, view, img, bar,
     };
     if (def.boss) {
       this.cameras.main.shake(400, 0.01);
@@ -527,12 +584,12 @@ export class BattleScene extends Phaser.Scene {
     if (this.phase === 'place') {
       this.placeTimer -= realDt;
       const g = this.gTimer;
-      const ratio = Math.max(0, this.placeTimer / this.stage.placeTime);
+      const ratio = Math.max(0, this.placeTimer / this.placeTimeMax);
       g.clear();
       g.fillStyle(0x000000, 0.6).fillRect(0, PANEL_TOP + 2, W, 10);
       g.fillStyle(ratio > 0.3 ? C.accent : C.bad, 1).fillRect(0, PANEL_TOP + 2, W * ratio, 10);
       if (this.placeTimer <= 0) {
-        toast(this, '시간 초과! 남은 캐릭터 자동 배치', 420, C.bad);
+        toast(this, '시간 초과! 남은 용사 자동 배치', 520, C.bad);
         this.autoPlaceRest();
       }
       return;
@@ -546,12 +603,14 @@ export class BattleScene extends Phaser.Scene {
     this.spawnTimer -= dt;
     if (this.spawnQueue.length && this.spawnTimer <= 0) {
       const s = this.spawnQueue.shift()!;
-      this.spawnEnemy(s.id, s.lane);
+      this.spawnEnemy(s.id, s.x);
       this.spawnTimer = this.stage.waves[this.waveIdx].interval;
     }
 
+    this.computePositions();
     this.computeBuffs();
     for (const e of this.enemies) if (!e.dead) this.updateEnemy(e, dt);
+    this.separate();
     for (const u of this.units) if (!u.dead) this.updateUnit(u, dt);
     this.cleanup();
 
@@ -560,6 +619,11 @@ export class BattleScene extends Phaser.Scene {
 
     if (this.baseHp <= 0) return this.finish(false);
     if (remain === 0) this.waveCleared();
+  }
+
+  private computePositions() {
+    this.pos.clear();
+    this.board.columns.forEach((col, c) => col.forEach((u, r) => this.pos.set(u, { x: laneX(c), y: cellY(r), col: c, row: r })));
   }
 
   private computeBuffs() {
@@ -581,61 +645,140 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
+  /** 근접 적이 붙잡을 용사를 고른다. 용사마다 붙잡을 수 있는 수(block)가 차면 다른 용사/빈틈으로 빠져나간다 */
+  private findTarget(e: EnemyRt): UnitRt | undefined {
+    const ranged = e.def.range > 0;
+    const reach = ranged ? e.def.range + AGGRO : e.def.boss ? AGGRO + 80 : AGGRO;
+    let best: UnitRt | undefined;
+    let bestD = Infinity;
+    for (const [u, p] of this.pos) {
+      if (u.dead) continue;
+      const d = Phaser.Math.Distance.Between(e.x, e.y, p.x, p.y);
+      if (d > reach || d >= bestD) continue;
+      if (!ranged && !e.def.boss) {
+        const engaged = this.enemies.filter((o) => o !== e && !o.dead && o.target === u && !o.def.range).length;
+        if (engaged >= u.def.block) continue;
+      }
+      best = u;
+      bestD = d;
+    }
+    return best;
+  }
+
   private updateEnemy(e: EnemyRt, dt: number) {
     const slowMul = e.slow > 0 ? 0.55 : 1;
     e.slow = Math.max(0, e.slow - dt);
     e.img.setTint(e.slow > 0 ? 0x9fdfff : 0xffffff);
     const half = e.def.size * 0.42;
+    const sp = e.def.speed * slowMul;
+    const t = this.time.now / 1000 + e.seed;
 
-    let blocker: UnitRt | undefined;
-    if (!e.def.flying) blocker = this.board.front(e.lane);
-    if (blocker && !blocker.dead) {
-      const pos = this.board.rowOf(blocker)!;
-      const top = cellY(pos.row) - CELL_H / 2 + 10;
-      const stopY = top - half - e.def.range;
-      if (e.y < stopY) {
-        e.y = Math.min(stopY, e.y + e.def.speed * slowMul * dt);
-      } else {
-        e.cd -= dt * slowMul;
-        if (e.cd <= 0) {
-          e.cd = e.def.cd;
-          this.enemyAttack(e, blocker, pos.col, pos.row);
-        }
-      }
+    // 목표 없을 때 향하는 위치가 천천히 흔들린다 → 줄지어 내려오지 않고 자유롭게 퍼짐
+    e.homeX = Phaser.Math.Clamp(e.homeX + Math.sin(t * 0.9) * 40 * dt, 40, W - 40);
+
+    if (e.def.flying) {
+      e.x += Phaser.Math.Clamp(e.homeX - e.x, -1, 1) * sp * 0.5 * dt + Math.cos(t * 3) * 30 * dt;
+      e.y += sp * dt;
     } else {
-      e.y += e.def.speed * slowMul * dt;
-      if (e.y - half > BOARD_BOTTOM) {
-        e.dead = true;
-        this.baseHp -= e.def.leak;
-        this.cameras.main.shake(160, 0.006);
-        this.cameras.main.flash(120, 120, 20, 30);
-        this.refreshHud();
+      if (e.target && (e.target.dead || !this.pos.has(e.target))) e.target = undefined;
+      if (!e.target) e.target = this.findTarget(e);
+      const p = e.target && this.pos.get(e.target);
+      if (e.target && p) {
+        const dx = p.x - e.x;
+        const dy = p.y - e.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const reach = e.def.range > 0 ? e.def.range : HERO_R + half;
+        if (d > reach) {
+          e.x += (dx / d) * sp * dt;
+          e.y += (dy / d) * sp * dt;
+        } else {
+          e.cd -= dt * slowMul;
+          if (e.cd <= 0) {
+            e.cd = e.def.cd;
+            this.enemyAttack(e, e.target, p);
+          }
+        }
+      } else {
+        e.x += Phaser.Math.Clamp(e.homeX - e.x, -1, 1) * sp * 0.6 * dt;
+        e.y += sp * dt;
       }
     }
-    e.view.setPosition(e.x, e.y + (e.def.flying ? Math.sin(this.time.now / 120) * 6 : 0));
-    e.view.setDepth((e.def.flying ? 300 : 200) + e.y / 10);
+
+    if (e.y - half > BOARD_BOTTOM) {
+      e.dead = true;
+      e.target = undefined;
+      this.baseHp -= e.def.leak;
+      this.cameras.main.shake(160, 0.006);
+      this.cameras.main.flash(120, 120, 20, 30);
+      this.refreshHud();
+    }
   }
 
-  private enemyAttack(e: EnemyRt, target: UnitRt, col: number, row: number) {
+  /** 적끼리 겹치지 않게, 용사 몸을 뚫지 않게 밀어낸다 */
+  private separate() {
+    const list = this.enemies.filter((e) => !e.dead && !e.def.flying);
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        const min = (a.def.size + b.def.size) * 0.3;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= min || d === 0) continue;
+        const push = (min - d) / 2;
+        const wa = a.def.boss ? 0.1 : 1;
+        const wb = b.def.boss ? 0.1 : 1;
+        a.x -= (dx / d) * push * wa;
+        a.y -= (dy / d) * push * wa;
+        b.x += (dx / d) * push * wb;
+        b.y += (dy / d) * push * wb;
+      }
+      for (const p of this.pos.values()) {
+        const min = HERO_R + a.def.size * 0.3;
+        const dx = a.x - p.x;
+        const dy = a.y - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= min || d === 0) continue;
+        a.x += (dx / d) * (min - d);
+        a.y += (dy / d) * (min - d);
+      }
+    }
+    for (const e of this.enemies) {
+      e.x = Phaser.Math.Clamp(e.x, 30, W - 30);
+      e.view.setPosition(e.x, e.y + (e.def.flying ? Math.sin(this.time.now / 120 + e.seed) * 6 : 0));
+      e.view.setDepth((e.def.flying ? 300 : 200) + e.y / 10);
+      e.img.setFlipX(e.target ? (this.pos.get(e.target)?.x ?? e.x) < e.x : false);
+    }
+  }
+
+  private enemyAttack(e: EnemyRt, target: UnitRt, p: Pos) {
     if (e.def.boss) {
-      // 내려찍기: 대상 + 같은 높이 좌우까지
-      this.tweens.add({ targets: e.view, y: e.y + 30, yoyo: true, duration: 140 });
+      // 내려찍기: 대상 주변 용사 모두
+      this.tweens.add({ targets: e.img, y: 30, yoyo: true, duration: 140 });
       this.cameras.main.shake(220, 0.012);
-      this.flash(e.x, e.y + 80, 0xb48ae0, 160);
-      for (const u of [target, this.board.at(col - 1, row), this.board.at(col + 1, row)]) if (u) this.damageUnit(u, e.atk);
+      this.flash(p.x, p.y, 0xb48ae0, 160);
+      for (const [u, q] of this.pos) if (Phaser.Math.Distance.Between(q.x, q.y, p.x, p.y) < 160) this.damageUnit(u, e.atk);
       return;
     }
     if (e.def.range > 0) {
-      this.projectile(e.x, e.y, target.view.x, target.view.y, 'orb', 0xff6a6a, 260, () => this.damageUnit(target, e.atk));
+      this.projectile(e.x, e.y, p.x, p.y, 'orb', 0xff6a6a, 260, () => this.damageUnit(target, e.atk));
       return;
     }
-    this.tweens.add({ targets: e.img, y: 14, yoyo: true, duration: 90 });
+    const dx = Math.sign(p.x - e.x) * 10;
+    const dy = Math.sign(p.y - e.y) * 10;
+    this.tweens.add({ targets: e.img, x: dx, y: dy, yoyo: true, duration: 90 });
     this.damageUnit(target, e.atk);
   }
 
   private damageUnit(u: UnitRt, dmg: number) {
     if (u.dead) return;
-    if (u.def.id === 'knight' && this.board.front(this.board.rowOf(u)?.col ?? -1) === u) dmg *= 0.65;
+    const p = this.pos.get(u);
+    if (p) {
+      if (u.def.id === 'knight' && this.board.front(p.col) === u) dmg *= 0.65;
+      const guardNear = [this.board.at(p.col - 1, p.row), this.board.at(p.col + 1, p.row)].some((n) => n?.defId === 'guard');
+      if (guardNear) dmg *= 0.75;
+    }
     u.hp -= dmg;
     this.drawUnitBar(u);
     u.img.setTint(0xff8080);
@@ -646,9 +789,9 @@ export class BattleScene extends Phaser.Scene {
   private updateUnit(u: UnitRt, dt: number) {
     u.cd -= dt * u.buffSpd;
     if (u.cd > 0) return;
-    const pos = this.board.rowOf(u);
-    if (!pos) return;
-    const { col, row } = pos;
+    const p = this.pos.get(u);
+    if (!p) return;
+    const { col, row } = p;
 
     if (u.def.id === 'priest') {
       const amt = 16 * starMul(u.star) * levelMul(load().levels.priest ?? 1);
@@ -664,25 +807,32 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    const top = cellY(row) - CELL_H / 2 + 10;
-    const rangePx = u.def.range * CELL_H;
-    const lanes = u.def.id === 'mage' ? [col - 1, col, col + 1] : [col];
+    const rangePx = u.def.range * CELL_H + HERO_R * 0.5;
     const targets = this.enemies
-      .filter((e) => !e.dead && lanes.includes(e.lane) && e.y < cellY(row) + 30)
-      .map((e) => ({ e, d: Math.max(0, top - (e.y + e.def.size * 0.42)) }))
+      .filter((e) => !e.dead)
+      .map((e) => ({ e, d: Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) - e.def.size * 0.42 }))
       .filter((t) => t.d <= rangePx)
       .sort((a, b) => a.d - b.d);
     if (!targets.length) return;
     u.cd = u.def.cd;
-    const dmg = u.atk * u.buffAtk;
+    let dmg = u.atk * u.buffAtk;
     const t = targets[0].e;
-    const sx = u.view.x;
-    const sy = u.view.y - 30;
+    const sx = p.x;
+    const sy = p.y - 30;
 
     switch (u.def.id) {
       case 'archer':
         this.projectile(sx, sy, t.x, t.y, 'arrow', 0xffffff, 700, () => this.damageEnemy(t, dmg));
         break;
+      case 'sniper': {
+        const big = targets.reduce((a, b) => (b.e.hp > a.e.hp ? b : a)).e;
+        if (row === 0) dmg *= 2;
+        this.projectile(sx, sy, big.x, big.y, 'arrow', 0x9aa6bb, 1800, () => {
+          this.damageEnemy(big, dmg);
+          this.flash(big.x, big.y, 0xffffff, 40);
+        });
+        break;
+      }
       case 'bard':
         this.projectile(sx, sy, t.x, t.y, 'orb', 0xe8803a, 500, () => this.damageEnemy(t, dmg));
         break;
@@ -692,22 +842,49 @@ export class BattleScene extends Phaser.Scene {
           t.slow = 2;
         });
         break;
+      case 'oracle':
+        this.projectile(sx, sy, t.x, t.y, 'orb', 0x6f9bff, 520, () => this.damageEnemy(t, dmg));
+        break;
       case 'mage':
-        this.projectile(sx, sy, t.x, t.y, 'orb', 0xc08aff, 420, () => {
-          this.flash(t.x, t.y, 0xb48ae0, 110);
-          for (const e of this.enemies) if (!e.dead && Phaser.Math.Distance.Between(e.x, e.y, t.x, t.y) < 110) this.damageEnemy(e, dmg);
+      case 'riftchild': {
+        const r = u.def.id === 'mage' ? 110 : 80;
+        const color = u.def.id === 'mage' ? 0xc08aff : 0xe0b8ff;
+        this.projectile(sx, sy, t.x, t.y, 'orb', color, 420, () => {
+          this.flash(t.x, t.y, color, r);
+          for (const e of this.enemies) if (!e.dead && Phaser.Math.Distance.Between(e.x, e.y, t.x, t.y) < r) this.damageEnemy(e, dmg);
         });
         break;
+      }
       case 'spear':
-        this.tweens.add({ targets: u.img, y: -26, yoyo: true, duration: 90 });
-        this.slash(t.x, t.y + 20, 0xffffff);
+        this.lunge(u, t);
+        this.slash(t.x, t.y, 0xffffff);
         targets.slice(0, 2).forEach((x) => this.damageEnemy(x.e, dmg));
         break;
+      case 'dragon':
+        if (this.board.front(col) === u) {
+          // 화염 브레스: 앞쪽 넓은 범위
+          u.cd = u.def.cd * 2.2;
+          dmg *= 1.6;
+          this.cameras.main.shake(120, 0.005);
+          for (let i = 1; i <= 3; i++) this.flash(p.x + (i - 2) * 90, p.y - 90 - i * 30, 0xff7a2a, 70 + i * 10);
+          for (const e of this.enemies) {
+            if (e.dead || e.y > p.y + 10) continue;
+            if (Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 300) this.damageEnemy(e, dmg);
+          }
+          break;
+        }
+      // eslint-disable-next-line no-fallthrough
       default:
-        this.tweens.add({ targets: u.img, y: -20, yoyo: true, duration: 80 });
-        this.slash(t.x, t.y + 20, 0xfff2a0);
+        this.lunge(u, t);
+        this.slash(t.x, t.y, 0xfff2a0);
         this.damageEnemy(t, dmg);
     }
+  }
+
+  private lunge(u: UnitRt, t: EnemyRt) {
+    const p = this.pos.get(u)!;
+    const a = Math.atan2(t.y - p.y, t.x - p.x);
+    this.tweens.add({ targets: u.img, x: Math.cos(a) * 16, y: -6 + Math.sin(a) * 16, yoyo: true, duration: 80 });
   }
 
   private damageEnemy(e: EnemyRt, dmg: number) {
@@ -719,7 +896,6 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private cleanup() {
-    // 죽은 적
     const deadE = this.enemies.filter((e) => e.dead);
     if (deadE.length) {
       for (const e of deadE) {
@@ -728,7 +904,7 @@ export class BattleScene extends Phaser.Scene {
       }
       this.enemies = this.enemies.filter((e) => !e.dead);
     }
-    // 죽은 유닛 → 중력으로 앞 유닛이 내려옴
+    // 쓰러진 용사 → 중력으로 앞 용사가 내려옴
     if (!this.units.some((u) => u.dead)) return;
     const removed = this.board.removeWhere((u) => u.dead);
     for (const u of removed) {
@@ -737,6 +913,7 @@ export class BattleScene extends Phaser.Scene {
       this.tweens.add({ targets: u.view, alpha: 0, angle: 90, duration: 220, onComplete: () => u.view.destroy() });
     }
     this.units = this.units.filter((u) => !u.dead);
+    for (const e of this.enemies) if (e.target?.dead) e.target = undefined;
     this.layoutUnits();
   }
 
@@ -754,12 +931,12 @@ export class BattleScene extends Phaser.Scene {
     this.fightUi.setVisible(false);
     this.tweens.timeScale = 1;
     for (const u of this.units) {
-      u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.3);
+      u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.4);
       this.drawUnitBar(u);
     }
     this.waveIdx++;
     if (this.waveIdx >= this.stage.waves.length) return this.finish(true);
-    this.banner('WAVE CLEAR', '생존 유닛 30% 회복', () => this.startPlacement());
+    this.banner('WAVE CLEAR', '생존 용사 40% 회복', () => this.startPlacement());
   }
 
   // ── 결과 ───────────────────────────────────────────────
@@ -773,33 +950,39 @@ export class BattleScene extends Phaser.Scene {
     const prevStars = save.stars[this.stage.id] ?? 0;
     let stars = 0;
     let gold: number;
+    let gems = 0;
     if (win) {
       const r = this.baseHp / this.stage.baseHp;
       stars = r >= 1 ? 3 : r >= 0.5 ? 2 : 1;
       gold = Math.round(this.stage.reward * (0.4 + 0.2 * stars) * (prevStars ? 0.5 : 1));
+      // 보석: 첫 클리어는 크게, 이후 별 개수만큼 조금씩 → 소환을 향한 꾸준한 동기
+      gems = prevStars ? 10 * stars : 100 + 50 * this.stage.id;
+      if (stars === 3 && prevStars < 3) gems += 50;
       save.stars[this.stage.id] = Math.max(prevStars, stars);
     } else {
       gold = Math.round(this.stage.reward * 0.25 * (this.waveIdx / this.stage.waves.length));
     }
     save.gold += gold;
+    save.gems += gems;
     persist();
 
     const shade = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.65).setDepth(3000).setInteractive();
     shade.setAlpha(0);
     this.tweens.add({ targets: shade, alpha: 1, duration: 250 });
     const d = 3001;
-    panel(this, W / 2, 620, 580, 520, C.panel, win ? C.gold : C.bad).setDepth(d);
-    txt(this, W / 2, 430, win ? 'STAGE CLEAR' : 'DEFEAT', 56, win ? C.gold : C.bad, true).setDepth(d);
-    if (win) txt(this, W / 2, 520, starsText(stars), 64, C.gold, true).setDepth(d);
-    else txt(this, W / 2, 520, `웨이브 ${this.waveIdx}/${this.stage.waves.length} 돌파`, 28).setDepth(d);
-    txt(this, W / 2, 600, `+${gold} 골드`, 34, C.gold, true).setDepth(d);
-    const unlockedNow = win && !prevStars ? Object.values(UNITS).filter((u) => u.unlockStage === this.stage.id) : [];
-    if (unlockedNow.length) txt(this, W / 2, 650, `새 캐릭터 해금: ${unlockedNow.map((u) => u.name).join(', ')}`, 22, C.good).setDepth(d);
+    panel(this, W / 2, 620, 580, 540, C.panel, win ? C.gold : C.bad).setDepth(d);
+    txt(this, W / 2, 420, win ? 'STAGE CLEAR' : 'DEFEAT', 56, win ? C.gold : C.bad, true).setDepth(d);
+    if (win) txt(this, W / 2, 505, starsText(stars), 64, C.gold, true).setDepth(d);
+    else txt(this, W / 2, 505, `웨이브 ${this.waveIdx}/${this.stage.waves.length} 돌파`, 28).setDepth(d);
+    txt(this, W / 2, 580, `+${gold} 골드`, 32, C.gold, true).setDepth(d);
+    if (gems) txt(this, W / 2, 625, `+${gems} 보석`, 32, RARITY_COLOR.rare, true).setDepth(d);
+    const unlockedNow = win && !prevStars ? Object.values(UNITS).filter((x) => x.rarity === 'common' && x.unlockStage === this.stage.id) : [];
+    if (unlockedNow.length) txt(this, W / 2, 670, `새 용사 해금: ${unlockedNow.map((x) => x.name).join(', ')}`, 22, C.good).setDepth(d);
 
-    button(this, W / 2 - 140, 760, 240, 80, '로비', () => this.scene.start('Menu'), C.panelLight, 28).root.setDepth(d);
+    button(this, W / 2 - 140, 770, 240, 80, '로비', () => this.scene.start('Menu'), C.panelLight, 28).root.setDepth(d);
     const next = STAGES.find((s) => s.id === this.stage.id + 1);
-    if (win && next) button(this, W / 2 + 140, 760, 240, 80, '다음 스테이지', () => this.scene.start('Battle', { stageId: next.id }), 0x3d6b4a, 24).root.setDepth(d);
-    else button(this, W / 2 + 140, 760, 240, 80, '다시 하기', () => this.scene.start('Battle', { stageId: this.stage.id }), 0x3d6b4a, 26).root.setDepth(d);
+    if (win && next) button(this, W / 2 + 140, 770, 240, 80, '다음 스테이지', () => this.scene.start('Battle', { stageId: next.id }), 0x3d6b4a, 24).root.setDepth(d);
+    else button(this, W / 2 + 140, 770, 240, 80, '다시 하기', () => this.scene.start('Battle', { stageId: this.stage.id }), 0x3d6b4a, 26).root.setDepth(d);
   }
 
   /** 안드로이드 뒤로가기 / 백그라운드 전환 */
@@ -821,7 +1004,6 @@ export class BattleScene extends Phaser.Scene {
     c.add(button(this, W / 2, 590, 300, 80, '계속하기', () => this.togglePause(), 0x3d6b4a, 28).root);
     c.add(button(this, W / 2, 690, 300, 80, '포기하고 나가기', () => this.scene.start('Menu'), 0x6b2a2a, 24).root);
   }
-  private pauseLayer?: Phaser.GameObjects.Container;
 
   // ── 연출 헬퍼 ───────────────────────────────────────────
   private banner(title: string, sub: string, done: () => void) {

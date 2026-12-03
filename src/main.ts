@@ -3,6 +3,7 @@ import { BootScene } from './scenes/BootScene';
 import { MenuScene } from './scenes/MenuScene';
 import { BagScene } from './scenes/BagScene';
 import { BattleScene } from './scenes/BattleScene';
+import { SummonScene } from './scenes/SummonScene';
 import { W, H, C } from './ui/theme';
 import { restoreFromNative } from './core/save';
 import { App } from '@capacitor/app';
@@ -21,7 +22,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 2 },
-    scene: [BootScene, MenuScene, BagScene, BattleScene],
+    scene: [BootScene, MenuScene, BagScene, BattleScene, SummonScene],
   });
   (window as unknown as { game: Phaser.Game }).game = game;
 
@@ -30,6 +31,7 @@ async function start() {
     const sm = game.scene;
     if (sm.isActive('Battle')) (sm.getScene('Battle') as BattleScene).onBackButton();
     else if (sm.isActive('BagEdit')) sm.getScene('BagEdit').scene.start('Menu');
+    else if (sm.isActive('Summon')) sm.getScene('Summon').scene.start('Menu');
     else App.exitApp();
   }).catch(() => {});
 

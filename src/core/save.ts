@@ -1,14 +1,19 @@
 import { Preferences } from '@capacitor/preferences';
-import { UNITS, UNIT_IDS } from '../data/units';
+import { UNITS, UNIT_IDS, RARITY_COPIES, MAX_AWAKEN } from '../data/units';
 
 export const BAG_SIZE = 8;
-/** 같은 캐릭터를 가방에 넣을 수 있는 최대 개수 */
-export const MAX_COPIES = 3;
+export const START_GEMS = 500;
 
 export interface SaveData {
   version: 1;
   gold: number;
+  /** 소환 재화 */
+  gems: number;
   levels: Record<string, number>;
+  /** 특별 용사 보유 수 (1 = 보유, 2 이상 = 각성) */
+  owned: Record<string, number>;
+  /** 마지막 전설 이후 소환 횟수 (천장) */
+  pity: number;
   bag: string[];
   /** 스테이지 id → 최고 별 개수(0~3) */
   stars: Record<number, number>;
@@ -33,7 +38,10 @@ function defaults(): SaveData {
   return {
     version: 1,
     gold: 0,
+    gems: START_GEMS,
     levels: Object.fromEntries(UNIT_IDS.map((id) => [id, 1])),
+    owned: {},
+    pity: 0,
     bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'],
     stars: {},
   };
@@ -67,9 +75,23 @@ export function clearedStage(s: SaveData): number {
 }
 
 export function isUnlocked(s: SaveData, unitId: string): boolean {
-  return clearedStage(s) >= UNITS[unitId].unlockStage;
+  const d = UNITS[unitId];
+  if (d.rarity !== 'common') return (s.owned[unitId] ?? 0) > 0;
+  return clearedStage(s) >= d.unlockStage;
+}
+
+/** 각성 단계 (보유 수 - 1, 최대 MAX_AWAKEN) */
+export function awakenOf(s: SaveData, unitId: string): number {
+  return Math.min(MAX_AWAKEN, Math.max(0, (s.owned[unitId] ?? 0) - 1));
+}
+
+export function maxCopies(unitId: string): number {
+  return RARITY_COPIES[UNITS[unitId].rarity];
 }
 
 export function bagValid(s: SaveData): boolean {
-  return s.bag.length === BAG_SIZE && s.bag.every((id) => isUnlocked(s, id));
+  return (
+    s.bag.length === BAG_SIZE &&
+    s.bag.every((id) => isUnlocked(s, id) && s.bag.filter((b) => b === id).length <= maxCopies(id))
+  );
 }

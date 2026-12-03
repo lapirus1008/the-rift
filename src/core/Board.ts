@@ -18,6 +18,9 @@ export type DropResult =
 export class Board<T extends Stackable> {
   readonly columns: T[][];
 
+  /** 어떤 용사 위에 떨어져도 합체되는 만능 용사 id 목록 */
+  wildcards = new Set<string>();
+
   constructor(readonly cols: number, readonly rows: number) {
     this.columns = Array.from({ length: cols }, () => []);
   }
@@ -31,7 +34,7 @@ export class Board<T extends Stackable> {
   preview(col: number, defId: string): DropResult {
     const t = this.top(col);
     // 같은 캐릭터를 같은 캐릭터 위에 떨어뜨리면 합체(★+1)
-    if (t && t.defId === defId && t.star < MAX_STAR) {
+    if (t && (t.defId === defId || this.wildcards.has(defId)) && t.star < MAX_STAR) {
       return { kind: 'merge', col, row: this.columns[col].length - 1 };
     }
     if (this.columns[col].length >= this.rows) return { kind: 'blocked', col };

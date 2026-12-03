@@ -9,7 +9,8 @@
 2. **단색 배경**(흰색 또는 형광 초록)으로 생성 → 변환 툴이 배경을 자동으로 지운다.
 3. **정면, 전신, 가운데 배치** 고정. 캐릭터가 화면에서 약 90px로 보이므로 작은 디테일은 사라진다 → 실루엣과 색으로 구분되게.
 4. **캐릭터마다 대표 색 하나** (기사=은/파랑, 궁수=초록, 창병=빨강, 사제=흰/금, 마법사=보라, 폭탄병=회색/주황, 음유시인=주황, 빙결사=하늘색). 지금 임시 도트와 같은 색 → 교체해도 플레이 감각이 유지된다.
-5. 움직임은 그림으로 만들지 않는다. 게임 코드가 통통 튀기, 찌르기, 피격 깜빡임, 떨어지기를 처리한다. 그림은 **캐릭터당 1장**이면 충분.
+5. **특별 용사는 한눈에 "비싸 보이게"**: 기본 용사보다 장식(망토, 문양, 빛나는 무기, 금색 포인트)을 확실히 더 넣는다. 등급 오라는 게임이 그려주므로 그림에는 넣지 않는다. 뽑고 싶게 만드는 핵심이라 아트 우선순위 1위.
+6. 움직임은 그림으로 만들지 않는다. 게임 코드가 통통 튀기, 찌르기, 피격 깜빡임, 떨어지기를 처리한다. 그림은 **캐릭터당 1장**이면 충분.
 
 ## 2. 공통 프롬프트 (영어가 결과가 안정적)
 
@@ -34,6 +35,12 @@ plain solid white background, no shadow, no text, no frame
 | bomber | `a goggled bomber in a grey outfit, holding a round black bomb with a lit fuse` |
 | bard | `a bard in an orange feathered cap and green vest, holding a lute` |
 | frost | `an ice mage in a blue robe with a cyan hood, holding an ice crystal staff` |
+| guard *(희귀)* | `a heavy guardian in shining gold plate armor, huge tower shield with a red emblem` |
+| sniper *(희귀)* | `a hooded marksman in dark grey leather, holding a long crossbow` |
+| twin *(영웅)* | `a young swordsman in a cyan tunic with a blue headband, holding a slim sword, energetic pose` |
+| oracle *(영웅)* | `an astrologer in a deep blue robe with star patterns and a yellow star hat, holding a star staff` |
+| riftchild *(전설)* | `a mysterious child with lilac hair in a violet robe, cyan glowing rift energy around the hands, magical aura` |
+| dragon *(전설)* | `a dragon knight in crimson dragon-scale armor with horned helmet and orange cape, holding a flaming lance, heroic pose` |
 | slime | `a green slime monster blob with big eyes` |
 | goblin | `a small green goblin with red eyes, holding a dagger` |
 | orc | `a big muscular orc warrior with green skin and tusks, holding an axe` |

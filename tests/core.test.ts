@@ -70,3 +70,19 @@ describe('Board (중력 배치)', () => {
     expect(b.front(0)!.name).toBe('c');
   });
 });
+
+describe('만능 합체 (균열의 아이)', () => {
+  it('어떤 용사 위에 떨어뜨려도 그 용사의 별이 오른다', () => {
+    const b = new Board<U>(1, 4);
+    b.wildcards.add('rift');
+    b.drop(0, 'knight', mk('knight'));
+    expect(b.drop(0, 'rift', mk('rift')).kind).toBe('merge');
+    expect(b.top(0)).toMatchObject({ defId: 'knight', star: 2 });
+    expect(b.columns[0]).toHaveLength(1);
+  });
+  it('빈 열에는 그냥 놓인다', () => {
+    const b = new Board<U>(1, 4);
+    b.wildcards.add('rift');
+    expect(b.drop(0, 'rift', mk('rift')).kind).toBe('place');
+  });
+});

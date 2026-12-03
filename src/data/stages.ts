@@ -33,7 +33,7 @@ export const STAGES: StageDef[] = [
     ],
   },
   {
-    id: 2, name: '해골 회랑', power: 1.15, placeTime: 14, baseHp: 20, reward: 160,
+    id: 2, name: '해골 회랑', power: 1.3, placeTime: 14, baseHp: 20, reward: 160,
     waves: [
       w(5, 1.3, ['slime', 6], ['skeleton', 2]),
       w(3, 1.2, ['goblin', 6], ['skeleton', 3]),
@@ -44,7 +44,7 @@ export const STAGES: StageDef[] = [
     ],
   },
   {
-    id: 3, name: '박쥐 동굴', power: 1.3, placeTime: 13, baseHp: 20, reward: 200,
+    id: 3, name: '박쥐 동굴', power: 1.55, placeTime: 13, baseHp: 20, reward: 200,
     waves: [
       w(5, 1.2, ['slime', 6], ['bat', 3]),
       w(3, 1.1, ['goblin', 8], ['bat', 4]),
@@ -55,7 +55,7 @@ export const STAGES: StageDef[] = [
     ],
   },
   {
-    id: 4, name: '오크 전초기지', power: 1.5, placeTime: 12, baseHp: 20, reward: 240,
+    id: 4, name: '오크 전초기지', power: 1.8, placeTime: 12, baseHp: 20, reward: 240,
     waves: [
       w(5, 1.1, ['orc', 2], ['goblin', 6]),
       w(3, 1.0, ['orc', 3], ['skeleton', 4]),
@@ -67,7 +67,7 @@ export const STAGES: StageDef[] = [
     ],
   },
   {
-    id: 5, name: '균열의 심장', power: 1.7, placeTime: 12, baseHp: 20, reward: 400,
+    id: 5, name: '균열의 심장', power: 2.1, placeTime: 12, baseHp: 20, reward: 400,
     waves: [
       w(5, 1.0, ['slime', 8], ['goblin', 6], ['skeleton', 3]),
       w(3, 1.0, ['orc', 4], ['bat', 6]),
