@@ -1,0 +1,66 @@
+name: Android build
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+  # GitHub에서 Release를 발행하거나 수동 실행하면 서명된 릴리스 AAB(플레이스토어 업로드용)도 만든다
+  release:
+    types: [published]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install & test
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Build web & sync to Android
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Debug APK (테스트 설치용)
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rift-stack-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+
+      - name: Release AAB (서명)
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        env:
+          RIFT_KEYSTORE_B64: ${{ secrets.RIFT_KEYSTORE_B64 }}
+          RIFT_KEYSTORE_PASSWORD: ${{ secrets.RIFT_KEYSTORE_PASSWORD }}
+          RIFT_KEY_ALIAS: ${{ secrets.RIFT_KEY_ALIAS }}
+          RIFT_KEY_PASSWORD: ${{ secrets.RIFT_KEY_PASSWORD }}
+          RIFT_VERSION_CODE: ${{ github.run_number }}
+        working-directory: android
+        run: |
+          if [ -z "$RIFT_KEYSTORE_B64" ]; then echo "RIFT_KEYSTORE_B64 시크릿이 없어 릴리스 빌드를 건너뜁니다"; exit 0; fi
+          echo "$RIFT_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          RIFT_KEYSTORE_PATH="$RUNNER_TEMP/release.jks" ./gradlew bundleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        with:
+          name: rift-stack-release-aab
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: ignore

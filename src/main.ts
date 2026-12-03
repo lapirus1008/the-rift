@@ -1,0 +1,42 @@
+import Phaser from 'phaser';
+import { BootScene } from './scenes/BootScene';
+import { MenuScene } from './scenes/MenuScene';
+import { BagScene } from './scenes/BagScene';
+import { BattleScene } from './scenes/BattleScene';
+import { W, H, C } from './ui/theme';
+import { restoreFromNative } from './core/save';
+import { App } from '@capacitor/app';
+
+async function start() {
+  // 한글 도트 폰트가 로드된 뒤 게임을 시작해야 텍스트가 깨지지 않는다
+  await Promise.all([document.fonts.load('20px Galmuri11'), document.fonts.load('20px Galmuri11Bold')]).catch(() => {});
+  await restoreFromNative();
+
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game',
+    width: W,
+    height: H,
+    backgroundColor: C.bg,
+    pixelArt: true,
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    input: { activePointers: 2 },
+    scene: [BootScene, MenuScene, BagScene, BattleScene],
+  });
+  (window as unknown as { game: Phaser.Game }).game = game;
+
+  // 안드로이드 뒤로가기: 전투 중이면 일시정지, 하위 화면이면 로비로, 로비면 앱 종료
+  App.addListener('backButton', () => {
+    const sm = game.scene;
+    if (sm.isActive('Battle')) (sm.getScene('Battle') as BattleScene).onBackButton();
+    else if (sm.isActive('BagEdit')) sm.getScene('BagEdit').scene.start('Menu');
+    else App.exitApp();
+  }).catch(() => {});
+
+  // 앱이 백그라운드로 가면 전투 자동 일시정지
+  App.addListener('pause', () => {
+    if (game.scene.isActive('Battle')) (game.scene.getScene('Battle') as BattleScene).onBackButton(true);
+  }).catch(() => {});
+}
+
+start();

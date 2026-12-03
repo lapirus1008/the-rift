@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+/**
+ * 드리미나(Dreamina) 등 AI 이미지 → 게임용 도트 스프라이트 변환기
+ *
+ *   npm run sprite -- <입력 이미지> <캐릭터 id> [--size 64] [--tol 48] [--colors 24]
+ *   예) npm run sprite -- ~/Downloads/knight.png knight
+ *
+ * 1) 테두리에서 시작해 배경색과 비슷한 픽셀을 투명하게 (flood fill → 캐릭터 내부 색은 보존)
+ * 2) 내용 영역만 잘라내고 정사각형으로 맞춤 (발끝 기준 하단 정렬)
+ * 3) 최근접 보간으로 축소 → 도트 느낌 유지
+ * 4) 팔레트 색 수 제한 → AI 특유의 미세 노이즈 제거
+ * 결과: src/assets/sprites/<id>.png  (게임이 자동으로 임시 도트 대신 사용)
+ */
+import sharp from 'sharp';
+import path from 'node:path';
+import fs from 'node:fs';
+
+const args = process.argv.slice(2);
+const opt = (name, def) => {
+  const i = args.indexOf(`--${name}`);
+  if (i < 0) return def;
+  const v = Number(args[i + 1]);
+  args.splice(i, 2);
+  return v;
+};
+const size = opt('size', 64);
+const tol = opt('tol', 48);
+const colors = opt('colors', 24);
+const [input, id] = args;
+if (!input || !id) {
+  console.error('사용법: npm run sprite -- <입력 이미지> <캐릭터 id> [--size 64] [--tol 48] [--colors 24]');
+  process.exit(1);
+}
+
+const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+const { width: w, height: h } = info;
+const px = (x, y) => (y * w + x) * 4;
+
+// 네 모서리 평균을 배경색으로 본다
+const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(([x, y]) => px(x, y));
+const bg = [0, 1, 2].map((k) => corners.reduce((s, i) => s + data[i + k], 0) / 4);
+const isBg = (i) => data[i + 3] < 16 || Math.hypot(data[i] - bg[0], data[i + 1] - bg[1], data[i + 2] - bg[2]) < tol;
+
+// 테두리에서 flood fill
+const seen = new Uint8Array(w * h);
+const stack = [];
+for (let x = 0; x < w; x++) stack.push([x, 0], [x, h - 1]);
+for (let y = 0; y < h; y++) stack.push([0, y], [w - 1, y]);
+while (stack.length) {
+  const [x, y] = stack.pop();
+  if (x < 0 || y < 0 || x >= w || y >= h) continue;
+  const n = y * w + x;
+  if (seen[n]) continue;
+  seen[n] = 1;
+  const i = n * 4;
+  if (!isBg(i)) continue;
+  data[i + 3] = 0;
+  stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+}
+
+// 내용 영역
+let minX = w, minY = h, maxX = -1, maxY = -1;
+for (let y = 0; y < h; y++)
+  for (let x = 0; x < w; x++)
+    if (data[px(x, y) + 3] > 0) {
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+if (maxX < 0) {
+  console.error('배경을 지우고 나니 아무것도 남지 않았어요. --tol 값을 낮춰보세요.');
+  process.exit(1);
+}
+const cw = maxX - minX + 1;
+const ch = maxY - minY + 1;
+const side = Math.max(cw, ch);
+
+const cropped = await sharp(data, { raw: { width: w, height: h, channels: 4 } })
+  .extract({ left: minX, top: minY, width: cw, height: ch })
+  .png()
+  .toBuffer();
+
+// 정사각형 캔버스에 하단 중앙 정렬
+const square = await sharp({
+  create: { width: side, height: side, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+})
+  .composite([{ input: cropped, left: Math.floor((side - cw) / 2), top: side - ch }])
+  .png()
+  .toBuffer();
+
+const outDir = path.resolve('src/assets/sprites');
+fs.mkdirSync(outDir, { recursive: true });
+const out = path.join(outDir, `${id}.png`);
+await sharp(square)
+  .resize(size, size, { kernel: 'nearest' })
+  .png({ palette: true, colors, dither: 0 })
+  .toFile(out);
+
+console.log(`완료: ${path.relative(process.cwd(), out)} (${size}x${size}, 배경색 rgb(${bg.map(Math.round).join(',')}))`);
