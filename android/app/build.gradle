@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+// 플레이스토어 업로드마다 versionCode 는 반드시 증가해야 함 (CI에서는 실행 번호로 자동 설정)
+def riftVersionCode = Integer.parseInt(System.getenv("RIFT_VERSION_CODE") ?: "1")
+// 릴리스 서명: 키스토어 정보는 저장소에 넣지 않고 환경변수(로컬) / GitHub Secrets(CI)로 주입
+def riftKeystore = System.getenv("RIFT_KEYSTORE_PATH")
+
 android {
     namespace = "com.riftstack.game"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +12,7 @@ android {
         applicationId "com.riftstack.game"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // 플레이스토어 업로드마다 versionCode 는 반드시 증가해야 함 (CI에서는 실행 번호로 자동 설정)
-        versionCode (System.getenv("RIFT_VERSION_CODE") ?: "1").toInteger()
+        versionCode riftVersionCode
         versionName "0.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -17,12 +21,10 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // 릴리스 서명: 키스토어 정보는 저장소에 넣지 않고 환경변수(로컬) / GitHub Secrets(CI)로 주입
-    def ksPath = System.getenv("RIFT_KEYSTORE_PATH")
     signingConfigs {
         release {
-            if (ksPath) {
-                storeFile file(ksPath)
+            if (riftKeystore) {
+                storeFile file(riftKeystore)
                 storePassword System.getenv("RIFT_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("RIFT_KEY_ALIAS")
                 keyPassword System.getenv("RIFT_KEY_PASSWORD")
@@ -31,7 +33,7 @@ android {
     }
     buildTypes {
         release {
-            if (ksPath) signingConfig signingConfigs.release
+            if (riftKeystore) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
