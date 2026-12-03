@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, 'claude/**']
   workflow_dispatch:
-  # GitHub에서 Release를 발행하거나 수동 실행하면 서명된 릴리스 AAB(플레이스토어 업로드용)도 만든다
+  # 서명 시크릿(RIFT_*)이 등록돼 있으면 매 빌드마다 서명된 AAB도 만든다 → Actions 실행 화면에서 다운로드
   release:
     types: [published]
 
@@ -44,8 +44,7 @@ jobs:
           name: rift-stack-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
 
-      - name: Release AAB (서명)
-        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+      - name: Release AAB (서명, 플레이스토어 업로드용)
         env:
           RIFT_KEYSTORE_B64: ${{ secrets.RIFT_KEYSTORE_B64 }}
           RIFT_KEYSTORE_PASSWORD: ${{ secrets.RIFT_KEYSTORE_PASSWORD }}
@@ -59,7 +58,6 @@ jobs:
           RIFT_KEYSTORE_PATH="$RUNNER_TEMP/release.jks" ./gradlew bundleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         with:
           name: rift-stack-release-aab
           path: android/app/build/outputs/bundle/release/*.aab

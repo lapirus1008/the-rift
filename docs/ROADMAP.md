@@ -8,6 +8,7 @@
 - [x] 임시 도트 아트 + 드리미나 교체 파이프라인
 - [x] 안드로이드 프로젝트(Capacitor), CI에서 디버그 APK 자동 빌드
 - [x] v0.2: 몬스터 자유 이동(붙잡기 수 / 빈틈 돌파), 특별 용사 6종, 소환(확률 공개·천장), 보석 재화
+- [x] v0.3: 60스테이지(31부터 강화 벽), 레벨 30, 상점(Google Play 결제), 권장 레벨 표시, 앱 아이콘/스토어 그래픽, 서명 AAB 자동 빌드
 
 ## Phase 1. "재밌는가" 검증 (1~2주)
 
@@ -29,22 +30,24 @@
 
 ## Phase 3. 출시 준비 (2~3주, 비공개 테스트 14일 포함)
 
+> 단계별 클릭 순서는 [`RELEASE_CLOSED_TEST.md`](RELEASE_CLOSED_TEST.md)
+
 ### 3-1. 계정 & 법적
 - [x] Google Play Console 개발자 계정 (보유)
 - [ ] 계정이 **2023-11-13 이후 만든 개인 계정**이면: 비공개 테스트에 **테스터 12명 이상이 14일 연속** 참여해야 프로덕션 신청 가능 → Phase 1 테스터를 그대로 활용. 그 이전 계정이나 조직 계정은 해당 없음 (Play Console 대시보드에 안내가 뜨는지로 확인)
 - [ ] 인앱결제로 수익을 낼 경우: 판매자(결제 프로필) 등록, 사업자등록/통신판매업 신고 여부 세무 확인
-- [ ] 개인정보처리방침 페이지 (광고 SDK를 넣으면 필수, GitHub Pages 등으로 호스팅)
+- [x] 개인정보처리방침 초안 `docs/PRIVACY.md` → 공개 URL로 게시 필요
 
 ### 3-2. 빌드
 - [ ] `appId` 확정 (`capacitor.config.ts`, 출시 후 변경 불가)
-- [ ] 업로드 키스토어 생성 & **안전한 곳에 백업** (분실하면 업데이트 불가 → Play App Signing 사용 권장)
+- [x] 업로드 키스토어 생성 (Claude가 생성, 사용자에게 전달) & **안전한 곳에 백업** (분실하면 업데이트 불가 → Play App Signing 사용 권장)
   ```bash
   keytool -genkey -v -keystore rift-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias rift
   base64 -w0 rift-upload.jks   # → GitHub Secret RIFT_KEYSTORE_B64
   ```
 - [ ] GitHub Secrets 등록 → Actions 수동 실행 → 서명된 `.aab` 다운로드
 - [ ] targetSdk 확인: 신규 앱/업데이트는 **Android 16 (API 36)** 타깃 필요 → 현재 프로젝트 36 ✅
-- [ ] 앱 아이콘/스플래시 (`npx @capacitor/assets generate`)
+- [x] 앱 아이콘/스플래시 (`npx @capacitor/assets generate`)
 
 ### 3-3. 스토어 등록정보
 - [ ] 앱 이름, 짧은 설명(80자), 전체 설명

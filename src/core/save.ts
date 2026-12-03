@@ -1,5 +1,6 @@
 import { Preferences } from '@capacitor/preferences';
 import { UNITS, UNIT_IDS, RARITY_COPIES, MAX_AWAKEN } from '../data/units';
+import type { Grant } from '../data/shop';
 
 export const BAG_SIZE = 8;
 export const START_GEMS = 500;
@@ -17,6 +18,13 @@ export interface SaveData {
   bag: string[];
   /** 스테이지 id → 최고 별 개수(0~3) */
   stars: Record<number, number>;
+  /** 지급 완료한 결제 id (중복 지급 방지) */
+  purchases: string[];
+  /** 구매한 1회 한정 상품 */
+  oneTime: string[];
+  /** 월정액 만료 시각(ms) / 마지막 수령 날짜 */
+  monthlyUntil: number;
+  monthlyLast: string;
 }
 
 const KEY = 'riftstack.save.v1';
@@ -44,6 +52,10 @@ function defaults(): SaveData {
     pity: 0,
     bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'],
     stars: {},
+    purchases: [],
+    oneTime: [],
+    monthlyUntil: 0,
+    monthlyLast: '',
   };
 }
 
@@ -94,4 +106,36 @@ export function bagValid(s: SaveData): boolean {
     s.bag.length === BAG_SIZE &&
     s.bag.every((id) => isUnlocked(s, id) && s.bag.filter((b) => b === id).length <= maxCopies(id))
   );
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function applyGrant(s: SaveData, g: Grant) {
+  s.gems += g.gems ?? 0;
+  s.gold += g.gold ?? 0;
+  if (g.monthlyDays) {
+    s.monthlyUntil = Math.max(Date.now(), s.monthlyUntil) + g.monthlyDays * DAY;
+    s.monthlyLast = today(); // 구매 당일분은 즉시 지급 보석에 포함
+  }
+}
+
+/** 월정액 일일 보석. 받았으면 지급량 반환 */
+export function claimMonthly(s: SaveData): number {
+  if (Date.now() > s.monthlyUntil || s.monthlyLast === today()) return 0;
+  s.monthlyLast = today();
+  s.gems += 100;
+  persist();
+  return 100;
+}
+
+export function monthlyDaysLeft(s: SaveData): number {
+  return Math.max(0, Math.ceil((s.monthlyUntil - Date.now()) / DAY));
+}
+
+/** 가방 용사들의 평균 "실질 레벨" (각성 포함) — 권장 레벨과 비교용 */
+export function bagLevel(s: SaveData): number {
+  const muls = s.bag.map((id) => (1 + 0.15 * ((s.levels[id] ?? 1) - 1)) * (1 + 0.15 * awakenOf(s, id)));
+  const avg = muls.reduce((a, b) => a + b, 0) / Math.max(1, muls.length);
+  return Math.floor((avg - 1) / 0.15 + 1);
 }

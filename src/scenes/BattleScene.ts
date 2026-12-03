@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { Bag, shuffle } from '../core/Bag';
 import { Board, Stackable } from '../core/Board';
-import { load, persist, awakenOf } from '../core/save';
+import { load, persist, awakenOf, bagLevel } from '../core/save';
 import { UNITS, UnitDef, starMul, levelMul, awakenMul, RARITY_COLOR } from '../data/units';
 import { ENEMIES, EnemyDef } from '../data/enemies';
-import { STAGES, StageDef } from '../data/stages';
+import { STAGES, StageDef, recommendedLevel } from '../data/stages';
 import { W, H, C, txt, button, panel, toast, starsText, hex } from '../ui/theme';
 import { texKey } from './BootScene';
 
@@ -184,7 +184,7 @@ export class BattleScene extends Phaser.Scene {
   private buildHud() {
     const g = this.add.graphics().setDepth(900);
     g.fillStyle(0x0d0916, 0.75).fillRect(0, 0, W, HUD_H);
-    txt(this, 120, 30, `${this.stage.id}. ${this.stage.name}`, 22, C.dim).setDepth(901);
+    txt(this, 120, 30, `${this.stage.id}. ${this.stage.name}`, 20, C.dim).setDepth(901);
     this.hudWave = txt(this, 120, 64, '', 26, C.white, true).setDepth(901);
     this.gBaseBar = this.add.graphics().setDepth(901);
     this.hudBase = txt(this, 395, 64, '', 20, C.white, true).setDepth(902);
@@ -253,7 +253,7 @@ export class BattleScene extends Phaser.Scene {
     this.fightInfo = txt(this, 250, 1150, '', 24, C.white, true);
     c.add(this.fightInfo);
     this.speedBtn = button(this, 600, 1150, 160, 80, `x${this.speed}`, () => {
-      this.speed = this.speed === 1 ? 2 : 1;
+      this.speed = this.speed >= 3 ? 1 : this.speed + 1;
       this.registry.set('speed', this.speed);
       this.speedBtn.setText(`x${this.speed}`);
     }, C.panelLight, 30);
@@ -954,10 +954,11 @@ export class BattleScene extends Phaser.Scene {
     if (win) {
       const r = this.baseHp / this.stage.baseHp;
       stars = r >= 1 ? 3 : r >= 0.5 ? 2 : 1;
-      gold = Math.round(this.stage.reward * (0.4 + 0.2 * stars) * (prevStars ? 0.5 : 1));
-      // 보석: 첫 클리어는 크게, 이후 별 개수만큼 조금씩 → 소환을 향한 꾸준한 동기
-      gems = prevStars ? 10 * stars : 100 + 50 * this.stage.id;
-      if (stars === 3 && prevStars < 3) gems += 50;
+      // 반복 클리어도 골드 60% → '노가다'로 강화 재료를 모을 수 있게
+      gold = Math.round(this.stage.reward * (0.4 + 0.2 * stars) * (prevStars ? 0.8 : 1));
+      // 보석: 첫 클리어 + 첫 ★3 보너스만 (반복 파밍 불가 → 소환은 진행/구매로)
+      gems = prevStars ? 0 : this.stage.gems;
+      if (stars === 3 && prevStars < 3) gems += 20;
       save.stars[this.stage.id] = Math.max(prevStars, stars);
     } else {
       gold = Math.round(this.stage.reward * 0.25 * (this.waveIdx / this.stage.waves.length));
@@ -979,6 +980,12 @@ export class BattleScene extends Phaser.Scene {
     const unlockedNow = win && !prevStars ? Object.values(UNITS).filter((x) => x.rarity === 'common' && x.unlockStage === this.stage.id) : [];
     if (unlockedNow.length) txt(this, W / 2, 670, `새 용사 해금: ${unlockedNow.map((x) => x.name).join(', ')}`, 22, C.good).setDepth(d);
 
+    if (!win) {
+      // 막혔을 때: 강화/상점으로 자연스럽게 안내
+      txt(this, W / 2, 668, `권장 Lv.${recommendedLevel(this.stage)}  ·  내 가방 Lv.${bagLevel(save)}`, 22, C.accent).setDepth(d);
+      button(this, W / 2 - 140, 860, 240, 72, '용사 강화', () => this.scene.start('BagEdit'), 0x7a4a1a, 24).root.setDepth(d);
+      button(this, W / 2 + 140, 860, 240, 72, '상점', () => this.scene.start('Shop'), 0x3a4a8a, 24).root.setDepth(d);
+    }
     button(this, W / 2 - 140, 770, 240, 80, '로비', () => this.scene.start('Menu'), C.panelLight, 28).root.setDepth(d);
     const next = STAGES.find((s) => s.id === this.stage.id + 1);
     if (win && next) button(this, W / 2 + 140, 770, 240, 80, '다음 스테이지', () => this.scene.start('Battle', { stageId: next.id }), 0x3d6b4a, 24).root.setDepth(d);

@@ -100,10 +100,11 @@ export const RARITY_COPIES: Record<Rarity, number> = { common: 3, rare: 2, epic:
 
 /** 별(합체) 배율: ★1=1, ★2=1.9, ★3=3.6 */
 export const starMul = (star: number) => [1, 1, 1.9, 3.6][star] ?? 1;
-/** 강화 레벨 배율: Lv당 +10% */
-export const levelMul = (lv: number) => 1 + 0.1 * (lv - 1);
+/** 강화 레벨 배율: Lv당 +15% (Lv10 = 2.35배, Lv20 = 3.85배, Lv30 = 5.35배) */
+export const levelMul = (lv: number) => 1 + 0.15 * (lv - 1);
 /** 각성(중복 소환) 배율: 각성당 +15% */
 export const awakenMul = (aw: number) => 1 + 0.15 * aw;
 export const MAX_AWAKEN = 5;
-export const upgradeCost = (lv: number) => 40 * lv;
-export const MAX_LEVEL = 10;
+/** 강화 비용: 레벨이 오를수록 가파르게 (Lv10→11 약 1.4천, Lv20→21 약 4.3천, Lv29→30 약 7.9천) */
+export const upgradeCost = (lv: number) => Math.round((30 * Math.pow(lv, 1.65)) / 10) * 10;
+export const MAX_LEVEL = 30;

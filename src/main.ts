@@ -4,6 +4,8 @@ import { MenuScene } from './scenes/MenuScene';
 import { BagScene } from './scenes/BagScene';
 import { BattleScene } from './scenes/BattleScene';
 import { SummonScene } from './scenes/SummonScene';
+import { ShopScene } from './scenes/ShopScene';
+import { initBilling } from './core/billing';
 import { W, H, C } from './ui/theme';
 import { restoreFromNative } from './core/save';
 import { App } from '@capacitor/app';
@@ -12,6 +14,8 @@ async function start() {
   // 한글 도트 폰트가 로드된 뒤 게임을 시작해야 텍스트가 깨지지 않는다
   await Promise.all([document.fonts.load('20px Galmuri11'), document.fonts.load('20px Galmuri11Bold')]).catch(() => {});
   await restoreFromNative();
+  // 결제 모듈은 실패해도 게임은 시작되게
+  initBilling().catch((e) => console.warn('billing', e));
 
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -22,7 +26,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 2 },
-    scene: [BootScene, MenuScene, BagScene, BattleScene, SummonScene],
+    scene: [BootScene, MenuScene, BagScene, BattleScene, SummonScene, ShopScene],
   });
   (window as unknown as { game: Phaser.Game }).game = game;
 
@@ -32,6 +36,7 @@ async function start() {
     if (sm.isActive('Battle')) (sm.getScene('Battle') as BattleScene).onBackButton();
     else if (sm.isActive('BagEdit')) sm.getScene('BagEdit').scene.start('Menu');
     else if (sm.isActive('Summon')) sm.getScene('Summon').scene.start('Menu');
+    else if (sm.isActive('Shop')) sm.getScene('Shop').scene.start('Menu');
     else App.exitApp();
   }).catch(() => {});
 
