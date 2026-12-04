@@ -5,6 +5,10 @@
  *   npm run sprite -- <입력 이미지> <캐릭터 id> [--size 64] [--tol 48] [--colors 24]
  *   예) npm run sprite -- ~/Downloads/knight.png knight
  *
+ *   2×2 시트(한 장에 4명): id를 쉼표로 (왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래)
+ *   예) npm run sprite -- ~/Downloads/sheet1.png knight,archer,spear,priest
+ *       건너뛸 칸은 - 로 (knight,-,spear,priest)
+ *
  * 1) 테두리에서 시작해 배경색과 비슷한 픽셀을 투명하게 (flood fill → 캐릭터 내부 색은 보존)
  * 2) 내용 영역만 잘라내고 정사각형으로 맞춤 (발끝 기준 하단 정렬)
  * 3) 최근접 보간으로 축소 → 도트 느낌 유지
@@ -26,8 +30,8 @@ const opt = (name, def) => {
 const size = opt('size', 64);
 const tol = opt('tol', 48);
 const colors = opt('colors', 24);
-const [input, id] = args;
-if (!input || !id) {
+const [input, idArg] = args;
+if (!input || !idArg) {
   console.error('사용법: npm run sprite -- <입력 이미지> <캐릭터 id> [--size 64] [--tol 48] [--colors 24]');
   process.exit(1);
 }
@@ -58,41 +62,80 @@ while (stack.length) {
   stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
 }
 
-// 내용 영역
-let minX = w, minY = h, maxX = -1, maxY = -1;
-for (let y = 0; y < h; y++)
-  for (let x = 0; x < w; x++)
-    if (data[px(x, y) + 3] > 0) {
-      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-    }
-if (maxX < 0) {
-  console.error('배경을 지우고 나니 아무것도 남지 않았어요. --tol 값을 낮춰보세요.');
-  process.exit(1);
-}
-const cw = maxX - minX + 1;
-const ch = maxY - minY + 1;
-const side = Math.max(cw, ch);
-
-const cropped = await sharp(data, { raw: { width: w, height: h, channels: 4 } })
-  .extract({ left: minX, top: minY, width: cw, height: ch })
-  .png()
-  .toBuffer();
-
-// 정사각형 캔버스에 하단 중앙 정렬
-const square = await sharp({
-  create: { width: side, height: side, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
-})
-  .composite([{ input: cropped, left: Math.floor((side - cw) / 2), top: side - ch }])
-  .png()
-  .toBuffer();
-
+const ids = idArg.split(',').map((t) => t.trim());
 const outDir = path.resolve('src/assets/sprites');
 fs.mkdirSync(outDir, { recursive: true });
-const out = path.join(outDir, `${id}.png`);
-await sharp(square)
-  .resize(size, size, { kernel: 'nearest' })
-  .png({ palette: true, colors, dither: 0 })
-  .toFile(out);
 
-console.log(`완료: ${path.relative(process.cwd(), out)} (${size}x${size}, 배경색 rgb(${bg.map(Math.round).join(',')}))`);
+// 열/행마다 캐릭터 픽셀 수 → 가운데 근처에서 가장 비어 있는 선을 칸 경계로
+const occ = (n, at) => {
+  const v = new Array(n).fill(0);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[px(x, y) + 3] > 0) v[at(x, y)]++;
+  return v;
+};
+const gutter = (v) => {
+  const n = v.length;
+  let best = Math.floor(n / 2);
+  for (let i = Math.floor(n * 0.3); i < n * 0.7; i++)
+    if (v[i] < v[best] || (v[i] === v[best] && Math.abs(i - n / 2) < Math.abs(best - n / 2))) best = i;
+  return best;
+};
+
+let regions;
+if (ids.length === 1) regions = [{ x0: 0, y0: 0, x1: w, y1: h }];
+else if (ids.length === 4) {
+  const gx = gutter(occ(w, (x) => x));
+  const gy = gutter(occ(h, (_, y) => y));
+  regions = [
+    { x0: 0, y0: 0, x1: gx, y1: gy }, { x0: gx, y0: 0, x1: w, y1: gy },
+    { x0: 0, y0: gy, x1: gx, y1: h }, { x0: gx, y0: gy, x1: w, y1: h },
+  ];
+  console.log(`시트 분할: 세로선 x=${gx}, 가로선 y=${gy} (이미지 ${w}x${h})`);
+} else {
+  console.error('id는 1개 또는 4개(쉼표 구분)여야 해요.');
+  process.exit(1);
+}
+
+for (let k = 0; k < ids.length; k++) {
+  const id = ids[k];
+  if (id === '-' || !id) continue;
+  await saveRegion(id, regions[k]);
+}
+
+async function saveRegion(id, r) {
+  // 내용 영역
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let y = r.y0; y < r.y1; y++)
+    for (let x = r.x0; x < r.x1; x++)
+      if (data[px(x, y) + 3] > 0) {
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      }
+  if (maxX < 0) {
+    console.error(`${id}: 배경을 지우고 나니 아무것도 남지 않았어요. --tol 값을 낮춰보세요.`);
+    return;
+  }
+  const cw = maxX - minX + 1;
+  const ch = maxY - minY + 1;
+  const side = Math.max(cw, ch);
+
+  const cropped = await sharp(data, { raw: { width: w, height: h, channels: 4 } })
+    .extract({ left: minX, top: minY, width: cw, height: ch })
+    .png()
+    .toBuffer();
+
+  // 정사각형 캔버스에 하단 중앙 정렬
+  const square = await sharp({
+    create: { width: side, height: side, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  })
+    .composite([{ input: cropped, left: Math.floor((side - cw) / 2), top: side - ch }])
+    .png()
+    .toBuffer();
+
+  const out = path.join(outDir, `${id}.png`);
+  await sharp(square)
+    .resize(size, size, { kernel: 'nearest' })
+    .png({ palette: true, colors, dither: 0 })
+    .toFile(out);
+
+  console.log(`완료: ${path.relative(process.cwd(), out)} (${size}x${size}, 배경색 rgb(${bg.map(Math.round).join(',')}))`);
+}
