@@ -32,7 +32,7 @@ a 2x2 character sprite sheet of four different cute fantasy heroes, each charact
 ```
 a 2x2 character sprite sheet of four different cute fantasy heroes, each character centered in its own quadrant with wide empty white space between them, characters do not touch or overlap. top-left: a wizard in a purple robe and a pointed purple hat, holding a wooden staff with a glowing cyan orb. top-right: a bomber with big cyan goggles and a grey outfit, holding a round black bomb with a lit fuse. bottom-left: a bard in an orange feathered cap and a green vest, holding a wooden lute, cheerful. bottom-right: an ice mage in a blue robe with a light cyan hood, holding a staff topped with an ice crystal. all four in the exact same pixel art style, chibi fantasy RPG sprites with big heads and short bodies (about 2.5 heads tall), same size, full body, front view, standing pose, thick dark outline, limited color palette, flat shading, crisp pixels, plain solid white background, no shadow, no text, no labels, no grid lines, no frame
 ```
-변환: `npm run sprite -- sheet_b.png mage,bomber,bard,frost`
+변환: `npm run sprite -- sheet_b.png mage,bomber,bard,frost` ✅ 적용 완료
 
 ## 3. 시트 C — `sheet_c.png` 특별 용사 (뽑기 핵심, 가장 공들일 것)
 칸: 용기사 `dragon`(전설) · 균열의 아이 `riftchild`(전설) / 쌍둥이 검사 `twin`(영웅) · 점성술사 `oracle`(영웅)
@@ -47,7 +47,7 @@ a 2x2 character sprite sheet of four different rare legendary fantasy heroes, mo
 ```
 a 2x2 character sprite sheet of four different fantasy characters, two heroes on the top row and two darker less saturated monsters on the bottom row, each character centered in its own quadrant with wide empty white space between them, characters do not touch or overlap. top-left: a sturdy guardian in shining gold plate armor, holding a huge tower shield with a red lion emblem. top-right: a cool hooded marksman in dark grey leather armor with a scarf over the mouth, holding a long crossbow. bottom-left: a cute green slime monster blob with big round eyes and a small purple crystal on top. bottom-right: a small sneaky green goblin with pointy ears and red eyes, ragged brown clothes, holding a rusty dagger. all four in the exact same pixel art style, chibi fantasy RPG sprites with big heads and short bodies (about 2.5 heads tall), same size, full body, front view, standing pose, thick dark outline, limited color palette, flat shading, crisp pixels, plain solid white background, no shadow, no text, no labels, no grid lines, no frame
 ```
-변환: `npm run sprite -- sheet_d.png guard,sniper,slime,goblin`
+변환: `npm run sprite -- sheet_d.png guard,sniper,slime,goblin --holes sniper` ✅ 적용 완료
 
 ## 5. 시트 E — `sheet_e.png` 몬스터
 칸: 오크 전사 `orc` · 해골 궁수 `skeleton` / 공허 박쥐 `bat` · 균열 골렘 `golem`(보스)
