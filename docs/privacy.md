@@ -25,7 +25,7 @@ Rift Stack(이하 "게임")은 이용자의 개인정보를 소중히 여기며,
 이 방침이 변경되면 이 페이지를 통해 공지합니다. 향후 광고·분석 기능이 추가되면 수집 항목을 이 문서에 명시합니다.
 
 ## 7. 문의
-이메일: **[문의 이메일을 입력하세요]**
+이메일: lapirus1008@gmail.com
 
 ---
 
@@ -35,4 +35,4 @@ Effective: December 3, 2026
 
 Rift Stack ("the Game") **does not collect any personally identifiable information.** Game progress is stored only on the user's device and is never sent to our servers. In-app purchases are processed by **Google Play Billing**; we do not collect or store payment information. We do not share any information with third parties. Uninstalling the Game deletes all stored game data. If advertising or analytics features are added in the future, this policy will be updated.
 
-Contact: **[enter contact email]**
+Contact: lapirus1008@gmail.com
