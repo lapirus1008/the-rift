@@ -6,6 +6,7 @@ import { BattleScene } from './scenes/BattleScene';
 import { SummonScene } from './scenes/SummonScene';
 import { ShopScene } from './scenes/ShopScene';
 import { initBilling } from './core/billing';
+import { initAds } from './core/ads';
 import { W, H, C } from './ui/theme';
 import { restoreFromNative } from './core/save';
 import { App } from '@capacitor/app';
@@ -16,6 +17,7 @@ async function start() {
   await restoreFromNative();
   // 결제 모듈은 실패해도 게임은 시작되게
   initBilling().catch((e) => console.warn('billing', e));
+  initAds().catch((e) => console.warn('ads', e));
 
   const game = new Phaser.Game({
     type: Phaser.AUTO,

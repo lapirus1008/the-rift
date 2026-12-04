@@ -30,6 +30,9 @@ export interface SaveData {
   monthlyLast: string;
   /** 최근 소환 기록 (최신이 뒤). 문의 대응·유저 확인용 */
   summonLog: SummonLogEntry[];
+  /** 보상형 광고 하루 시청 횟수 (날짜가 바뀌면 초기화) */
+  adDay: string;
+  adCount: Record<string, number>;
 }
 
 export interface SummonLogEntry {
@@ -73,6 +76,8 @@ function defaults(): SaveData {
     monthlyUntil: 0,
     monthlyLast: '',
     summonLog: [],
+    adDay: '',
+    adCount: {},
   };
 }
 

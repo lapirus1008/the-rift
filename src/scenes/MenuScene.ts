@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { STAGES, CHAPTERS, STAGES_PER_CHAPTER, recommendedLevel } from '../data/stages';
-import { load, clearedStage, bagValid, bagLevel, claimMonthly } from '../core/save';
+import { load, persist, clearedStage, bagValid, bagLevel, claimMonthly } from '../core/save';
+import { adsAvailable, adsLeft, showRewarded, AD_GEMS } from '../core/ads';
 import { W, H, C, txt, button, panel, toast, starsText } from '../ui/theme';
 import { texKey } from './BootScene';
 import { RARITY_COLOR } from '../data/units';
@@ -28,6 +29,25 @@ export class MenuScene extends Phaser.Scene {
     panel(this, W / 2, 262, 460, 50);
     txt(this, W / 2 - 110, 262, `골드 ${save.gold.toLocaleString()}`, 22, C.gold, true);
     txt(this, W / 2 + 110, 262, `보석 ${save.gems.toLocaleString()}`, 22, RARITY_COLOR.rare, true);
+
+    // 보상형 광고: 하루 몇 번 무료 보석
+    if (adsAvailable()) {
+      const left = adsLeft('gems');
+      let busy = false;
+      const b = button(this, 658, 262, 104, 56, left ? `광고 보석\n+${AD_GEMS} (${left})` : '내일\n다시', async () => {
+        if (busy) return;
+        busy = true;
+        const r = await showRewarded('gems');
+        busy = false;
+        if (!r.ok) return toast(this, r.reason ?? '광고 오류', 640, C.bad);
+        const s = load();
+        s.gems += AD_GEMS;
+        persist();
+        toast(this, `보석 +${AD_GEMS}`, 640, RARITY_COLOR.rare);
+        this.time.delayedCall(500, () => this.scene.restart());
+      }, 0x3d6b4a, 15);
+      b.setEnabled(left > 0);
+    }
 
     // 가방 미리보기 + 평균 레벨
     panel(this, W / 2, 352, 660, 104);

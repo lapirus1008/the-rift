@@ -6,6 +6,7 @@ import { UNITS, UnitDef, starMul, starMarks, levelMul, awakenMul, RARITY_COLOR }
 import { ENEMIES, EnemyDef } from '../data/enemies';
 import { STAGES, StageDef, recommendedLevel } from '../data/stages';
 import { W, H, C, txt, button, panel, toast, starsText, hex } from '../ui/theme';
+import { adsAvailable, adsLeft, showRewarded } from '../core/ads';
 import { texKey } from './BootScene';
 
 // ── 레이아웃 ─────────────────────────────────────────────
@@ -27,7 +28,7 @@ const AGGRO = 190;
 const laneX = (c: number) => CELL_W * (c + 0.5);
 const cellY = (r: number) => BOARD_BOTTOM - (r + 0.5) * CELL_H;
 
-type Phase = 'intro' | 'place' | 'fight' | 'over';
+type Phase = 'intro' | 'place' | 'fight' | 'revive' | 'over';
 
 interface UnitRt extends Stackable {
   uid: number;
@@ -83,6 +84,8 @@ export class BattleScene extends Phaser.Scene {
   private phase: Phase = 'intro';
   private waveIdx = 0;
   private baseHp = 20;
+  /** 이번 전투에서 광고 이어하기를 썼는지 (전투당 1회) */
+  private revived = false;
   private speed = 1;
   private paused = false;
 
@@ -136,6 +139,7 @@ export class BattleScene extends Phaser.Scene {
     this.phase = 'intro';
     this.waveIdx = 0;
     this.baseHp = this.stage.baseHp;
+    this.revived = false;
     this.hold = null;
     this.current = null;
     this.paused = false;
@@ -634,7 +638,10 @@ export class BattleScene extends Phaser.Scene {
     const remain = this.spawnQueue.length + this.enemies.length;
     this.fightInfo.setText(`남은 적 ${remain}`);
 
-    if (this.baseHp <= 0) return this.finish(false);
+    if (this.baseHp <= 0) {
+      if (!this.revived && adsAvailable() && adsLeft('revive') > 0) return this.offerRevive();
+      return this.finish(false);
+    }
     if (remain === 0) this.waveCleared();
   }
 
@@ -957,6 +964,46 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // ── 결과 ───────────────────────────────────────────────
+  /** 기지가 무너졌을 때: 광고 보고 이어하기 (전투당 1회) */
+  private offerRevive() {
+    this.phase = 'revive';
+    this.tweens.timeScale = 1;
+    const layer = this.add.container(0, 0).setDepth(3000);
+    layer.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive());
+    layer.add(panel(this, W / 2, 600, 560, 420, C.panel, C.bad));
+    layer.add(txt(this, W / 2, 460, '기지가 무너졌다!', 40, C.bad, true));
+    layer.add(txt(this, W / 2, 530, '광고를 보면 기지 내구도 50%로 이어하기', 22));
+    layer.add(txt(this, W / 2, 565, '(몬스터를 뒤로 밀어냄 · 전투당 1회)', 18, C.dim));
+    let busy = false;
+    layer.add(button(this, W / 2, 650, 380, 84, '광고 보고 이어하기', async () => {
+      if (busy) return;
+      busy = true;
+      const r = await showRewarded('revive');
+      busy = false;
+      if (!r.ok) return toast(this, r.reason ?? '광고 오류', 420, C.bad);
+      this.revived = true;
+      this.baseHp = Math.ceil(this.stage.baseHp * 0.5);
+      for (const e of this.enemies) {
+        e.y = Math.max(SPAWN_Y, e.y - 320);
+        e.view.y = e.y;
+        e.target = undefined;
+      }
+      for (const u of this.units) if (!u.dead) {
+        u.hp = u.maxHp;
+        this.drawUnitBar(u);
+      }
+      layer.destroy();
+      this.refreshHud();
+      toast(this, '다시 싸우자!', 500, C.good);
+      this.phase = 'fight';
+    }, 0x3d6b4a, 28).root);
+    layer.add(button(this, W / 2, 750, 260, 64, '포기', () => {
+      layer.destroy();
+      this.phase = 'fight';
+      this.finish(false);
+    }, C.panelLight, 24).root);
+  }
+
   private finish(win: boolean) {
     if (this.phase === 'over') return;
     this.phase = 'over';
@@ -992,7 +1039,7 @@ export class BattleScene extends Phaser.Scene {
     txt(this, W / 2, 420, win ? 'STAGE CLEAR' : 'DEFEAT', 56, win ? C.gold : C.bad, true).setDepth(d);
     if (win) txt(this, W / 2, 505, starsText(stars), 64, C.gold, true).setDepth(d);
     else txt(this, W / 2, 505, `웨이브 ${this.waveIdx}/${this.stage.waves.length} 돌파`, 28).setDepth(d);
-    txt(this, W / 2, 580, `+${gold} 골드`, 32, C.gold, true).setDepth(d);
+    const goldTxt = txt(this, W / 2, 580, `+${gold} 골드`, 32, C.gold, true).setDepth(d);
     if (gems) txt(this, W / 2, 625, `+${gems} 보석`, 32, RARITY_COLOR.rare, true).setDepth(d);
     const unlockedNow = win && !prevStars ? Object.values(UNITS).filter((x) => x.rarity === 'common' && x.unlockStage === this.stage.id) : [];
     if (unlockedNow.length) txt(this, W / 2, 670, `새 용사 해금: ${unlockedNow.map((x) => x.name).join(', ')}`, 22, C.good).setDepth(d);
@@ -1003,6 +1050,25 @@ export class BattleScene extends Phaser.Scene {
       button(this, W / 2 - 140, 860, 240, 72, '용사 강화', () => this.scene.start('BagEdit'), 0x7a4a1a, 24).root.setDepth(d);
       button(this, W / 2 + 140, 860, 240, 72, '상점', () => this.scene.start('Shop'), 0x3a4a8a, 24).root.setDepth(d);
     }
+    if (win && gold > 0 && adsAvailable() && adsLeft('doubleGold') > 0) {
+      let busy = false;
+      const ad = button(this, W / 2, 860, 380, 72, `광고 보고 골드 2배 (+${gold})`, async () => {
+        if (busy) return;
+        busy = true;
+        const r = await showRewarded('doubleGold');
+        if (!r.ok) {
+          busy = false;
+          return toast(this, r.reason ?? '광고 오류', 960, C.bad);
+        }
+        const s = load();
+        s.gold += gold;
+        persist();
+        goldTxt.setText(`+${gold * 2} 골드 (2배!)`);
+        ad.setText('받기 완료');
+        ad.setEnabled(false);
+      }, 0x3d6b4a, 22);
+      ad.root.setDepth(d);
+    }
     button(this, W / 2 - 140, 770, 240, 80, '로비', () => this.scene.start('Menu'), C.panelLight, 28).root.setDepth(d);
     const next = STAGES.find((s) => s.id === this.stage.id + 1);
     if (win && next) button(this, W / 2 + 140, 770, 240, 80, '다음 스테이지', () => this.scene.start('Battle', { stageId: next.id }), 0x3d6b4a, 24).root.setDepth(d);
@@ -1012,6 +1078,8 @@ export class BattleScene extends Phaser.Scene {
   /** 안드로이드 뒤로가기 / 백그라운드 전환 */
   onBackButton(onlyPause = false) {
     if (this.phase === 'over') return void (onlyPause || this.scene.start('Menu'));
+    // 이어하기 화면: 광고가 뜨면 앱이 백그라운드로 가므로 자동 일시정지하지 않는다
+    if (this.phase === 'revive') return;
     if (!this.paused) this.togglePause();
     else if (!onlyPause) this.togglePause();
   }
