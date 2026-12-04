@@ -9,6 +9,8 @@ buildscript {
     dependencies {
         classpath 'com.android.tools.build:gradle:8.13.0'
         classpath 'com.google.gms:google-services:4.4.4'
+        // AdMob 플러그인 9.x 는 Kotlin 소스를 포함 (AGP 9 내장 Kotlin 전제) → AGP 8 에서는 Kotlin 플러그인을 직접 적용
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.21'
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files
@@ -21,6 +23,15 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+    }
+}
+
+subprojects { p ->
+    p.pluginManager.withPlugin('com.android.library') {
+        if (p.name == 'capacitor-community-admob') {
+            p.apply plugin: 'org.jetbrains.kotlin.android'
+            p.kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21 } }
+        }
     }
 }
 
