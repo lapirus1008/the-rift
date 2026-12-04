@@ -38,8 +38,8 @@ GitHub 저장소 → **Settings → Secrets and variables → Actions → New re
 
 | 항목 | 입력 |
 |---|---|
-| 확률 정보 페이지 | `docs/privacy.md`와 함께 `docs/probability.md`도 공개 페이지로 게시 (국내법상 홈페이지 게시 의무) → URL을 스토어 설명에 기재 |
-| 개인정보처리방침 | 공개 URL 필요 → `docs/privacy.md` 내용을 공개 페이지로 게시 (Claude에게 요청하면 공유 가능한 페이지로 만들어 줌) |
+| 확률 정보 페이지 | https://lapirus1008.github.io/the-rift/probability.html (GitHub Pages, 국내법상 홈페이지 게시 의무) → 스토어 설명에 기재 |
+| 개인정보처리방침 | https://lapirus1008.github.io/the-rift/privacy.html (GitHub Pages: Settings → Pages → 브랜치 `claude/keen-cori-fia40q`, 폴더 `/docs`) |
 | 앱 액세스 권한 | 모든 기능을 제한 없이 이용 가능 |
 | 광고 | 광고 없음 (현재 버전) |
 | 콘텐츠 등급 | 설문: 카테고리 **게임** → 폭력: 판타지 캐릭터 간 비사실적 폭력 "예", 피/선정성/약물/도박 "아니요", **인앱 구매 "예"**, 사용자 간 상호작용 "아니요" → 보통 전체이용가~12세 |
