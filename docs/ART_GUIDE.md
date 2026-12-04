@@ -42,6 +42,13 @@ a 2x2 character sprite sheet of four different rare legendary fantasy heroes, mo
 ```
 변환: `npm run sprite -- sheet_c.png dragon,riftchild,twin,oracle --holes twin,oracle` ✅ 적용 완료
 
+## 3-2. 시트 C2 — `sheet_c2.png` 특별 용사 재요청 (비율 통일 + 점성술사 얼굴)
+첫 시트 C는 용기사·균열의 아이가 키가 커서 보드 위에서 작아 보이고, 점성술사는 얼굴이 뚫려 있었다. 시트 A를 참고 이미지로 첨부해서 생성.
+```
+a 2x2 character sprite sheet of four different rare legendary fantasy heroes, cute chibi proportions with big heads and short bodies (about 2.5 heads tall), more ornate and detailed than ordinary heroes, gold trim accents, each character centered in its own quadrant with wide empty white space between them, characters do not touch or overlap. top-left: a small cute chibi dragon knight in ornate crimson dragon-scale armor, horned dragon helmet with the face visible, short flowing orange cape, holding a flaming lance, big head and stubby body. top-right: a small cute chibi child with lilac hair and big eyes in an elegant violet robe with star patterns, glowing cyan rift energy swirling around both hands, small floating crystal shards, big head and stubby body. bottom-left: an energetic young chibi swordsman in a cyan tunic with a blue headband and a short blue scarf, holding a slim silver sword. bottom-right: a cute chibi astrologer with a clearly visible friendly face and big eyes under a tall yellow star-shaped hat, deep blue robe covered with small gold stars, holding a staff with a glowing star on top. all four in the exact same pixel art style, chibi fantasy RPG sprites, same height, full body, front view, standing pose, thick dark outline, limited color palette, flat shading, crisp pixels, plain solid white background, no shadow, no text, no labels, no grid lines, no frame
+```
+변환: `npm run sprite -- sheet_c2.png dragon,riftchild,twin,oracle` (마음에 드는 칸만 쓰고 나머지는 `-`)
+
 ## 4. 시트 D — `sheet_d.png` 특별 용사(희귀) + 몬스터
 칸: 철벽 가드 `guard` · 저격수 `sniper` / 균열 슬라임 `slime` · 고블린 `goblin`
 ```
