@@ -4,6 +4,6 @@
     <string name="title_activity_main">Rift Stack</string>
     <string name="package_name">com.riftstack.game</string>
     <string name="custom_url_scheme">com.riftstack.game</string>
-    <!-- AdMob 앱 ID. 지금은 Google 공식 테스트 ID → AdMob 계정 생성 후 실제 ID로 교체 (src/core/ads.ts 의 광고 단위 ID도 함께) -->
-    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <!-- AdMob 앱 ID (Rift Stack). 광고 단위 ID는 src/core/ads.ts -->
+    <string name="admob_app_id">ca-app-pub-4704949910760770~5240501071</string>
 </resources>

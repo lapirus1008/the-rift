@@ -62,7 +62,7 @@ GitHub 저장소 → **Settings → Secrets and variables → Actions → New re
 
 ### AdMob 실제 광고로 교체 (테스트 출시 전 권장)
 
-현재 빌드는 **Google 테스트 광고**(실제 수익 없음, 정책 위반 걱정 없음)를 쓴다. 실제 광고로 바꾸려면:
+✅ 적용 완료 — 앱 ID `ca-app-pub-4704949910760770~5240501071`, 보상형 `ca-app-pub-4704949910760770/4833966101`. (아래는 처음 설정할 때의 절차)
 1. https://admob.google.com 가입 → **앱 → 앱 추가** → Android, "앱이 지원되는 앱 스토어에 등록되어 있나요?" → 아직이면 **아니요** → 앱 이름 `Rift Stack`
 2. 만든 앱 → **광고 단위 → 광고 단위 추가 → 보상형** → 이름 `rewarded_main` (보상 설정은 기본값, 게임이 자체 지급)
 3. **앱 ID** (`ca-app-pub-XXXX~YYYY`)와 **광고 단위 ID** (`ca-app-pub-XXXX/ZZZZ`)를 Claude에게 전달 → `strings.xml`의 `admob_app_id`, `src/core/ads.ts`의 `REWARDED_ID` 교체
@@ -132,7 +132,9 @@ GitHub 저장소 → **Settings → Secrets and variables → Actions → New re
 - [ ] Actions에서 `rift-stack-release-aab` 다운로드
 - [ ] Play Console 앱 만들기
 - [ ] 앱 콘텐츠: 개인정보처리방침 URL, 광고 "예", 광고 ID, 콘텐츠 등급, 타겟층, 데이터 보안
-- [ ] (권장) AdMob 앱·보상형 광고 단위 만들기 → ID 전달
+- [x] AdMob 앱·보상형 광고 단위 만들기 → ID 적용
+- [ ] AdMob 테스트 기기에 본인 폰 등록
+- [ ] (스토어 공개 후) AdMob 앱을 Play 스토어 앱과 연결
 - [ ] 스토어 등록정보: 아이콘, 그래픽, 스크린샷, 설명
 - [ ] 비공개 테스트 트랙 + 테스터 목록 → AAB 업로드 → 출시
 - [ ] 인앱 상품 8개 등록 + 라이선스 테스터 등록

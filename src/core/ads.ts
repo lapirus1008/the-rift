@@ -5,15 +5,17 @@
  * - 개발 서버(npm run dev): 가짜 광고(1초 대기 후 보상) → 흐름 테스트용
  * - 그 외 웹: 광고 없음 (버튼 숨김)
  *
- * ⚠ 지금은 Google 공식 테스트 광고 단위 ID. AdMob 계정에서 광고 단위를 만든 뒤
- *   REWARDED_ID 와 android/app/src/main/res/values/strings.xml 의 admob_app_id 를 교체.
+ * 실제 광고 단위 ID 사용 중. 앱 ID는 android/app/src/main/res/values/strings.xml 의 admob_app_id.
+ * 개발 중 테스트 광고로 돌리려면 REWARDED_ID = TEST_REWARDED_ID 로 바꾼다.
+ * (본인 폰은 AdMob 설정 → 테스트 기기에 등록해서 실제 광고 클릭으로 인한 계정 정지를 피할 것)
  */
 import { Capacitor } from '@capacitor/core';
 import { AdMob, RewardAdPluginEvents } from '@capacitor-community/admob';
 import { load, persist } from './save';
 
 const TEST_REWARDED_ID = 'ca-app-pub-3940256099942544/5224354917';
-export const REWARDED_ID = TEST_REWARDED_ID;
+/** AdMob: Rift Stack / rewarded_main */
+export const REWARDED_ID: string = 'ca-app-pub-4704949910760770/4833966101';
 export const IS_TEST_ADS = REWARDED_ID === TEST_REWARDED_ID;
 
 /** 광고 종류별 하루 최대 횟수 */
