@@ -11,6 +11,20 @@ export const SUMMON_COST_10 = 1000;
 export const RATES: Record<Exclude<Rarity, 'common'>, number> = { rare: 0.77, epic: 0.2, legend: 0.03 };
 /** 천장: 이 횟수 안에 전설이 안 나오면 이번 소환은 전설 확정 */
 export const PITY = 60;
+/** 최대 각성(보유 MAX_AWAKEN+1)을 넘는 중복은 보석으로 돌려준다 */
+export const OVERFLOW_GEMS: Record<Exclude<Rarity, 'common'>, number> = { rare: 10, epic: 30, legend: 100 };
+/** 소환 기록 보관 개수 */
+export const LOG_SIZE = 100;
+
+/**
+ * 천장을 포함한 실제 전설 획득률 (장기 평균).
+ * 전설까지 걸리는 평균 횟수 = Σ_{k=0}^{PITY-1} (1-p)^k
+ */
+export function effectiveLegend(): { avgPulls: number; rate: number } {
+  const q = 1 - RATES.legend;
+  const avgPulls = (1 - Math.pow(q, PITY)) / RATES.legend;
+  return { avgPulls, rate: 1 / avgPulls };
+}
 
 export function poolOf(r: Rarity): string[] {
   return SPECIAL_IDS.filter((id) => UNITS[id].rarity === r);
@@ -53,7 +67,8 @@ export function pull(count: 1 | 10, pity: number, rng: Rng = Math.random): { res
       r = 'legend';
       pityHit = true;
     }
-    // 10연 소환은 영웅 이상 1개 확정
+    // 10연 소환은 영웅 이상 1개 확정: 앞 9개가 모두 희귀이고 10번째도 희귀면 영웅으로 올림
+    // (공개 문구: 이 경우 10번째 결과는 전설 3% / 영웅 97%)
     if (count === 10 && i === 9 && r === 'rare' && results.every((x) => x.rarity === 'rare')) r = 'epic';
     if (r === 'legend') pity = 0;
     results.push({ id: pickFrom(r, rng), rarity: r, pityHit });

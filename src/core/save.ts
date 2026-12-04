@@ -1,6 +1,9 @@
 import { Preferences } from '@capacitor/preferences';
 import { UNITS, UNIT_IDS, RARITY_COPIES, MAX_AWAKEN } from '../data/units';
 import type { Grant } from '../data/shop';
+import type { Rarity } from '../data/units';
+import { pull, PullResult, OVERFLOW_GEMS, LOG_SIZE, SUMMON_COST_1, SUMMON_COST_10 } from './gacha';
+import type { Rng } from './Bag';
 
 export const BAG_SIZE = 8;
 export const START_GEMS = 500;
@@ -25,6 +28,19 @@ export interface SaveData {
   /** 월정액 만료 시각(ms) / 마지막 수령 날짜 */
   monthlyUntil: number;
   monthlyLast: string;
+  /** 최근 소환 기록 (최신이 뒤). 문의 대응·유저 확인용 */
+  summonLog: SummonLogEntry[];
+}
+
+export interface SummonLogEntry {
+  /** 시각(ms) */
+  t: number;
+  id: string;
+  r: Rarity;
+  /** 천장으로 확정된 결과 */
+  p?: 1;
+  /** 최대 각성 초과로 보석 환급된 양 */
+  g?: number;
 }
 
 const KEY = 'riftstack.save.v1';
@@ -56,6 +72,7 @@ function defaults(): SaveData {
     oneTime: [],
     monthlyUntil: 0,
     monthlyLast: '',
+    summonLog: [],
   };
 }
 
@@ -138,4 +155,43 @@ export function bagLevel(s: SaveData): number {
   const muls = s.bag.map((id) => (1 + 0.15 * ((s.levels[id] ?? 1) - 1)) * (1 + 0.15 * awakenOf(s, id)));
   const avg = muls.reduce((a, b) => a + b, 0) / Math.max(1, muls.length);
   return Math.floor((avg - 1) / 0.15 + 1);
+}
+
+export type SummonOutcome = { kind: 'new' } | { kind: 'awaken'; level: number } | { kind: 'refund'; gems: number };
+
+/**
+ * 소환 1건을 원자적으로 처리: 보석 차감 → 추첨 → 보유/각성/환급 반영 → 기록 → 저장.
+ * 연출 전에 저장까지 끝내므로 연출 중 앱이 꺼져도 결과는 보존된다.
+ */
+export function performSummon(
+  s: SaveData,
+  n: 1 | 10,
+  rng: Rng = Math.random,
+): { results: PullResult[]; outcomes: SummonOutcome[] } | { error: string } {
+  const cost = n === 1 ? SUMMON_COST_1 : SUMMON_COST_10;
+  if (s.gems < cost) return { error: '보석이 부족해요' };
+  s.gems -= cost;
+  const { results, pity } = pull(n, s.pity, rng);
+  s.pity = pity;
+  const now = Date.now();
+  const outcomes = results.map((r): SummonOutcome => {
+    const before = s.owned[r.id] ?? 0;
+    const entry: SummonLogEntry = { t: now, id: r.id, r: r.rarity };
+    if (r.pityHit) entry.p = 1;
+    let out: SummonOutcome;
+    if (before >= MAX_AWAKEN + 1) {
+      const gems = OVERFLOW_GEMS[r.rarity as keyof typeof OVERFLOW_GEMS];
+      s.gems += gems;
+      entry.g = gems;
+      out = { kind: 'refund', gems };
+    } else {
+      s.owned[r.id] = before + 1;
+      out = before === 0 ? { kind: 'new' } : { kind: 'awaken', level: before };
+    }
+    s.summonLog.push(entry);
+    return out;
+  });
+  if (s.summonLog.length > LOG_SIZE) s.summonLog.splice(0, s.summonLog.length - LOG_SIZE);
+  persist();
+  return { results, outcomes };
 }

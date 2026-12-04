@@ -101,6 +101,9 @@ export class ShopScene extends Phaser.Scene {
       this.keep(b.root);
     });
 
+    // 확률형 아이템 / 청약철회 안내
+    this.keep(txt(this, W / 2, 1126, '보석은 확률형 아이템(용사 소환)에 사용됩니다 · 확률은 [용사 소환 > 확률 정보]', 15, C.dim));
+    this.keep(txt(this, W / 2, 1150, '사용하지 않은 유료 상품은 구매 후 7일 이내 Google Play에서 환불 요청 가능 · 사용한 상품 제외', 15, C.dim));
     this.keep(button(this, W / 2, 1210, 280, 72, '로비로', () => this.scene.start('Menu'), C.panelLight, 26).root);
   }
 }
