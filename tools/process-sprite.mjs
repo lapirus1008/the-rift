@@ -8,6 +8,8 @@
  *   2×2 시트(한 장에 4명): id를 쉼표로 (왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래)
  *   예) npm run sprite -- ~/Downloads/sheet1.png knight,archer,spear,priest
  *       건너뛸 칸은 - 로 (knight,-,spear,priest)
+ *   --holes archer,oracle : 지정한 캐릭터는 몸에 둘러싸인 흰 배경 구멍도 투명하게
+ *       (흰 옷 캐릭터에는 쓰지 말 것)
  *
  * 1) 테두리에서 시작해 배경색과 비슷한 픽셀을 투명하게 (flood fill → 캐릭터 내부 색은 보존)
  * 2) 내용 영역만 잘라내고 정사각형으로 맞춤 (발끝 기준 하단 정렬)
@@ -30,6 +32,9 @@ const opt = (name, def) => {
 const size = opt('size', 64);
 const tol = opt('tol', 48);
 const colors = opt('colors', 24);
+// --holes archer,oracle : 캐릭터 안에 갇힌 흰 배경(활 시위 안쪽 등)도 투명하게
+const hi = args.indexOf('--holes');
+const holes = hi < 0 ? [] : args.splice(hi, 2)[1].split(',');
 const [input, idArg] = args;
 if (!input || !idArg) {
   console.error('사용법: npm run sprite -- <입력 이미지> <캐릭터 id> [--size 64] [--tol 48] [--colors 24]');
@@ -102,6 +107,7 @@ for (let k = 0; k < ids.length; k++) {
 }
 
 async function saveRegion(id, r) {
+  if (holes.includes(id)) clearHoles(r);
   // 내용 영역
   let minX = w, minY = h, maxX = -1, maxY = -1;
   for (let y = r.y0; y < r.y1; y++)
@@ -138,4 +144,38 @@ async function saveRegion(id, r) {
     .toFile(out);
 
   console.log(`완료: ${path.relative(process.cwd(), out)} (${size}x${size}, 배경색 rgb(${bg.map(Math.round).join(',')}))`);
+}
+
+/** 영역 안에서 배경색과 거의 같은 덩어리(일정 크기 이상)를 투명하게 */
+function clearHoles(r) {
+  const strict = (i) => Math.hypot(data[i] - bg[0], data[i + 1] - bg[1], data[i + 2] - bg[2]) < tol * 0.6;
+  const minArea = (r.x1 - r.x0) * (r.y1 - r.y0) * 0.0004;
+  const done = new Uint8Array(w * h);
+  let cleared = 0;
+  for (let y = r.y0; y < r.y1; y++)
+    for (let x = r.x0; x < r.x1; x++) {
+      const n0 = y * w + x;
+      if (done[n0] || data[n0 * 4 + 3] === 0 || !strict(n0 * 4)) continue;
+      const comp = [];
+      const st = [n0];
+      done[n0] = 1;
+      while (st.length) {
+        const n = st.pop();
+        comp.push(n);
+        const cx = n % w, cy = (n - cx) / w;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < r.x0 || ny < r.y0 || nx >= r.x1 || ny >= r.y1) continue;
+          const m = ny * w + nx;
+          if (done[m] || data[m * 4 + 3] === 0 || !strict(m * 4)) continue;
+          done[m] = 1;
+          st.push(m);
+        }
+      }
+      if (comp.length >= minArea) {
+        for (const n of comp) data[n * 4 + 3] = 0;
+        cleared += comp.length;
+      }
+    }
+  console.log(`  구멍 정리: ${cleared}px 투명 처리`);
 }
