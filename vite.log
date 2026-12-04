@@ -1,0 +1,7 @@
+
+  VITE v8.4.1  ready in 212 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+1:34:07 AM [vite] (client) page reload src/scenes/BattleScene.ts
+1:34:51 AM [vite] (client) page reload src/data/enemies.ts

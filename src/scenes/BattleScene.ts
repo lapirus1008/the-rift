@@ -549,9 +549,11 @@ export class BattleScene extends Phaser.Scene {
   private spawnEnemy(id: string, x: number) {
     const def = ENEMIES[id];
     const view = this.add.container(x, SPAWN_Y).setDepth(def.flying ? 300 : 200);
+    // 어두운 몬스터(골렘·박쥐)도 배경에서 보이도록 + 아군 오라와 구분되는 붉은 기운
+    const glow = this.add.image(0, 2, 'orb').setTint(def.boss ? 0xb04dff : 0xff4a4a).setScale((def.size * 1.05) / 20).setAlpha(0.32);
     const img = this.add.image(0, 0, texKey(id)).setDisplaySize(def.size, def.size);
     const bar = this.add.graphics();
-    view.add([img, bar]);
+    view.add([glow, img, bar]);
     const p = this.stage.power;
     const e: EnemyRt = {
       def, hp: def.hp * p, maxHp: def.hp * p, atk: def.atk * p, x, y: SPAWN_Y, homeX: x,

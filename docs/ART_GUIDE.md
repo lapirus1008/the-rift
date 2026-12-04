@@ -55,7 +55,7 @@ a 2x2 character sprite sheet of four different fantasy characters, two heroes on
 ```
 a 2x2 character sprite sheet of four different fantasy monsters, darker and less saturated than heroes, menacing, each character centered in its own quadrant with wide empty white space between them, characters do not touch or overlap. top-left: a big muscular orc warrior with dark green skin and tusks, leather armor with iron plates, holding a large axe. top-right: a skeleton archer with glowing red eye sockets, tattered dark cloak, holding an old bow. bottom-left: a purple void bat with wide spread wings and glowing red eyes, small fangs, flying. bottom-right: a huge stone golem boss made of dark grey rocks, a glowing purple crystal core in its chest, glowing purple eyes, massive fists. all four in the exact same pixel art style, chibi fantasy RPG sprites with big heads and short bodies (about 2.5 heads tall), the golem slightly larger, full body, front view, standing pose, thick dark outline, limited color palette, flat shading, crisp pixels, plain solid white background, no shadow, no text, no labels, no grid lines, no frame
 ```
-변환: `npm run sprite -- sheet_e.png orc,skeleton,bat,golem`
+변환: `npm run sprite -- sheet_e.png orc,skeleton,bat,golem --holes orc,skeleton` ✅ 적용 완료
 
 ---
 

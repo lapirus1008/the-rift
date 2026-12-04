@@ -22,6 +22,6 @@ export const ENEMIES: Record<string, EnemyDef> = {
   goblin: { id: 'goblin', name: '고블린', hp: 30, atk: 5, cd: 0.7, speed: 85, range: 0, leak: 1, size: 60 },
   orc: { id: 'orc', name: '오크 전사', hp: 170, atk: 16, cd: 1.3, speed: 28, range: 0, leak: 2, size: 84 },
   skeleton: { id: 'skeleton', name: '해골 궁수', hp: 50, atk: 9, cd: 1.4, speed: 40, range: 240, leak: 1, size: 64 },
-  bat: { id: 'bat', name: '공허 박쥐', hp: 32, atk: 0, cd: 1, speed: 70, range: 0, flying: true, leak: 1, size: 60 },
+  bat: { id: 'bat', name: '공허 박쥐', hp: 32, atk: 0, cd: 1, speed: 70, range: 0, flying: true, leak: 1, size: 76 },
   golem: { id: 'golem', name: '균열 골렘', hp: 1600, atk: 45, cd: 3.2, speed: 16, range: 0, leak: 10, size: 150, boss: true },
 };

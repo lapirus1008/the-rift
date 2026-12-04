@@ -67,6 +67,22 @@ while (stack.length) {
   stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
 }
 
+// 외곽 흰 잔여물(JPEG 번짐) 제거: 투명과 맞닿은 밝고 채도 낮은 픽셀을 2번 깎는다
+for (let pass = 0; pass < 2; pass++) {
+  const kill = [];
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = px(x, y);
+      if (data[i + 3] === 0) continue;
+      const nearClear = data[px(x + 1, y) + 3] === 0 || data[px(x - 1, y) + 3] === 0 || data[px(x, y + 1) + 3] === 0 || data[px(x, y - 1) + 3] === 0;
+      if (!nearClear) continue;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const sat = Math.max(r, g, b) - Math.min(r, g, b);
+      if (Math.hypot(r - bg[0], g - bg[1], b - bg[2]) < tol * 2.2 && sat < 40) kill.push(i);
+    }
+  for (const i of kill) data[i + 3] = 0;
+}
+
 const ids = idArg.split(',').map((t) => t.trim());
 const outDir = path.resolve('src/assets/sprites');
 fs.mkdirSync(outDir, { recursive: true });
