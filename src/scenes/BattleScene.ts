@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { Bag, shuffle } from '../core/Bag';
 import { Board, Stackable } from '../core/Board';
 import { load, persist, awakenOf, bagLevel } from '../core/save';
-import { UNITS, UnitDef, starMul, levelMul, awakenMul, RARITY_COLOR } from '../data/units';
+import { UNITS, UnitDef, starMul, starMarks, levelMul, awakenMul, RARITY_COLOR } from '../data/units';
 import { ENEMIES, EnemyDef } from '../data/enemies';
 import { STAGES, StageDef, recommendedLevel } from '../data/stages';
 import { W, H, C, txt, button, panel, toast, starsText, hex } from '../ui/theme';
@@ -337,9 +337,10 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.setSprite(this.ghost, this.current, UNIT_SIZE).setAlpha(0.45).setPosition(x, cellY(r.row));
-    const wild = r.kind === 'merge' && this.board.top(this.hoverCol)!.defId !== this.current;
+    const top = this.board.top(this.hoverCol);
+    const wild = r.kind === 'merge' && top!.defId !== this.current;
     this.ghostLabel
-      .setText(wild ? '만능 합체!' : '합체! ★UP')
+      .setText(wild ? `만능 합체! ${top!.star + 1}성` : `합체! ${top ? top.star + 1 : 2}성`)
       .setPosition(x, cellY(r.row) - 62)
       .setColor(hex(wild ? RARITY_COLOR.legend : C.gold))
       .setVisible(r.kind === 'merge');
@@ -347,7 +348,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** 실제 낙하. 성공하면 true */
   private dropUnit(col: number, id: string): boolean {
-    const res = this.board.drop(col, id, () => this.makeUnit(id, col), (u) => this.onMerge(u));
+    const res = this.board.drop(col, id, () => this.makeUnit(id, col), (u) => this.onMerge(u), (gone, into) => this.onAbsorb(gone, into));
     if (res.kind === 'blocked') return false;
     if (res.kind === 'place') this.animateDrop(this.board.at(col, res.row)!);
     return true;
@@ -450,8 +451,8 @@ export class BattleScene extends Phaser.Scene {
     u.maxHp = Math.round(u.def.hp * m);
     u.atk = u.def.atk * m;
     if (full) u.hp = u.maxHp;
-    u.starTxt.setText(u.star > 1 ? '★'.repeat(u.star) : '');
-    u.img.setDisplaySize(UNIT_SIZE + (u.star - 1) * 8, UNIT_SIZE + (u.star - 1) * 8);
+    u.starTxt.setText(starMarks(u.star)).setColor(hex(u.star >= 4 ? 0xff7ad9 : C.gold));
+    u.img.setDisplaySize(UNIT_SIZE + (u.star - 1) * 7, UNIT_SIZE + (u.star - 1) * 7);
     this.drawUnitBar(u);
   }
 
@@ -459,7 +460,21 @@ export class BattleScene extends Phaser.Scene {
     this.applyStats(u, true);
     this.flash(u.view.x, u.view.y, C.gold, 90);
     this.tweens.add({ targets: u.view, scale: 1.25, yoyo: true, duration: 140 });
-    toast(this, `${u.def.name} ★${u.star}!`, u.view.y - 80, C.gold);
+    const max = u.star >= 4;
+    toast(this, max ? `${u.def.name} 4성 완성!!` : `${u.def.name} ${u.star}성!`, u.view.y - 80, max ? 0xff7ad9 : C.gold);
+    if (max) {
+      this.cameras.main.flash(250, 255, 180, 240);
+      this.flash(u.view.x, u.view.y, 0xff7ad9, 180);
+    }
+  }
+
+  /** 연쇄 합체: 위 유닛이 아래 유닛으로 빨려 들어간다 */
+  private onAbsorb(gone: UnitRt, into: UnitRt) {
+    this.units = this.units.filter((x) => x !== gone);
+    this.tweens.add({
+      targets: gone.view, x: into.view.x, y: into.view.y, scale: 0.4, alpha: 0, duration: 200,
+      onComplete: () => gone.view.destroy(),
+    });
   }
 
   private animateDrop(u: UnitRt) {

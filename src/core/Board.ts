@@ -8,7 +8,8 @@ export interface Stackable {
   star: number;
 }
 
-export const MAX_STAR = 3;
+/** ★1~★4. 같은 용사 + 같은 ★끼리만 합체 (★4 = 같은 용사 8명) */
+export const MAX_STAR = 4;
 
 export type DropResult =
   | { kind: 'place'; col: number; row: number }
@@ -33,8 +34,10 @@ export class Board<T extends Stackable> {
   /** 떨어뜨렸을 때 어떻게 될지 미리 계산 (고스트 표시용) */
   preview(col: number, defId: string): DropResult {
     const t = this.top(col);
-    // 같은 캐릭터를 같은 캐릭터 위에 떨어뜨리면 합체(★+1)
-    if (t && (t.defId === defId || this.wildcards.has(defId)) && t.star < MAX_STAR) {
+    // 같은 용사(★1)를 맨 위의 같은 용사 ★1 위에 떨어뜨리면 합체(★+1).
+    // 만능 용사는 어떤 용사·어떤 ★ 위에서도 합체
+    const wild = this.wildcards.has(defId);
+    if (t && t.star < MAX_STAR && (wild || (t.defId === defId && t.star === 1))) {
       return { kind: 'merge', col, row: this.columns[col].length - 1 };
     }
     if (this.columns[col].length >= this.rows) return { kind: 'blocked', col };
@@ -44,16 +47,39 @@ export class Board<T extends Stackable> {
   /**
    * 실제로 떨어뜨린다. place 면 makeUnit 으로 만든 유닛을 쌓고,
    * merge 면 맨 위 유닛의 별을 올린다(onMerge 콜백).
+   * 그 결과 바로 아래 유닛과 같은 용사·같은 ★이 되면 연쇄 합체
+   * (위 유닛이 아래로 흡수됨 → onAbsorb(흡수된 유닛, 받은 유닛)).
    */
-  drop(col: number, defId: string, makeUnit: () => T, onMerge?: (u: T) => void): DropResult {
+  drop(
+    col: number,
+    defId: string,
+    makeUnit: () => T,
+    onMerge?: (u: T) => void,
+    onAbsorb?: (gone: T, into: T) => void,
+  ): DropResult {
     const r = this.preview(col, defId);
     if (r.kind === 'place') this.columns[col].push(makeUnit());
     else if (r.kind === 'merge') {
       const t = this.top(col)!;
       t.star += 1;
       onMerge?.(t);
+      this.cascade(col, onMerge, onAbsorb);
     }
     return r;
+  }
+
+  /** 맨 위 두 유닛이 같은 용사·같은 ★이면 계속 합친다 */
+  cascade(col: number, onMerge?: (u: T) => void, onAbsorb?: (gone: T, into: T) => void) {
+    const c = this.columns[col];
+    while (c.length >= 2) {
+      const a = c[c.length - 1];
+      const b = c[c.length - 2];
+      if (a.defId !== b.defId || a.star !== b.star || b.star >= MAX_STAR) break;
+      c.pop();
+      b.star += 1;
+      onAbsorb?.(a, b);
+      onMerge?.(b);
+    }
   }
 
   validColumns(defId: string): number[] {

@@ -39,15 +39,36 @@ describe('Board (중력 배치)', () => {
     expect(b.validColumns('d')).toEqual([1]);
   });
 
-  it('같은 캐릭터 위에 떨어뜨리면 합체해서 별이 오른다 (최대 3)', () => {
+  it('같은 용사 ★1끼리 합체해서 ★2', () => {
     const b = new Board<U>(1, 4);
     b.drop(0, 'k', mk('k'));
     expect(b.drop(0, 'k', mk('k')).kind).toBe('merge');
     expect(b.top(0)!.star).toBe(2);
-    expect(b.drop(0, 'k', mk('k')).kind).toBe('merge');
-    expect(b.top(0)!.star).toBe(3);
+    // ★2 위에 ★1을 떨어뜨리면 합체하지 않고 쌓인다
     expect(b.drop(0, 'k', mk('k')).kind).toBe('place');
     expect(b.columns[0]).toHaveLength(2);
+  });
+
+  it('같은 ★이 위아래로 만나면 연쇄 합체 (★4 = 8명)', () => {
+    const b = new Board<U>(1, 4);
+    const absorbed: string[] = [];
+    const drop = () => b.drop(0, 'k', mk('k'), undefined, (g) => absorbed.push(g.name));
+    drop(); drop(); // ★2
+    drop(); drop(); // ★2 위에 ★2 → ★3
+    expect(b.columns[0].map((u) => u.star)).toEqual([3]);
+    for (let i = 0; i < 4; i++) drop(); // ★3 하나 더 → ★4
+    expect(b.columns[0].map((u) => u.star)).toEqual([4]);
+    expect(absorbed).toHaveLength(3);
+    // ★4가 최대
+    drop(); drop(); drop(); drop();
+    drop(); drop(); drop(); drop();
+    expect(b.columns[0].map((u) => u.star)).toEqual([4, 4]);
+  });
+
+  it('다른 용사 위에서는 합체하지 않는다', () => {
+    const b = new Board<U>(1, 4);
+    b.drop(0, 'a', mk('a'));
+    expect(b.drop(0, 'k', mk('k')).kind).toBe('place');
   });
 
   it('가득 찬 열이라도 맨 위와 같으면 합체 가능', () => {
@@ -79,6 +100,15 @@ describe('만능 합체 (균열의 아이)', () => {
     expect(b.drop(0, 'rift', mk('rift')).kind).toBe('merge');
     expect(b.top(0)).toMatchObject({ defId: 'knight', star: 2 });
     expect(b.columns[0]).toHaveLength(1);
+  });
+  it('★과 상관없이 합체하고, 연쇄 합체도 일으킨다', () => {
+    const b = new Board<U>(1, 4);
+    b.wildcards.add('rift');
+    b.drop(0, 'knight', mk('knight'));
+    b.drop(0, 'knight', mk('knight')); // ★2
+    b.drop(0, 'knight', mk('knight')); // ★1 (위에 쌓임)
+    b.drop(0, 'rift', mk('rift')); // 위 ★1 → ★2 → 아래 ★2와 연쇄 → ★3
+    expect(b.columns[0].map((u) => u.star)).toEqual([3]);
   });
   it('빈 열에는 그냥 놓인다', () => {
     const b = new Board<U>(1, 4);

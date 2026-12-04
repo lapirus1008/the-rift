@@ -55,7 +55,7 @@ const COST: Record<string, number> = { slime: 1, goblin: 0.8, skeleton: 1.5, bat
 export function stagePower(id: number): number {
   if (id <= EASY_UNTIL) return 1.7 + 0.075 * (id - 1); // 1.7 → 3.9
   // 챕터 4 진입 시 +30% 계단 → "여기서부터 막힌다"는 체감, 이후 4.5%씩 복리
-  return (1.7 + 0.075 * (EASY_UNTIL - 1)) * 1.3 * Math.pow(1.045, id - EASY_UNTIL); // 31: 5.3, 40: 7.9, 50: 12.2, 60: 19
+  return (1.7 + 0.075 * (EASY_UNTIL - 1)) * 1.5 * Math.pow(1.045, id - EASY_UNTIL); // 31: 6.1, 40: 9.0, 50: 14.0, 60: 21.8
 }
 
 function makeStage(id: number): StageDef {

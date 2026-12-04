@@ -80,7 +80,7 @@ export const UNITS: Record<string, UnitDef> = {
   }),
   riftchild: u({
     id: 'riftchild', name: '균열의 아이', role: '마법', rarity: 'legend', hp: 120, atk: 30, cd: 1.0, range: 3.5, block: 1,
-    trait: '만능 합체: 어떤 용사 위에 떨어뜨려도 그 용사의 ★이 오른다', color: 0xb48ae0,
+    trait: '만능 합체: 어떤 용사·어떤 성급 위에 떨어뜨려도 그 용사의 성급이 오른다', color: 0xb48ae0,
   }),
   dragon: u({
     id: 'dragon', name: '용기사', role: '탱커', rarity: 'legend', hp: 420, atk: 26, cd: 1.0, range: 0.8, block: 5,
@@ -98,8 +98,13 @@ export const RARITY_COLOR: Record<Rarity, number> = {
 /** 가방에 같은 용사를 넣을 수 있는 최대 개수 */
 export const RARITY_COPIES: Record<Rarity, number> = { common: 3, rare: 2, epic: 2, legend: 1 };
 
-/** 별(합체) 배율: ★1=1, ★2=1.9, ★3=3.6 */
-export const starMul = (star: number) => [1, 1, 1.9, 3.6][star] ?? 1;
+/**
+ * 성급(합체) 배율. 같은 용사·같은 성급끼리만 합체 → ★2 = 2명, ★3 = 4명, ★4 = 8명.
+ * ★2 1.9배, ★3 4배, ★4 10배 (★4가 나오면 그 판은 거의 클리어)
+ */
+export const starMul = (star: number) => [1, 1, 1.9, 4, 10][star] ?? 1;
+/** 성급 표시: ★1은 별 없음, ★2부터 별 1개씩 (★4 = 별 3개) */
+export const starMarks = (star: number) => '★'.repeat(Math.max(0, star - 1));
 /** 강화 레벨 배율: Lv당 +15% (Lv10 = 2.35배, Lv20 = 3.85배, Lv30 = 5.35배) */
 export const levelMul = (lv: number) => 1 + 0.15 * (lv - 1);
 /** 각성(중복 소환) 배율: 각성당 +15% */
