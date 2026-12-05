@@ -127,16 +127,22 @@ GitHub 저장소 → **Settings → Secrets and variables → Actions → New re
 - **테스트 결제**: 설정 → 라이선스 테스트 → 테스터 Gmail 추가 → 그 계정은 실제 돈이 나가지 않는 테스트 카드로 결제 가능
 - 상품 정의는 `src/data/shop.ts` — 가격/구성을 바꾸려면 이 파일과 Play Console 둘 다 수정
 
+## 현재 상태
+
+- 비공개 테스트 출시됨: 버전 **18 (0.3.0)**, 테스터 그룹 `boxgame-testers@googlegroups.com`
+- 웹 참여 링크: https://play.google.com/apps/testing/com.riftstack.game
+- 스토어(참여 후 설치): https://play.google.com/store/apps/details?id=com.riftstack.game
+
 ## 8. 체크리스트
 
-- [ ] GitHub 시크릿 4개 등록
-- [ ] Actions에서 `rift-stack-release-aab` 다운로드
-- [ ] Play Console 앱 만들기
-- [ ] 앱 콘텐츠: 개인정보처리방침 URL, 광고 "예", 광고 ID, 콘텐츠 등급, 타겟층, 데이터 보안
+- [x] GitHub 시크릿 4개 등록
+- [x] Actions에서 `rift-stack-release-aab` 다운로드
+- [x] Play Console 앱 만들기
+- [x] 앱 콘텐츠: 개인정보처리방침 URL, 광고 "예", 광고 ID, 콘텐츠 등급, 타겟층, 데이터 보안
 - [x] AdMob 앱·보상형 광고 단위 만들기 → ID 적용
 - [ ] AdMob 테스트 기기에 본인 폰 등록
 - [ ] (스토어 공개 후) AdMob 앱을 Play 스토어 앱과 연결
-- [ ] 스토어 등록정보: 아이콘, 그래픽, 스크린샷, 설명
-- [ ] 비공개 테스트 트랙 + 테스터 목록 → AAB 업로드 → 출시
+- [x] 스토어 등록정보: 아이콘, 그래픽, 스크린샷, 설명
+- [x] 비공개 테스트 트랙 + 테스터 목록 → AAB 업로드 → 출시
 - [ ] 인앱 상품 8개 등록 + 라이선스 테스터 등록
 - [ ] 테스터에게 참여 링크 전달
