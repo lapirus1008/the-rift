@@ -40,6 +40,7 @@ GitHub 저장소 → **Settings → Secrets and variables → Actions → New re
 |---|---|
 | 확률 정보 페이지 | https://lapirus1008.github.io/the-rift/probability.html (GitHub Pages, 국내법상 홈페이지 게시 의무) → 스토어 설명에 기재 |
 | 개인정보처리방침 | https://lapirus1008.github.io/the-rift/privacy.html (GitHub Pages: Settings → Pages → 브랜치 `claude/keen-cori-fia40q`, 폴더 `/docs`) |
+| 이용약관 (판매자 상태 화면) | https://lapirus1008.github.io/the-rift/terms.html · 판매자 상태 "예" |
 | 앱 액세스 권한 | 모든 기능을 제한 없이 이용 가능 |
 | 광고 | **예, 앱에 광고가 포함되어 있습니다** (AdMob 보상형 광고) |
 | 광고 ID | **예** → 용도: **광고 또는 마케팅** (AdMob SDK가 `AD_ID` 권한 자동 추가) |

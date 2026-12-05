@@ -1,6 +1,6 @@
-# GitHub Pages 설정: 공개 페이지는 개인정보처리방침과 확률 정보만
+# GitHub Pages 설정: 공개 페이지는 개인정보처리방침, 확률 정보, 이용약관만
 title: Rift Stack
-description: 개인정보처리방침 · 확률형 아이템 정보
+description: 개인정보처리방침 · 확률형 아이템 정보 · 이용약관
 lang: ko
 exclude:
   - ART_GUIDE.md
