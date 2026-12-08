@@ -49,6 +49,7 @@ import { MAX_AWAKEN } from '../src/data/units';
 const blank = (gems: number): SaveData => ({
   version: 1, gold: 0, gems, levels: {}, owned: {}, pity: 0, bag: [], stars: {},
   purchases: [], oneTime: [], monthlyUntil: 0, monthlyLast: '', summonLog: [], adDay: '', adCount: {},
+  lastSeen: 0, daily: { day: '', prog: {}, claimed: [] }, muted: false,
 });
 
 describe('소환 처리 (보석·보유·기록)', () => {

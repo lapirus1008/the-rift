@@ -8,11 +8,18 @@ on:
   release:
     types: [published]
 
+# 이 워크플로는 저장소를 읽기만 한다 (토큰 권한 최소화)
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -54,7 +61,9 @@ jobs:
         working-directory: android
         run: |
           if [ -z "$RIFT_KEYSTORE_B64" ]; then echo "RIFT_KEYSTORE_B64 시크릿이 없어 릴리스 빌드를 건너뜁니다"; exit 0; fi
+          umask 077
           echo "$RIFT_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
           RIFT_KEYSTORE_PATH="$RUNNER_TEMP/release.jks" ./gradlew bundleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4

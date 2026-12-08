@@ -4,6 +4,7 @@ import { PACKAGES, GEM_PACKS, ShopProduct, goldExchange } from '../data/shop';
 import { buy, priceOf, onPurchased, billingMode } from '../core/billing';
 import { RARITY_COLOR } from '../data/units';
 import { W, H, C, txt, button, panel, toast } from '../ui/theme';
+import { sfx } from '../core/sfx';
 
 const won = (n: number) => '₩' + n.toLocaleString('ko-KR');
 
@@ -21,6 +22,7 @@ export class ShopScene extends Phaser.Scene {
     this.add.image(W / 2, H / 2, 'bg');
     txt(this, W / 2, 44, '상점', 38, C.white, true);
     this.off = onPurchased(() => {
+      sfx.coin();
       toast(this, '구매 완료!', 600, C.good);
       this.redraw();
     });
@@ -95,6 +97,7 @@ export class ShopScene extends Phaser.Scene {
         s.gems -= cost;
         s.gold += amount;
         persist();
+        sfx.coin();
         toast(this, `+${amount.toLocaleString()} 골드`, 600, C.gold);
         this.redraw();
       }, 0x7a5a1a, 20);

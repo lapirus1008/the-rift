@@ -11,7 +11,7 @@
  */
 import { Capacitor } from '@capacitor/core';
 import { AdMob, RewardAdPluginEvents } from '@capacitor-community/admob';
-import { load, persist } from './save';
+import { load, persist, dayKey } from './save';
 
 const TEST_REWARDED_ID = 'ca-app-pub-3940256099942544/5224354917';
 /** AdMob: Rift Stack / rewarded_main */
@@ -39,19 +39,17 @@ export function adsAvailable() {
   return mode !== 'off';
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
-
 /** 오늘 남은 횟수 */
 export function adsLeft(kind: AdKind): number {
   const s = load();
-  if (s.adDay !== today()) return AD_LIMITS[kind];
+  if (s.adDay !== dayKey(s)) return AD_LIMITS[kind];
   return Math.max(0, AD_LIMITS[kind] - (s.adCount[kind] ?? 0));
 }
 
 function countAd(kind: AdKind) {
   const s = load();
-  if (s.adDay !== today()) {
-    s.adDay = today();
+  if (s.adDay !== dayKey(s)) {
+    s.adDay = dayKey(s);
     s.adCount = {};
   }
   s.adCount[kind] = (s.adCount[kind] ?? 0) + 1;

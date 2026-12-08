@@ -9,6 +9,7 @@ import { initBilling } from './core/billing';
 import { initAds } from './core/ads';
 import { W, H, C } from './ui/theme';
 import { restoreFromNative } from './core/save';
+import { pauseAudio } from './core/sfx';
 import { App } from '@capacitor/app';
 
 async function start() {
@@ -30,7 +31,8 @@ async function start() {
     input: { activePointers: 2 },
     scene: [BootScene, MenuScene, BagScene, BattleScene, SummonScene, ShopScene],
   });
-  (window as unknown as { game: Phaser.Game }).game = game;
+  // 개발 서버에서만 콘솔/자동 테스트용으로 노출 (출시 빌드에서는 게임 내부에 접근할 수 없게)
+  if (import.meta.env.MODE !== 'production') (window as unknown as { game: Phaser.Game }).game = game;
 
   // 안드로이드 뒤로가기: 전투 중이면 일시정지, 하위 화면이면 로비로, 로비면 앱 종료
   App.addListener('backButton', () => {
@@ -44,8 +46,10 @@ async function start() {
 
   // 앱이 백그라운드로 가면 전투 자동 일시정지
   App.addListener('pause', () => {
+    pauseAudio(true);
     if (game.scene.isActive('Battle')) (game.scene.getScene('Battle') as BattleScene).onBackButton(true);
   }).catch(() => {});
+  App.addListener('resume', () => pauseAudio(false)).catch(() => {});
 }
 
 start();

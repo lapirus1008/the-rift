@@ -8,4 +8,5 @@ exclude:
   - LEVEL_DESIGN.md
   - RELEASE_CLOSED_TEST.md
   - ROADMAP.md
+  - SECURITY.md
   - TECH.md

@@ -19,17 +19,24 @@ export function onPurchased(cb: (productId: string) => void) {
   return () => listeners.delete(cb);
 }
 
-function deliver(productId: string, txnId: string) {
+/**
+ * 결제 1건 지급. 같은 거래 id 는 한 번만 지급한다.
+ * 1회 한정 상품은 상점 화면에서 막고, 혹시 두 번 결제된 경우(대기 결제 등)에도 돈을 낸 만큼은 지급한다.
+ * @returns 지급했으면 true
+ */
+export function deliver(productId: string, txnId: string): boolean {
+  if (!txnId) return false;
   const s = load();
-  if (s.purchases.includes(txnId)) return; // 같은 결제 중복 지급 방지
+  if (s.purchases.includes(txnId)) return false; // 같은 결제 중복 지급 방지
   const p = ALL_PRODUCTS.find((x) => x.id === productId);
-  if (!p) return;
-  if (p.once && s.oneTime.includes(p.id)) return;
+  if (!p) return false; // 모르는 상품 id 는 지급하지 않음
   s.purchases.push(txnId);
-  if (p.once) s.oneTime.push(p.id);
+  if (s.purchases.length > 500) s.purchases.splice(0, s.purchases.length - 500);
+  if (p.once && !s.oneTime.includes(p.id)) s.oneTime.push(p.id);
   applyGrant(s, p.grant);
   persist();
   listeners.forEach((cb) => cb(productId));
+  return true;
 }
 
 export async function initBilling() {
@@ -53,6 +60,8 @@ export async function initBilling() {
     .when()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .approved((t: any) => {
+      // Google Play 거래만, 거래 id 가 있는 것만 지급 (대기 중 결제는 approved 가 오지 않는다)
+      if (t.platform !== Platform.GOOGLE_PLAY || !t.transactionId) return;
       for (const p of t.products) deliver(p.id, `${t.transactionId}:${p.id}`);
       t.finish(); // 소모 처리 → 다시 구매 가능
     });

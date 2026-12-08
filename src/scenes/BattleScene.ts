@@ -1,13 +1,15 @@
 import Phaser from 'phaser';
 import { Bag, shuffle } from '../core/Bag';
 import { Board, Stackable } from '../core/Board';
-import { load, persist, awakenOf, bagLevel } from '../core/save';
+import { load, persist, awakenOf, bagLevel, clearedStage, addMission } from '../core/save';
 import { UNITS, UnitDef, starMul, starMarks, levelMul, awakenMul, RARITY_COLOR } from '../data/units';
 import { ENEMIES, EnemyDef } from '../data/enemies';
 import { STAGES, StageDef, recommendedLevel } from '../data/stages';
 import { W, H, C, txt, button, panel, toast, starsText, hex } from '../ui/theme';
 import { adsAvailable, adsLeft, showRewarded } from '../core/ads';
 import { texKey } from './BootScene';
+import { sfx } from '../core/sfx';
+import { BlessId, Blessing, BLESS_BY_ID, rollBlessings } from '../data/blessings';
 
 // ── 레이아웃 ─────────────────────────────────────────────
 export const COLS = 5;
@@ -25,10 +27,15 @@ const HERO_R = 40;
 /** 근접 적이 용사를 발견하고 달려드는 거리 */
 const AGGRO = 190;
 
+/** 균열 낙뢰: 이만큼 처치하면 충전 */
+export const SKILL_MAX = 10;
+const SKILL_R = 140;
+
 const laneX = (c: number) => CELL_W * (c + 0.5);
 const cellY = (r: number) => BOARD_BOTTOM - (r + 0.5) * CELL_H;
 
-type Phase = 'intro' | 'place' | 'fight' | 'revive' | 'over';
+type Phase = 'intro' | 'place' | 'fight' | 'bless' | 'revive' | 'over';
+type Affix = 'giant' | 'swift';
 
 interface UnitRt extends Stackable {
   uid: number;
@@ -40,6 +47,8 @@ interface UnitRt extends Stackable {
   dead: boolean;
   buffAtk: number;
   buffSpd: number;
+  /** 축복 [공명]: 합체 횟수만큼 공격력 보너스 */
+  res: number;
   view: Phaser.GameObjects.Container;
   img: Phaser.GameObjects.Image;
   bar: Phaser.GameObjects.Graphics;
@@ -59,6 +68,13 @@ interface EnemyRt {
   cd: number;
   slow: number;
   dead: boolean;
+  /** 기지에 닿아서 사라짐 (처치 아님) */
+  leaked: boolean;
+  /** 정예 몬스터 특성 */
+  affix?: Affix;
+  speedMul: number;
+  /** 원거리 적이 사격 위치에 머문 시간(초) → 오래 버티면 점점 다가온다 (교착 방지) */
+  engaged: number;
   seed: number;
   view: Phaser.GameObjects.Container;
   img: Phaser.GameObjects.Image;
@@ -88,6 +104,24 @@ export class BattleScene extends Phaser.Scene {
   private revived = false;
   private speed = 1;
   private paused = false;
+
+  // 균열 축복 / 균열 낙뢰
+  bless: Partial<Record<BlessId, number>> = {};
+  blessChoices: Blessing[] = [];
+  private blessLayer?: Phaser.GameObjects.Container;
+  private pendingWild = 0;
+  skillCharge = 0;
+  private aiming = false;
+  private skillReadyShown = false;
+  private skillG!: Phaser.GameObjects.Graphics;
+  private skillTxt!: Phaser.GameObjects.Text;
+  private skillGlow!: Phaser.GameObjects.Image;
+  private aimHint!: Phaser.GameObjects.Text;
+  private aimRing!: Phaser.GameObjects.Arc;
+  /** 첫 플레이 안내 (1~3스테이지를 처음 할 때만) */
+  private tutorial = false;
+  private tipDrop?: Phaser.GameObjects.Container;
+  private tipMergeShown = false;
 
   // 배치 상태
   private current: string | null = null;
@@ -129,7 +163,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   init(data: { stageId: number }) {
-    this.stage = STAGES.find((s) => s.id === data.stageId) ?? STAGES[0];
+    // 잠긴 스테이지는 열 수 없다 (화면 밖 경로로 들어와도 다음 스테이지까지만)
+    const maxId = Math.min(STAGES.length, clearedStage(load()) + 1);
+    const id = Math.min(maxId, Math.max(1, Math.floor(Number(data?.stageId) || 1)));
+    this.stage = STAGES.find((s) => s.id === id) ?? STAGES[0];
     this.board = new Board<UnitRt>(COLS, ROWS);
     this.board.wildcards.add('riftchild');
     this.bag = new Bag(load().bag);
@@ -145,6 +182,19 @@ export class BattleScene extends Phaser.Scene {
     this.paused = false;
     this.speed = (this.registry.get('speed') as number) ?? 1;
     this.nextImgs = [];
+    this.bless = {};
+    this.blessChoices = [];
+    this.pendingWild = 0;
+    this.skillCharge = 0;
+    this.aiming = false;
+    this.skillReadyShown = false;
+    this.tutorial = this.stage.id <= 3 && !(load().stars[this.stage.id] > 0);
+    this.tipDrop = undefined;
+    this.tipMergeShown = false;
+  }
+
+  private b(id: BlessId) {
+    return this.bless[id] ?? 0;
   }
 
   create() {
@@ -254,8 +304,28 @@ export class BattleScene extends Phaser.Scene {
     bg.fillStyle(0x0d0916, 0.92).fillRect(0, PANEL_TOP, W, H - PANEL_TOP);
     bg.lineStyle(3, C.line).lineBetween(0, PANEL_TOP, W, PANEL_TOP);
     c.add(bg);
-    this.fightInfo = txt(this, 250, 1150, '', 24, C.white, true);
+    this.fightInfo = txt(this, 400, 1150, '', 24, C.white, true);
     c.add(this.fightInfo);
+
+    // 균열 낙뢰 버튼: 적을 처치하면 충전 → 눌러서 원하는 곳에 낙뢰
+    const sx = 150;
+    const sy = 1160;
+    this.skillGlow = this.add.image(sx, sy, 'orb').setTint(0x6f9bff).setScale(9, 5.5).setAlpha(0);
+    this.tweens.add({ targets: this.skillGlow, scaleX: 10, scaleY: 6.2, yoyo: true, repeat: -1, duration: 500 });
+    c.add(this.skillGlow);
+    c.add(panel(this, sx, sy, 240, 110, 0x1b1430, 0x6f9bff));
+    this.skillG = this.add.graphics();
+    c.add(this.skillG);
+    this.skillTxt = txt(this, sx, sy - 14, '', 24, C.white, true);
+    c.add(this.skillTxt);
+    c.add(txt(this, sx, sy + 26, '균열 낙뢰', 18, 0x9fc0ff, true));
+    const z = this.add.zone(sx, sy, 240, 110).setInteractive({ useHandCursor: true });
+    z.on('pointerup', () => this.toggleAim());
+    c.add(z);
+
+    this.aimHint = txt(this, W / 2, HUD_H + 40, '낙뢰를 떨어뜨릴 곳을 탭!', 28, 0x9fc0ff, true).setDepth(950).setVisible(false);
+    this.aimRing = this.add.circle(0, 0, SKILL_R, 0x6f9bff, 0.15).setStrokeStyle(4, 0x9fc0ff, 0.9).setDepth(940).setVisible(false);
+    this.refreshSkill();
     this.speedBtn = button(this, 600, 1150, 160, 80, `x${this.speed}`, () => {
       this.speed = this.speed >= 3 ? 1 : this.speed + 1;
       this.registry.set('speed', this.speed);
@@ -263,6 +333,85 @@ export class BattleScene extends Phaser.Scene {
     }, C.panelLight, 30);
     c.add(this.speedBtn.root);
     c.setVisible(false);
+  }
+
+  // ── 균열 낙뢰 ───────────────────────────────────────────
+  private refreshSkill() {
+    const ready = this.skillCharge >= SKILL_MAX;
+    const g = this.skillG;
+    g.clear();
+    g.fillStyle(0x000000, 0.6).fillRoundedRect(150 - 104, 1160 + 4, 208, 10, 4);
+    if (this.skillCharge > 0)
+      g.fillStyle(ready ? 0x9fc0ff : 0x3f6fc6, 1).fillRoundedRect(150 - 104, 1160 + 4, Math.max(8, (208 * Math.min(this.skillCharge, SKILL_MAX)) / SKILL_MAX), 10, 4);
+    this.skillTxt.setText(this.aiming ? '취소' : ready ? '준비 완료!' : `${Math.floor(this.skillCharge)} / ${SKILL_MAX}`);
+    this.skillTxt.setColor(hex(ready ? C.gold : C.white));
+    this.skillGlow.setAlpha(ready ? 0.55 : 0);
+  }
+
+  private addCharge(n: number) {
+    if (this.phase !== 'fight' && this.phase !== 'place') return;
+    const was = this.skillCharge >= SKILL_MAX;
+    this.skillCharge = Math.min(SKILL_MAX, this.skillCharge + n);
+    if (!was && this.skillCharge >= SKILL_MAX) {
+      sfx.ready();
+      if (!this.skillReadyShown) {
+        this.skillReadyShown = true;
+        toast(this, '균열 낙뢰 준비! 버튼을 누르고 적을 탭', 1000, 0x9fc0ff);
+      }
+    }
+    this.refreshSkill();
+  }
+
+  private toggleAim() {
+    if (this.phase !== 'fight' || this.paused) return;
+    if (this.aiming) return this.setAim(false);
+    if (this.skillCharge < SKILL_MAX) return toast(this, `적을 ${Math.ceil(SKILL_MAX - this.skillCharge)}마리 더 처치하면 충전`, 1000, C.dim);
+    this.setAim(true);
+  }
+
+  private setAim(on: boolean) {
+    this.aiming = on;
+    this.aimHint.setVisible(on);
+    this.aimRing.setVisible(false);
+    this.refreshSkill();
+  }
+
+  /** 낙뢰 피해: 스테이지 적 강도에 비례 → 후반에도 쓸모 있게 */
+  skillDamage() {
+    return 55 * this.stage.power * (1 + 0.4 * this.b('skill'));
+  }
+
+  /** (x, y)에 균열 낙뢰 */
+  castAt(x: number, y: number) {
+    if (this.phase !== 'fight' || this.skillCharge < SKILL_MAX) return;
+    this.skillCharge = 0;
+    this.setAim(false);
+    sfx.skill();
+    // 번개 줄기
+    const g = this.add.graphics().setDepth(650);
+    g.lineStyle(8, 0xe0ecff, 1);
+    g.beginPath();
+    let px = x + Phaser.Math.Between(-30, 30);
+    g.moveTo(px, HUD_H);
+    for (let yy = HUD_H + 60; yy < y; yy += 60) {
+      px = x + Phaser.Math.Between(-36, 36);
+      g.lineTo(px, yy);
+    }
+    g.lineTo(x, y);
+    g.strokePath();
+    this.tweens.add({ targets: g, alpha: 0, duration: 260, onComplete: () => g.destroy() });
+    this.flash(x, y, 0x9fc0ff, SKILL_R);
+    this.flash(x, y, 0xffffff, SKILL_R * 0.5);
+    this.cameras.main.shake(200, 0.01);
+    this.cameras.main.flash(90, 180, 200, 255);
+    const dmg = this.skillDamage();
+    for (const e of this.enemies) {
+      if (e.dead || Phaser.Math.Distance.Between(e.x, e.y, x, y) > SKILL_R + e.def.size * 0.3) continue;
+      this.damageEnemy(e, dmg);
+      e.slow = Math.max(e.slow, 1.5);
+    }
+    const s = load();
+    addMission(s, 'skill');
   }
 
   private setSprite(img: Phaser.GameObjects.Image, id: string | null, size: number) {
@@ -278,18 +427,55 @@ export class BattleScene extends Phaser.Scene {
   private startPlacement() {
     const wave = this.stage.waves[this.waveIdx];
     this.phase = 'place';
-    this.drawsLeft = wave.draw;
+    this.drawsLeft = wave.draw + this.b('draw');
     this.placeTimeMax = this.stage.placeTime + (this.hasOnBoard('oracle') ? 4 : 0);
     this.placeTimer = this.placeTimeMax;
     this.holdUsed = false;
-    this.current = this.bag.next();
+    if (this.pendingWild > 0) {
+      // 축복 [균열 조각]: 이번 첫 용사는 만능 합체
+      this.pendingWild--;
+      this.current = 'riftchild';
+    } else this.current = this.bag.next();
     this.spawnQueue = this.makePlan();
     this.showWavePreview();
     this.placeUi.setVisible(true);
     this.fightUi.setVisible(false);
     this.refreshHud();
     this.refreshPlaceUi();
-    toast(this, `용사 ${wave.draw}명을 열에 떨어뜨리세요`, 520, C.gold);
+    if (this.tutorial && this.waveIdx === 0 && this.stage.id === 1) this.showDropTip();
+    else toast(this, `용사 ${this.drawsLeft}명을 열에 떨어뜨리세요`, 520, C.gold);
+  }
+
+  /** 첫 판 안내: 열을 터치하면 떨어진다 */
+  private showDropTip() {
+    const x = laneX(2);
+    const c = (this.tipDrop = this.add.container(0, 0).setDepth(960));
+    const box = panel(this, W / 2, BOARD_TOP - 110, 560, 88, 0x1b1430, C.gold);
+    c.add(box);
+    c.add(txt(this, W / 2, BOARD_TOP - 126, '세로 열을 터치하면 용사가 떨어져요', 24, C.gold, true));
+    c.add(txt(this, W / 2, BOARD_TOP - 92, '먼저 놓은 용사는 뒤, 나중 용사는 앞에 쌓여요', 18, C.white));
+    const arrow = txt(this, x, BOARD_TOP + 20, '▼', 54, C.gold, true);
+    c.add(arrow);
+    this.tweens.add({ targets: arrow, y: BOARD_TOP + 50, yoyo: true, repeat: -1, duration: 420, ease: 'Sine.inOut' });
+  }
+
+  /** 첫 합체 기회 안내 */
+  private maybeMergeTip() {
+    if (!this.tutorial || this.tipMergeShown || !this.current) return;
+    const cols = this.board.validColumns(this.current).filter((c) => this.board.preview(c, this.current!).kind === 'merge');
+    if (!cols.length) return;
+    this.tipMergeShown = true;
+    const x = laneX(cols[0]);
+    const top = this.board.top(cols[0])!;
+    const y = cellY(this.board.rowOf(top)?.row ?? 0);
+    const c = this.add.container(0, 0).setDepth(960);
+    c.add(panel(this, W / 2, BOARD_TOP - 110, 600, 88, 0x1b1430, C.gold));
+    c.add(txt(this, W / 2, BOARD_TOP - 126, '같은 용사 위에 떨어뜨리면 합체!', 24, C.gold, true));
+    c.add(txt(this, W / 2, BOARD_TOP - 92, '같은 성급끼리 합체 → 별이 붙고 훨씬 강해져요', 18, C.white));
+    const arrow = txt(this, x, y - 80, '▼', 54, C.gold, true);
+    c.add(arrow);
+    this.tweens.add({ targets: arrow, y: y - 56, yoyo: true, repeat: -1, duration: 420, ease: 'Sine.inOut' });
+    this.time.delayedCall(4500, () => c.destroy());
   }
 
   private refreshPlaceUi() {
@@ -313,11 +499,18 @@ export class BattleScene extends Phaser.Scene {
     const stuck = !!this.current && this.board.validColumns(this.current).length === 0;
     this.discardBtn.root.setVisible(stuck);
     this.updateGhost();
+    this.maybeMergeTip();
   }
 
   private onPointer(p: Phaser.Input.Pointer, released: boolean) {
-    if (this.phase !== 'place' || this.paused) return;
+    if (this.paused) return;
     const inField = p.y > HUD_H && p.y < PANEL_TOP;
+    if (this.phase === 'fight' && this.aiming) {
+      this.aimRing.setPosition(p.x, p.y).setVisible(inField);
+      if (released && inField) this.castAt(p.x, p.y);
+      return;
+    }
+    if (this.phase !== 'place') return;
     const col = inField ? Phaser.Math.Clamp(Math.floor(p.x / CELL_W), 0, COLS - 1) : -1;
     if (col !== this.hoverCol) {
       this.hoverCol = col;
@@ -365,6 +558,8 @@ export class BattleScene extends Phaser.Scene {
       this.cameras.main.shake(120, 0.004);
       return;
     }
+    this.tipDrop?.destroy();
+    this.tipDrop = undefined;
     // 쌍둥이 검사: 옆 열에도 한 명 더
     if (id === 'twin') {
       const side = [col + 1, col - 1].find((c) => c >= 0 && c < COLS && this.board.preview(c, 'twin').kind !== 'blocked');
@@ -442,7 +637,7 @@ export class BattleScene extends Phaser.Scene {
     view.add([...parts, img, bar, starTxt]);
     const u: UnitRt = {
       uid: ++this.uidSeq, defId, def, star: 1, hp: 0, maxHp: 0, atk: 0, cd: 0, dead: false,
-      buffAtk: 1, buffSpd: 1, view, img, bar, starTxt,
+      buffAtk: 1, buffSpd: 1, res: 0, view, img, bar, starTxt,
     };
     this.applyStats(u, true);
     this.units.push(u);
@@ -452,16 +647,20 @@ export class BattleScene extends Phaser.Scene {
   private applyStats(u: UnitRt, full: boolean) {
     const save = load();
     const m = starMul(u.star) * levelMul(save.levels[u.defId] ?? 1) * awakenMul(awakenOf(save, u.defId));
-    u.maxHp = Math.round(u.def.hp * m);
+    const ratio = u.maxHp > 0 ? u.hp / u.maxHp : 1;
+    u.maxHp = Math.round(u.def.hp * m * (1 + 0.2 * this.b('hp')));
     u.atk = u.def.atk * m;
-    if (full) u.hp = u.maxHp;
+    u.hp = full ? u.maxHp : Math.max(1, Math.round(u.maxHp * ratio));
     u.starTxt.setText(starMarks(u.star)).setColor(hex(u.star >= 4 ? 0xff7ad9 : C.gold));
     u.img.setDisplaySize(UNIT_SIZE + (u.star - 1) * 7, UNIT_SIZE + (u.star - 1) * 7);
     this.drawUnitBar(u);
   }
 
   private onMerge(u: UnitRt) {
+    if (this.b('merge')) u.res += this.b('merge');
     this.applyStats(u, true);
+    sfx.merge(u.star);
+    addMission(load(), 'merge');
     this.flash(u.view.x, u.view.y, C.gold, 90);
     this.tweens.add({ targets: u.view, scale: 1.25, yoyo: true, duration: 140 });
     const max = u.star >= 4;
@@ -485,7 +684,7 @@ export class BattleScene extends Phaser.Scene {
     const p = this.board.rowOf(u)!;
     this.tweens.add({
       targets: u.view, y: cellY(p.row), duration: 320, ease: 'Bounce.out',
-      onComplete: () => this.dust(u.view.x, u.view.y + 40),
+      onComplete: () => (this.dust(u.view.x, u.view.y + 40), sfx.drop()),
     });
   }
 
@@ -563,6 +762,8 @@ export class BattleScene extends Phaser.Scene {
     this.wavePreview?.destroy();
     this.spawnTimer = 0.3;
     this.refreshHud();
+    this.refreshSkill();
+    sfx.waveStart();
   }
 
   private spawnEnemy(id: string, x: number) {
@@ -576,11 +777,29 @@ export class BattleScene extends Phaser.Scene {
     const p = this.stage.power;
     const e: EnemyRt = {
       def, hp: def.hp * p, maxHp: def.hp * p, atk: def.atk * p, x, y: SPAWN_Y, homeX: x,
-      cd: def.cd * 0.5, slow: 0, dead: false, seed: Math.random() * 1000, view, img, bar,
+      cd: def.cd * 0.5, slow: 0, dead: false, leaked: false, speedMul: 1, engaged: 0, seed: Math.random() * 1000, view, img, bar,
     };
+    // 정예 몬스터: 6스테이지부터 가끔 등장 (거대 = 단단함, 질주 = 빠름). 처치하면 낙뢰 충전 +3
+    const eliteChance = this.stage.id < 6 || def.boss ? 0 : Math.min(0.12, 0.03 + this.stage.id * 0.0015);
+    if (Math.random() < eliteChance) {
+      e.affix = def.flying || Math.random() < 0.5 ? 'swift' : 'giant';
+      if (e.affix === 'giant') {
+        e.hp = e.maxHp = e.maxHp * 3;
+        e.atk *= 1.5;
+        img.setDisplaySize(def.size * 1.35, def.size * 1.35);
+        glow.setScale((def.size * 1.45) / 20).setTint(0xff8a3a).setAlpha(0.45);
+      } else {
+        e.hp = e.maxHp = e.maxHp * 1.6;
+        e.speedMul = 1.7;
+        glow.setTint(0xf0e04a).setAlpha(0.45);
+      }
+      const tag = txt(this, 0, def.size * 0.55 + 6, e.affix === 'giant' ? '거대' : '질주', 16, e.affix === 'giant' ? 0xff8a3a : 0xf0e04a, true);
+      view.add(tag);
+    }
     if (def.boss) {
       this.cameras.main.shake(400, 0.01);
       toast(this, `${def.name} 출현!`, 300, C.bad);
+      sfx.boss();
     }
     view.setAlpha(0).setScale(0.4);
     this.tweens.add({ targets: view, alpha: 1, scale: 1, duration: 220 });
@@ -617,8 +836,9 @@ export class BattleScene extends Phaser.Scene {
     }
     if (this.phase !== 'fight') return;
 
-    const dt = realDt * this.speed;
-    this.tweens.timeScale = this.speed;
+    // 낙뢰 조준 중에는 시간이 느려진다
+    const dt = realDt * this.speed * (this.aiming ? 0.25 : 1);
+    this.tweens.timeScale = this.speed * (this.aiming ? 0.25 : 1);
 
     // 스폰
     this.spawnTimer -= dt;
@@ -667,6 +887,14 @@ export class BattleScene extends Phaser.Scene {
         }
       }),
     );
+    // 균열 축복
+    const atk = 1 + 0.12 * this.b('atk');
+    const spd = 1 + 0.12 * this.b('spd');
+    const ranged = 1 + 0.25 * this.b('ranged');
+    for (const u of this.units) {
+      u.buffAtk *= atk * (1 + 0.08 * u.res) * (u.def.role === '원거리' || u.def.role === '마법' ? ranged : 1);
+      u.buffSpd *= spd;
+    }
   }
 
   /** 근접 적이 붙잡을 용사를 고른다. 용사마다 붙잡을 수 있는 수(block)가 차면 다른 용사/빈틈으로 빠져나간다 */
@@ -694,7 +922,7 @@ export class BattleScene extends Phaser.Scene {
     e.slow = Math.max(0, e.slow - dt);
     e.img.setTint(e.slow > 0 ? 0x9fdfff : 0xffffff);
     const half = e.def.size * 0.42;
-    const sp = e.def.speed * slowMul;
+    const sp = e.def.speed * slowMul * e.speedMul;
     const t = this.time.now / 1000 + e.seed;
 
     // 목표 없을 때 향하는 위치가 천천히 흔들린다 → 줄지어 내려오지 않고 자유롭게 퍼짐
@@ -711,7 +939,9 @@ export class BattleScene extends Phaser.Scene {
         const dx = p.x - e.x;
         const dy = p.y - e.y;
         const d = Math.hypot(dx, dy) || 1;
-        const reach = e.def.range > 0 ? e.def.range : HERO_R + half;
+        // 원거리 적: 사격하는 동안 사거리가 서서히 줄어 결국 아군 사거리 안으로 들어온다
+        const reach = e.def.range > 0 ? Math.max(HERO_R + half, e.def.range * Math.max(0.3, 1 - e.engaged / 8)) : HERO_R + half;
+        if (e.def.range > 0 && d <= e.def.range + 4) e.engaged += dt;
         if (d > reach) {
           e.x += (dx / d) * sp * dt;
           e.y += (dy / d) * sp * dt;
@@ -730,8 +960,10 @@ export class BattleScene extends Phaser.Scene {
 
     if (e.y - half > BOARD_BOTTOM) {
       e.dead = true;
+      e.leaked = true;
       e.target = undefined;
-      this.baseHp -= e.def.leak;
+      this.baseHp -= e.def.leak + (e.affix === 'giant' ? 1 : 0);
+      sfx.leak();
       this.cameras.main.shake(160, 0.006);
       this.cameras.main.flash(120, 120, 20, 30);
       this.refreshHud();
@@ -802,6 +1034,7 @@ export class BattleScene extends Phaser.Scene {
       if (u.def.id === 'knight' && this.board.front(p.col) === u) dmg *= 0.65;
       const guardNear = [this.board.at(p.col - 1, p.row), this.board.at(p.col + 1, p.row)].some((n) => n?.defId === 'guard');
       if (guardNear) dmg *= 0.75;
+      if (u.def.role === '탱커' || u.def.role === '근접') dmg *= Math.pow(0.85, this.b('tank'));
     }
     u.hp -= dmg;
     this.drawUnitBar(u);
@@ -914,6 +1147,7 @@ export class BattleScene extends Phaser.Scene {
   private damageEnemy(e: EnemyRt, dmg: number) {
     if (e.dead) return;
     e.hp -= dmg;
+    sfx.hit();
     this.drawEnemyBar(e);
     this.floatText(e.x + Phaser.Math.Between(-14, 14), e.y - 20, `${Math.round(dmg)}`, C.white, 18);
     if (e.hp <= 0) e.dead = true;
@@ -923,6 +1157,10 @@ export class BattleScene extends Phaser.Scene {
     const deadE = this.enemies.filter((e) => e.dead);
     if (deadE.length) {
       for (const e of deadE) {
+        if (!e.leaked) {
+          sfx.kill();
+          this.addCharge(e.def.boss ? 5 : e.affix ? 3 : 1);
+        }
         this.dust(e.x, e.y, e.def.boss ? 30 : 8);
         this.tweens.add({ targets: e.view, alpha: 0, scale: 0.3, duration: 180, onComplete: () => e.view.destroy() });
       }
@@ -946,27 +1184,93 @@ export class BattleScene extends Phaser.Scene {
     const y = u.view.y;
     this.flash(x, y, 0xff9a3a, 190);
     this.cameras.main.shake(250, 0.012);
+    sfx.boom();
     const dmg = u.atk * 12;
     for (const e of this.enemies) if (!e.dead && Phaser.Math.Distance.Between(e.x, e.y, x, y) < 190) this.damageEnemy(e, dmg);
   }
 
   private waveCleared() {
     this.phase = 'intro';
+    this.setAim(false);
     this.fightUi.setVisible(false);
     this.tweens.timeScale = 1;
+    const heal = 0.4 + 0.3 * this.b('heal');
     for (const u of this.units) {
-      u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.4);
+      u.hp = Math.min(u.maxHp, u.hp + u.maxHp * heal);
       this.drawUnitBar(u);
     }
     this.waveIdx++;
     if (this.waveIdx >= this.stage.waves.length) return this.finish(true);
-    this.banner('WAVE CLEAR', '생존 용사 40% 회복', () => this.startPlacement());
+    sfx.waveClear();
+    this.banner('WAVE CLEAR', `생존 용사 ${Math.round(heal * 100)}% 회복`, () => this.offerBlessing());
+  }
+
+  // ── 균열 축복 (웨이브 사이 3택1) ─────────────────────────
+  private offerBlessing() {
+    const choices = rollBlessings(this.bless, 3, Math.random, (id) => id !== 'base' || this.baseHp < this.stage.baseHp);
+    if (!choices.length) return this.startPlacement();
+    this.phase = 'bless';
+    this.blessChoices = choices;
+    const layer = (this.blessLayer = this.add.container(0, 0).setDepth(2500));
+    layer.add(this.add.rectangle(W / 2, H / 2, W, H, 0x05030a, 0.72).setInteractive());
+    const title = txt(this, W / 2, 400, '균열 축복', 48, C.gold, true);
+    layer.add(title);
+    layer.add(txt(this, W / 2, 452, '이번 판에만 적용 · 하나를 고르세요', 22, C.dim));
+    choices.forEach((bl, i) => {
+      const x = W / 2 + (i - (choices.length - 1) / 2) * 226;
+      const y = 650;
+      const card = this.add.container(x, y + 40).setAlpha(0);
+      const glow = this.add.image(0, -60, 'orb').setTint(bl.color).setScale(6).setAlpha(0.35);
+      card.add(glow);
+      card.add(panel(this, 0, 0, 210, 300, 0x1d1236, bl.color, 16));
+      card.add(txt(this, 0, -96, bl.name, 26, bl.color, true));
+      card.add(txt(this, 0, -10, bl.desc, 19, C.white).setWordWrapWidth(190));
+      const have = this.b(bl.id);
+      card.add(txt(this, 0, 108, have ? `보유 ${have} → ${have + 1}` : 'NEW', 18, have ? C.dim : C.good, true));
+      const z = this.add.zone(0, 0, 210, 300).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => this.pickBless(i));
+      card.add(z);
+      layer.add(card);
+      this.tweens.add({ targets: card, alpha: 1, y, duration: 260, delay: 80 * i, ease: 'Back.out' });
+    });
+  }
+
+  /** 축복 선택 (봇 테스트에서도 호출) */
+  pickBless(i: number) {
+    const bl = this.blessChoices[i];
+    if (this.phase !== 'bless' || !bl) return;
+    this.bless[bl.id] = this.b(bl.id) + 1;
+    this.blessChoices = [];
+    this.blessLayer?.destroy();
+    this.blessLayer = undefined;
+    sfx.bless();
+    switch (bl.id) {
+      case 'hp':
+        for (const u of this.units) {
+          this.applyStats(u, true);
+        }
+        break;
+      case 'base':
+        this.baseHp = Math.min(this.stage.baseHp, this.baseHp + 6);
+        this.refreshHud();
+        break;
+      case 'wild':
+        this.pendingWild++;
+        break;
+      case 'skill':
+        this.skillCharge = SKILL_MAX;
+        this.refreshSkill();
+        break;
+    }
+    toast(this, `${BLESS_BY_ID[bl.id].name}!`, 520, bl.color);
+    this.startPlacement();
   }
 
   // ── 결과 ───────────────────────────────────────────────
   /** 기지가 무너졌을 때: 광고 보고 이어하기 (전투당 1회) */
   private offerRevive() {
     this.phase = 'revive';
+    this.setAim(false);
     this.tweens.timeScale = 1;
     const layer = this.add.container(0, 0).setDepth(3000);
     layer.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive());
@@ -1007,10 +1311,13 @@ export class BattleScene extends Phaser.Scene {
   private finish(win: boolean) {
     if (this.phase === 'over') return;
     this.phase = 'over';
+    this.setAim(false);
     this.tweens.timeScale = 1;
     this.placeUi.setVisible(false);
     this.fightUi.setVisible(false);
     const save = load();
+    if (win) addMission(save, 'clear');
+    win ? sfx.win() : sfx.lose();
     const prevStars = save.stars[this.stage.id] ?? 0;
     let stars = 0;
     let gold: number;
@@ -1019,7 +1326,7 @@ export class BattleScene extends Phaser.Scene {
       const r = this.baseHp / this.stage.baseHp;
       stars = r >= 1 ? 3 : r >= 0.5 ? 2 : 1;
       // 반복 클리어도 골드 60% → '노가다'로 강화 재료를 모을 수 있게
-      gold = Math.round(this.stage.reward * (0.4 + 0.2 * stars) * (prevStars ? 0.8 : 1));
+      gold = Math.round(this.stage.reward * (0.4 + 0.2 * stars) * (prevStars ? 0.8 : 1) * (1 + 0.3 * this.b('gold')));
       // 보석: 첫 클리어 + 첫 ★3 보너스만 (반복 파밍 불가 → 소환은 진행/구매로)
       gems = prevStars ? 0 : this.stage.gems;
       if (stars === 3 && prevStars < 3) gems += 20;

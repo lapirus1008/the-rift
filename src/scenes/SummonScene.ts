@@ -4,6 +4,7 @@ import { perUnitRates, effectiveLegend, PITY, RATES, OVERFLOW_GEMS, LOG_SIZE, SU
 import { UNITS, RARITY_COLOR, RARITY_NAME, SPECIAL_IDS, MAX_AWAKEN } from '../data/units';
 import { W, H, C, txt, button, panel, toast, hex } from '../ui/theme';
 import { texKey } from './BootScene';
+import { sfx } from '../core/sfx';
 
 /** 특별 용사 소환 */
 export class SummonScene extends Phaser.Scene {
@@ -73,6 +74,7 @@ export class SummonScene extends Phaser.Scene {
     const crack = this.add.image(W / 2, H / 2 - 60, 'orb').setTint(RARITY_COLOR[best]).setScale(0.5);
     layer.add(crack);
     this.tweens.add({ targets: crack, scale: 30, alpha: 0, duration: 700, ease: 'Cubic.in' });
+    sfx.summon(best);
     if (best === 'legend') this.time.delayedCall(600, () => this.cameras.main.flash(300, 255, 220, 120));
 
     const cols = results.length === 1 ? 1 : 5;

@@ -1,8 +1,9 @@
 import { Preferences } from '@capacitor/preferences';
-import { UNITS, UNIT_IDS, RARITY_COPIES, MAX_AWAKEN } from '../data/units';
+import { UNITS, UNIT_IDS, SPECIAL_IDS, RARITY_COPIES, MAX_AWAKEN, MAX_LEVEL } from '../data/units';
+import { ALL_PRODUCTS } from '../data/shop';
 import type { Grant } from '../data/shop';
 import type { Rarity } from '../data/units';
-import { pull, PullResult, OVERFLOW_GEMS, LOG_SIZE, SUMMON_COST_1, SUMMON_COST_10 } from './gacha';
+import { pull, PullResult, OVERFLOW_GEMS, LOG_SIZE, SUMMON_COST_1, SUMMON_COST_10, PITY } from './gacha';
 import type { Rng } from './Bag';
 
 export const BAG_SIZE = 8;
@@ -33,6 +34,12 @@ export interface SaveData {
   /** 보상형 광고 하루 시청 횟수 (날짜가 바뀌면 초기화) */
   adDay: string;
   adCount: Record<string, number>;
+  /** 지금까지 본 가장 늦은 시각(ms). 기기 시계를 되돌려 일일 보상을 반복 수령하는 것 방지 */
+  lastSeen: number;
+  /** 일일 임무 */
+  daily: { day: string; prog: Record<string, number>; claimed: string[] };
+  /** 효과음 끄기 */
+  muted: boolean;
 }
 
 export interface SummonLogEntry {
@@ -47,21 +54,66 @@ export interface SummonLogEntry {
 }
 
 const KEY = 'riftstack.save.v1';
+/**
+ * 세이브 서명용 솔트. 진짜 보안(서버 검증)은 아니고, 기기 저장소를 직접 고친 세이브나 깨진 세이브를 가려내서
+ * 정상 백업본(네이티브 저장소)을 우선 쓰기 위한 무결성 체크.
+ */
+const SALT = 'rift-stack/7c1e-salt';
+const MAX_CURRENCY = 1_000_000_000;
+const STAGE_MAX = 60;
+
+/** 53비트 해시 (cyrb53) */
+export function hash53(str: string, seed = 0): string {
+  let h1 = 0xdeadbeef ^ seed;
+  let h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** 저장 문자열 = 데이터 JSON + 서명(_s) */
+export function encodeSave(d: SaveData): string {
+  const body = JSON.stringify({ ...d, _s: undefined });
+  return JSON.stringify({ ...d, _s: hash53(SALT + body) });
+}
+
+type Decoded = { data: Record<string, unknown>; status: 'ok' | 'legacy' | 'bad' };
+
+export function decodeSave(raw: string | null | undefined): Decoded | null {
+  if (!raw) return null;
+  try {
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+    const sig = obj._s;
+    delete obj._s;
+    if (typeof sig !== 'string') return { data: obj, status: 'legacy' }; // 서명 도입 전 세이브
+    return { data: obj, status: hash53(SALT + JSON.stringify(obj)) === sig ? 'ok' : 'bad' };
+  } catch {
+    return null;
+  }
+}
+
+let nativeRaw: string | null = null;
 
 /**
  * 앱(WebView)의 localStorage 는 OS가 정리할 수 있어서, 네이티브 저장소(Preferences)에 이중 저장한다.
- * 게임 시작 전에 한 번 호출 → 네이티브 쪽 데이터를 localStorage 로 복원.
+ * 게임 시작 전에 한 번 호출 → 네이티브 쪽 사본을 읽어 둔다 (load()가 둘 중 정상인 쪽을 고른다).
  */
 export async function restoreFromNative() {
   try {
     const { value } = await Preferences.get({ key: KEY });
-    if (value && !localStorage.getItem(KEY)) localStorage.setItem(KEY, value);
+    nativeRaw = value;
   } catch {
     /* 웹 환경 등 */
   }
 }
 
-function defaults(): SaveData {
+export function defaults(): SaveData {
   return {
     version: 1,
     gold: 0,
@@ -78,28 +130,188 @@ function defaults(): SaveData {
     summonLog: [],
     adDay: '',
     adCount: {},
+    lastSeen: 0,
+    daily: { day: '', prog: {}, claimed: [] },
+    muted: false,
   };
+}
+
+const num = (v: unknown, min: number, max: number, fallback = min) => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.floor(n))) : fallback;
+};
+const str = (v: unknown, max = 64) => (typeof v === 'string' ? v.slice(0, max) : '');
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/**
+ * 읽어온 세이브를 게임이 믿을 수 있는 형태로 정리한다.
+ * 깨진 값·알 수 없는 용사·음수·NaN·범위 밖 수치 때문에 게임이 멈추거나 재화가 이상해지지 않도록.
+ */
+export function sanitize(raw: Record<string, unknown>): SaveData {
+  const d = defaults();
+  d.gold = num(raw.gold, 0, MAX_CURRENCY);
+  d.gems = num(raw.gems, 0, MAX_CURRENCY, START_GEMS);
+  const lv = rec(raw.levels);
+  for (const id of UNIT_IDS) d.levels[id] = num(lv[id], 1, MAX_LEVEL, 1);
+  const owned = rec(raw.owned);
+  for (const id of SPECIAL_IDS) {
+    const n = num(owned[id], 0, MAX_AWAKEN + 1, 0);
+    if (n > 0) d.owned[id] = n;
+  }
+  d.pity = num(raw.pity, 0, PITY - 1, 0);
+  const bag = arr(raw.bag).filter((x): x is string => typeof x === 'string' && x in UNITS).slice(0, BAG_SIZE);
+  if (bag.length) d.bag = bag;
+  const stars = rec(raw.stars);
+  for (const k of Object.keys(stars)) {
+    const id = num(k, 0, STAGE_MAX + 1, 0);
+    const v = num(stars[k], 0, 3, 0);
+    if (id >= 1 && id <= STAGE_MAX && v > 0) d.stars[id] = v;
+  }
+  d.purchases = arr(raw.purchases).filter((x): x is string => typeof x === 'string').slice(-500).map((x) => x.slice(0, 200));
+  const productIds = new Set(ALL_PRODUCTS.map((p) => p.id));
+  d.oneTime = [...new Set(arr(raw.oneTime).filter((x): x is string => typeof x === 'string' && productIds.has(x)))];
+  d.monthlyUntil = num(raw.monthlyUntil, 0, 8_640_000_000_000_000, 0);
+  d.monthlyLast = str(raw.monthlyLast, 16);
+  d.summonLog = arr(raw.summonLog)
+    .map(rec)
+    .filter((e) => typeof e.id === 'string' && SPECIAL_IDS.includes(e.id as string))
+    .map((e): SummonLogEntry => {
+      const out: SummonLogEntry = { t: num(e.t, 0, 8_640_000_000_000_000, 0), id: e.id as string, r: UNITS[e.id as string].rarity };
+      if (e.p) out.p = 1;
+      if (e.g) out.g = num(e.g, 0, 1000, 0);
+      return out;
+    })
+    .slice(-LOG_SIZE);
+  d.adDay = str(raw.adDay, 16);
+  const ac = rec(raw.adCount);
+  for (const k of Object.keys(ac).slice(0, 10)) d.adCount[k.slice(0, 16)] = num(ac[k], 0, 1000, 0);
+  d.lastSeen = num(raw.lastSeen, 0, 8_640_000_000_000_000, 0);
+  const dl = rec(raw.daily);
+  const prog = rec(dl.prog);
+  d.daily = {
+    day: str(dl.day, 16),
+    prog: Object.fromEntries(MISSIONS.map((m) => [m.id, num(prog[m.id], 0, m.goal, 0)]).filter(([, v]) => v)),
+    claimed: arr(dl.claimed).filter((x): x is string => typeof x === 'string' && (x === ALL_DONE.id || MISSIONS.some((m) => m.id === x))),
+  };
+  d.muted = raw.muted === true;
+  return d;
+}
+
+/** 로컬/네이티브 두 사본 중 믿을 수 있는 쪽을 고른다: 서명 정상 > 서명 이전 세이브 > 서명 불일치 */
+export function pickSave(localRaw: string | null, nativeRawIn: string | null): { data: SaveData; status: Decoded['status'] | 'new' } {
+  const cands = [decodeSave(localRaw), decodeSave(nativeRawIn)].filter((x): x is Decoded => !!x);
+  for (const want of ['ok', 'legacy', 'bad'] as const) {
+    const hit = cands.find((c) => c.status === want);
+    if (hit) return { data: sanitize(hit.data), status: want };
+  }
+  return { data: defaults(), status: 'new' };
 }
 
 let cache: SaveData | null = null;
 
 export function load(): SaveData {
   if (cache) return cache;
+  let localRaw: string | null = null;
   try {
-    const raw = localStorage.getItem(KEY);
-    cache = raw ? { ...defaults(), ...JSON.parse(raw) } : defaults();
+    localRaw = localStorage.getItem(KEY);
   } catch {
-    cache = defaults();
+    /* 저장소 접근 불가 */
   }
-  for (const id of UNIT_IDS) cache!.levels[id] ??= 1;
-  return cache!;
+  const picked = pickSave(localRaw, nativeRaw);
+  cache = picked.data;
+  if (picked.status === 'bad') console.warn('save signature mismatch');
+  return cache;
 }
 
 export function persist() {
   if (!cache) return;
-  const raw = JSON.stringify(cache);
-  localStorage.setItem(KEY, raw);
+  nowMs(cache);
+  const raw = encodeSave(cache);
+  try {
+    localStorage.setItem(KEY, raw);
+  } catch {
+    /* 용량 초과 등 */
+  }
+  nativeRaw = raw;
   Preferences.set({ key: KEY, value: raw }).catch(() => {});
+}
+
+/** 테스트용: 메모리 캐시 초기화 */
+export function _resetCache() {
+  cache = null;
+  nativeRaw = null;
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+/** 시계를 이만큼 넘게 되돌리면 "시계를 바로잡은 것"으로 보고 기준을 다시 잡는다 */
+const ROLLBACK_RESET = 3 * DAY;
+
+/**
+ * 되돌릴 수 없는 현재 시각. 기기 시계를 과거로 돌려도 이미 본 시각보다 앞으로 가지 않는다
+ * → 일일 보상(월정액·임무·광고 횟수)을 시계 조작으로 반복 수령할 수 없다.
+ */
+export function nowMs(s: SaveData, real = Date.now()): number {
+  if (real > s.lastSeen || s.lastSeen - real > ROLLBACK_RESET) s.lastSeen = real;
+  return s.lastSeen;
+}
+
+/** 일일 초기화 기준 날짜 (기기 현지 시간 자정 기준, 예: 2026-12-08) */
+export function dayKey(s: SaveData, real = Date.now()): string {
+  const d = new Date(nowMs(s, real));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// ── 일일 임무 ─────────────────────────────────────────────
+export interface Mission {
+  id: string;
+  name: string;
+  goal: number;
+  gems: number;
+}
+export const MISSIONS: Mission[] = [
+  { id: 'clear', name: '스테이지 클리어', goal: 3, gems: 20 },
+  { id: 'merge', name: '용사 합체', goal: 10, gems: 20 },
+  { id: 'skill', name: '균열 낙뢰 사용', goal: 5, gems: 20 },
+];
+export const ALL_DONE = { id: 'all', name: '임무 모두 완료', gems: 40 };
+
+export function dailyOf(s: SaveData) {
+  const day = dayKey(s);
+  if (s.daily.day !== day) s.daily = { day, prog: {}, claimed: [] };
+  return s.daily;
+}
+
+/** 임무 진행 (저장은 호출한 쪽에서) */
+export function addMission(s: SaveData, id: string, n = 1) {
+  const m = MISSIONS.find((x) => x.id === id);
+  if (!m) return;
+  const d = dailyOf(s);
+  d.prog[id] = Math.min(m.goal, (d.prog[id] ?? 0) + n);
+}
+
+export function missionDone(s: SaveData, id: string): boolean {
+  const d = dailyOf(s);
+  if (id === ALL_DONE.id) return MISSIONS.every((m) => (d.prog[m.id] ?? 0) >= m.goal);
+  const m = MISSIONS.find((x) => x.id === id);
+  return !!m && (d.prog[id] ?? 0) >= m.goal;
+}
+
+/** 보상 수령 가능한 임무 수 (로비 알림용) */
+export function claimableMissions(s: SaveData): number {
+  const d = dailyOf(s);
+  return [...MISSIONS.map((m) => m.id), ALL_DONE.id].filter((id) => missionDone(s, id) && !d.claimed.includes(id)).length;
+}
+
+/** 임무 보상 수령. 받은 보석 수 (못 받으면 0) */
+export function claimMission(s: SaveData, id: string): number {
+  const d = dailyOf(s);
+  if (d.claimed.includes(id) || !missionDone(s, id)) return 0;
+  const gems = id === ALL_DONE.id ? ALL_DONE.gems : MISSIONS.find((m) => m.id === id)!.gems;
+  d.claimed.push(id);
+  s.gems += gems;
+  persist();
+  return gems;
 }
 
 export function clearedStage(s: SaveData): number {
@@ -130,29 +342,27 @@ export function bagValid(s: SaveData): boolean {
   );
 }
 
-const DAY = 24 * 60 * 60 * 1000;
-const today = () => new Date().toISOString().slice(0, 10);
-
 export function applyGrant(s: SaveData, g: Grant) {
   s.gems += g.gems ?? 0;
   s.gold += g.gold ?? 0;
   if (g.monthlyDays) {
-    s.monthlyUntil = Math.max(Date.now(), s.monthlyUntil) + g.monthlyDays * DAY;
-    s.monthlyLast = today(); // 구매 당일분은 즉시 지급 보석에 포함
+    s.monthlyUntil = Math.max(nowMs(s), s.monthlyUntil) + g.monthlyDays * DAY;
+    s.monthlyLast = dayKey(s); // 구매 당일분은 즉시 지급 보석에 포함
   }
 }
 
 /** 월정액 일일 보석. 받았으면 지급량 반환 */
 export function claimMonthly(s: SaveData): number {
-  if (Date.now() > s.monthlyUntil || s.monthlyLast === today()) return 0;
-  s.monthlyLast = today();
+  const day = dayKey(s);
+  if (nowMs(s) > s.monthlyUntil || s.monthlyLast === day) return 0;
+  s.monthlyLast = day;
   s.gems += 100;
   persist();
   return 100;
 }
 
 export function monthlyDaysLeft(s: SaveData): number {
-  return Math.max(0, Math.ceil((s.monthlyUntil - Date.now()) / DAY));
+  return Math.max(0, Math.ceil((s.monthlyUntil - nowMs(s)) / DAY));
 }
 
 /** 가방 용사들의 평균 "실질 레벨" (각성 포함) — 권장 레벨과 비교용 */
@@ -178,7 +388,7 @@ export function performSummon(
   s.gems -= cost;
   const { results, pity } = pull(n, s.pity, rng);
   s.pity = pity;
-  const now = Date.now();
+  const now = nowMs(s);
   const outcomes = results.map((r): SummonOutcome => {
     const before = s.owned[r.id] ?? 0;
     const entry: SummonLogEntry = { t: now, id: r.id, r: r.rarity };

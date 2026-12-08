@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { STAGES, CHAPTERS, STAGES_PER_CHAPTER, recommendedLevel } from '../data/stages';
-import { load, persist, clearedStage, bagValid, bagLevel, claimMonthly } from '../core/save';
+import { load, persist, clearedStage, bagValid, bagLevel, claimMonthly, MISSIONS, ALL_DONE, dailyOf, claimMission, claimableMissions, missionDone } from '../core/save';
+import { sfx, isMuted, setMuted } from '../core/sfx';
 import { adsAvailable, adsLeft, showRewarded, AD_GEMS } from '../core/ads';
 import { W, H, C, txt, button, panel, toast, starsText } from '../ui/theme';
 import { texKey } from './BootScene';
@@ -49,6 +50,22 @@ export class MenuScene extends Phaser.Scene {
       b.setEnabled(left > 0);
     }
 
+    // 일일 임무 (보상이 있으면 빨간 점)
+    const ready = claimableMissions(save);
+    button(this, 62, 262, 104, 56, '일일\n임무', () => this.showMissions(), 0x5a3a7a, 17);
+    if (ready) {
+      const dot = this.add.circle(106, 238, 13, C.bad).setStrokeStyle(3, 0x0d0916);
+      txt(this, 106, 238, `${ready}`, 16, C.white, true);
+      this.tweens.add({ targets: dot, scale: 1.25, yoyo: true, repeat: -1, duration: 450 });
+    }
+
+    // 효과음 켜기/끄기
+    const snd = button(this, 664, 44, 96, 52, isMuted() ? '소리 끔' : '소리 켬', () => {
+      setMuted(!isMuted());
+      snd.setText(isMuted() ? '소리 끔' : '소리 켬');
+      sfx.click();
+    }, C.panelLight, 18);
+
     // 가방 미리보기 + 평균 레벨
     panel(this, W / 2, 352, 660, 104);
     save.bag.forEach((id, i) => this.add.image(W / 2 - 280 + i * 80, 344, texKey(id)).setDisplaySize(60, 60));
@@ -70,6 +87,43 @@ export class MenuScene extends Phaser.Scene {
       this.tweens.add({ targets: badge, scale: 1.15, yoyo: true, repeat: -1, duration: 500 });
     }
     button(this, W - 125, 1185, 210, 92, '상점', () => this.scene.start('Shop'), 0x3a4a8a, 26);
+  }
+
+  private showMissions() {
+    const layer = this.add.container(0, 0).setDepth(3000);
+    layer.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive());
+    layer.add(panel(this, W / 2, 625, 620, 710, C.panel, C.accent));
+    layer.add(txt(this, W / 2, 345, '일일 임무', 38, C.white, true));
+    layer.add(txt(this, W / 2, 390, '매일 자정에 초기화 · 보상은 보석', 18, C.dim));
+    const s = load();
+    const d = dailyOf(s);
+    const rows = [...MISSIONS.map((m) => ({ id: m.id, name: m.name, goal: m.goal, gems: m.gems })), { ...ALL_DONE, goal: MISSIONS.length }];
+    rows.forEach((m, i) => {
+      const y = 460 + i * 112;
+      const all = m.id === ALL_DONE.id;
+      const prog = all ? MISSIONS.filter((x) => missionDone(s, x.id)).length : d.prog[m.id] ?? 0;
+      const claimed = d.claimed.includes(m.id);
+      const done = missionDone(s, m.id);
+      layer.add(panel(this, W / 2, y, 560, 96, all ? 0x2a2410 : 0x1b1430, done && !claimed ? C.gold : C.line, 12));
+      layer.add(txt(this, 100, y - 20, m.name, 22, all ? C.gold : C.white, true).setOrigin(0, 0.5));
+      const g = this.add.graphics();
+      g.fillStyle(0x000000, 0.6).fillRoundedRect(100, y + 10, 260, 16, 6);
+      if (prog > 0) g.fillStyle(done ? C.good : C.accent, 1).fillRoundedRect(100, y + 10, Math.max(12, (260 * Math.min(prog, m.goal)) / m.goal), 16, 6);
+      layer.add(g);
+      layer.add(txt(this, 380, y + 18, `${Math.min(prog, m.goal)}/${m.goal}`, 18, C.dim).setOrigin(0, 0.5));
+      const b = button(this, 560, y, 150, 64, claimed ? '받음' : `보석 ${m.gems}`, () => {
+        const got = claimMission(load(), m.id);
+        if (!got) return;
+        sfx.coin();
+        toast(this, `보석 +${got}`, 300, RARITY_COLOR.rare);
+        layer.destroy();
+        this.time.delayedCall(250, () => this.scene.restart());
+      }, done && !claimed ? 0x3d6b4a : C.panelLight, 20);
+      b.setEnabled(done && !claimed);
+      layer.add(b.root);
+    });
+    layer.add(txt(this, W / 2, 880, '균열 낙뢰: 전투 중 적을 처치해 충전 → 버튼을 누르고 적을 탭', 16, C.dim));
+    layer.add(button(this, W / 2, 930, 240, 64, '닫기', () => layer.destroy(), C.panelLight, 24).root);
   }
 
   private drawChapter() {

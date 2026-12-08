@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sfx } from '../core/sfx';
 
 export const W = 720;
 export const H = 1280;
@@ -78,7 +79,10 @@ export function button(
   zone.on('pointerup', () => {
     draw(enabled ? fill : 0x3a3448);
     t.setY(0);
-    if (enabled) onClick();
+    if (enabled) {
+      sfx.click();
+      onClick();
+    }
   });
   return {
     root,
