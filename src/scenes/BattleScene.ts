@@ -1093,7 +1093,7 @@ export class BattleScene extends Phaser.Scene {
     if (e.y + half * 0.6 >= WALL_Y) {
       e.y = WALL_Y - half * 0.6;
       e.target = undefined;
-      e.windup = 0.45;
+      e.windup = 0.3;
       this.tweens.add({ targets: e.body, y: -14, angle: e.x < W / 2 ? -12 : 12, duration: 260, ease: 'Quad.out' });
       const warn = txt(this, e.x, e.y - e.def.size * 0.7, '!', 30, C.bad, true).setDepth(700);
       this.tweens.add({ targets: warn, y: warn.y - 14, alpha: 0, duration: 520, onComplete: () => warn.destroy() });
