@@ -5,20 +5,28 @@
 import { load, persist } from './save';
 
 let ctx: AudioContext | null = null;
+/** 효과음 */
 let master: GainNode | null = null;
+/** 배경음 */
+let music: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
 const lastPlay = new Map<string, number>();
 
+/** 단계(0~4) → 음량 */
+const VOL = [0, 0.18, 0.35, 0.55, 0.8];
+
 function ac(): AudioContext | null {
-  if (load().muted) return null;
   if (!ctx) {
     try {
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = 0.5;
+      master.gain.value = VOL[load().settings.sfx];
       master.connect(ctx.destination);
+      music = ctx.createGain();
+      music.gain.value = VOL[load().settings.bgm] * 0.5;
+      music.connect(ctx.destination);
     } catch {
       return null;
     }
@@ -35,7 +43,8 @@ function throttle(key: string, ms: number): boolean {
   return true;
 }
 
-function tone(freq: number, dur: number, type: OscillatorType = 'square', vol = 0.12, slideTo?: number, delay = 0) {
+function tone(freq: number, dur: number, type: OscillatorType = 'square', vol = 0.12, slideTo?: number, delay = 0, out?: GainNode) {
+  if (!out && load().settings.sfx === 0) return;
   const c = ac();
   if (!c || !master) return;
   const t = c.currentTime + delay;
@@ -47,12 +56,13 @@ function tone(freq: number, dur: number, type: OscillatorType = 'square', vol = 
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(out ?? master);
   o.start(t);
   o.stop(t + dur + 0.02);
 }
 
-function noise(dur: number, vol = 0.15, cutoff = 1800, delay = 0) {
+function noise(dur: number, vol = 0.15, cutoff = 1800, delay = 0, out?: GainNode) {
+  if (!out && load().settings.sfx === 0) return;
   const c = ac();
   if (!c || !master) return;
   if (!noiseBuf) {
@@ -70,7 +80,7 @@ function noise(dur: number, vol = 0.15, cutoff = 1800, delay = 0) {
   const g = c.createGain();
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f).connect(g).connect(master);
+  src.connect(f).connect(g).connect(out ?? master!);
   src.start(t);
   src.stop(t + dur + 0.02);
 }
@@ -103,19 +113,89 @@ export const sfx = {
   boss: () => (tone(70, 0.8, 'sawtooth', 0.16, 45), noise(0.6, 0.15, 600)),
 };
 
-export const isMuted = () => load().muted;
+/** 진동 (설정에서 끌 수 있음). 지원하지 않는 기기에서는 무시 */
+export function vibrate(ms: number | number[]) {
+  if (!load().settings.vib) return;
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    /* 미지원 */
+  }
+}
 
-export function setMuted(m: boolean) {
+export function setVolume(kind: 'sfx' | 'bgm', level: number) {
   const s = load();
-  s.muted = m;
+  s.settings[kind] = Math.max(0, Math.min(4, Math.round(level)));
   persist();
-  if (m) void ctx?.suspend().catch(() => {});
-  else ac();
+  const c = ac();
+  if (!c) return;
+  if (kind === 'sfx' && master) master.gain.setTargetAtTime(VOL[s.settings.sfx], c.currentTime, 0.05);
+  if (kind === 'bgm' && music) {
+    music.gain.setTargetAtTime(VOL[s.settings.bgm] * 0.5, c.currentTime, 0.05);
+    if (s.settings.bgm > 0) startMusic();
+  }
+}
+
+export function setVibration(on: boolean) {
+  load().settings.vib = on;
+  persist();
+  if (on) vibrate(40);
 }
 
 /** 앱이 백그라운드로 가면 소리 정지, 돌아오면 재개 */
 export function pauseAudio(paused: boolean) {
   if (!ctx) return;
   if (paused) void ctx.suspend().catch(() => {});
-  else if (!load().muted) void ctx.resume().catch(() => {});
+  else void ctx.resume().catch(() => {});
+}
+
+// ── 배경음: 칩튠 루프를 즉석 합성 ─────────────────────────────
+// 4마디 코드 진행(Am - F - C - G) 위에 베이스 + 아르페지오. 전투 중에는 템포가 빨라지고 하이햇이 붙는다.
+const CHORDS = [
+  [220, 261.6, 329.6], // Am
+  [174.6, 220, 261.6], // F
+  [196, 261.6, 329.6], // C
+  [196, 246.9, 293.7], // G
+];
+let mode: 'menu' | 'battle' = 'menu';
+let timer: ReturnType<typeof setInterval> | null = null;
+let nextTime = 0;
+let step = 0;
+
+function scheduleStep(t: number) {
+  if (!ctx || !music) return;
+  const bar = Math.floor(step / 8) % 4;
+  const chord = CHORDS[bar];
+  const i = step % 8;
+  const len = mode === 'battle' ? 0.16 : 0.24;
+  if (i % 4 === 0) tone(chord[0] / 2, len * 3.5, 'triangle', 0.22, undefined, t - ctx.currentTime, music);
+  const arpNote = chord[[0, 1, 2, 1, 0, 2, 1, 2][i]] * (i >= 4 ? 2 : 1);
+  tone(arpNote, len * 0.9, 'square', 0.05, undefined, t - ctx.currentTime, music);
+  if (mode === 'battle' && i % 2 === 1) noise(0.04, 0.05, 6000, t - ctx.currentTime, music);
+  step++;
+}
+
+export function startMusic() {
+  if (timer || load().settings.bgm === 0) return;
+  const c = ac();
+  if (!c) return;
+  nextTime = c.currentTime + 0.1;
+  timer = setInterval(() => {
+    if (!ctx || ctx.state !== 'running') return;
+    if (load().settings.bgm === 0) return stopMusic();
+    const len = mode === 'battle' ? 0.16 : 0.24;
+    while (nextTime < ctx.currentTime + 0.3) {
+      scheduleStep(nextTime);
+      nextTime += len;
+    }
+  }, 90);
+}
+
+export function stopMusic() {
+  if (timer) clearInterval(timer);
+  timer = null;
+}
+
+export function setMusicMode(m: 'menu' | 'battle') {
+  mode = m;
 }

@@ -22,9 +22,16 @@ export const C = {
 
 export const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
+/**
+ * 글자 크기 보정: 720px 캔버스가 폰 화면 폭(약 360dp)으로 줄어들기 때문에, 코드에 적은 크기보다 키워서 그린다.
+ * (최소 22px ≈ 폰에서 11dp)
+ */
+export const fontPx = (size: number) => Math.max(22, Math.round(size * 1.15 + 2));
+
 export function txt(
   scene: Phaser.Scene, x: number, y: number, s: string, size = 24, color = C.white, bold = false,
 ): Phaser.GameObjects.Text {
+  size = fontPx(size);
   return scene.add
     .text(x, y, s, {
       fontFamily: bold ? FONT_BOLD : FONT,
@@ -105,4 +112,51 @@ export function toast(scene: Phaser.Scene, s: string, y = H / 2, color = C.white
 
 export function starsText(n: number, max = 3) {
   return '★'.repeat(n) + '☆'.repeat(max - n);
+}
+
+const fmt = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M` : n.toLocaleString());
+
+export interface TopBar {
+  refresh(gold: number, gems: number): void;
+}
+
+/**
+ * 모든 화면 공통 상단 바: [골드] [보석 +] [톱니바퀴]
+ * 보석 + 는 상점으로, 톱니바퀴는 설정 창.
+ */
+export function topBar(scene: Phaser.Scene, gold: number, gems: number, onSettings: () => void, onShop?: () => void): TopBar {
+  const d = 900;
+  const pill = (x: number, icon: string, color: number) => {
+    const g = scene.add.graphics().setDepth(d);
+    g.fillStyle(0x000000, 0.45).fillRoundedRect(x - 118, 20, 236, 52, 26);
+    g.lineStyle(2, C.line, 1).strokeRoundedRect(x - 118, 20, 236, 52, 26);
+    scene.add.image(x - 90, 46, icon).setDisplaySize(36, icon === 'ic_gem' ? 30 : 36).setDepth(d + 1);
+    return txt(scene, x + 22, 46, '', 26, color, true).setDepth(d + 1);
+  };
+  const goldT = pill(150, 'ic_gold', C.gold);
+  const gemT = pill(410, 'ic_gem', 0x8fc4ff);
+  if (onShop) {
+    const plus = button(scene, 506, 46, 44, 44, '+', onShop, 0x3d6b4a, 22);
+    plus.root.setDepth(d + 2);
+  }
+  const gear = scene.add.container(664, 46).setDepth(d + 2);
+  const gb = scene.add.graphics();
+  gb.fillStyle(0x000000, 0.45).fillRoundedRect(-34, -28, 68, 56, 14);
+  gb.lineStyle(2, C.line, 1).strokeRoundedRect(-34, -28, 68, 56, 14);
+  const gi = scene.add.image(0, 0, 'ic_gear').setDisplaySize(40, 40);
+  const z = scene.add.zone(0, 0, 68, 56).setInteractive({ useHandCursor: true });
+  z.on('pointerup', () => {
+    sfx.click();
+    scene.tweens.add({ targets: gi, angle: gi.angle + 90, duration: 200 });
+    onSettings();
+  });
+  gear.add([gb, gi, z]);
+  const bar: TopBar = {
+    refresh(g, m) {
+      goldT.setText(fmt(g));
+      gemT.setText(fmt(m));
+    },
+  };
+  bar.refresh(gold, gems);
+  return bar;
 }

@@ -38,8 +38,12 @@ export interface SaveData {
   lastSeen: number;
   /** 일일 임무 */
   daily: { day: string; prog: Record<string, number>; claimed: string[] };
-  /** 효과음 끄기 */
-  muted: boolean;
+  /** 설정: 효과음/배경음 크기 0~4, 진동 */
+  settings: { sfx: number; bgm: number; vib: boolean };
+  /** 무료/골드 소환 (하루 기준) */
+  summonDay: string;
+  freeUsed: number;
+  goldSummons: number;
 }
 
 export interface SummonLogEntry {
@@ -132,7 +136,10 @@ export function defaults(): SaveData {
     adCount: {},
     lastSeen: 0,
     daily: { day: '', prog: {}, claimed: [] },
-    muted: false,
+    settings: { sfx: 3, bgm: 2, vib: true },
+    summonDay: '',
+    freeUsed: 0,
+    goldSummons: 0,
   };
 }
 
@@ -194,7 +201,17 @@ export function sanitize(raw: Record<string, unknown>): SaveData {
     prog: Object.fromEntries(MISSIONS.map((m) => [m.id, num(prog[m.id], 0, m.goal, 0)]).filter(([, v]) => v)),
     claimed: arr(dl.claimed).filter((x): x is string => typeof x === 'string' && (x === ALL_DONE.id || MISSIONS.some((m) => m.id === x))),
   };
-  d.muted = raw.muted === true;
+  const st = rec(raw.settings);
+  // 예전 버전의 '소리 끄기'(muted) 설정을 이어받는다
+  const legacyMute = raw.muted === true;
+  d.settings = {
+    sfx: num(st.sfx, 0, 4, legacyMute ? 0 : 3),
+    bgm: num(st.bgm, 0, 4, legacyMute ? 0 : 2),
+    vib: st.vib === undefined ? true : st.vib === true,
+  };
+  d.summonDay = str(raw.summonDay, 16);
+  d.freeUsed = num(raw.freeUsed, 0, 10, 0);
+  d.goldSummons = num(raw.goldSummons, 0, 1000, 0);
   return d;
 }
 
@@ -235,6 +252,31 @@ export function persist() {
   }
   nativeRaw = raw;
   Preferences.set({ key: KEY, value: raw }).catch(() => {});
+}
+
+/** 백업 코드 (기기 이전용): 서명된 세이브를 문자열로 */
+export function exportCode(s: SaveData): string {
+  const raw = encodeSave(s);
+  return 'RS1-' + btoa(String.fromCharCode(...new TextEncoder().encode(raw)));
+}
+
+/** 백업 코드 해석. 서명이 맞는 코드만 받아들인다 */
+export function parseCode(code: string): SaveData | null {
+  const m = code.trim().replace(/\s+/g, '').match(/^RS1-([A-Za-z0-9+/=]+)$/);
+  if (!m) return null;
+  try {
+    const bytes = Uint8Array.from(atob(m[1]), (ch) => ch.charCodeAt(0));
+    const d = decodeSave(new TextDecoder().decode(bytes));
+    return d && d.status === 'ok' ? sanitize(d.data) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 다른 세이브로 교체 (백업 코드·클라우드 불러오기) */
+export function replaceSave(d: SaveData) {
+  cache = d;
+  persist();
 }
 
 /** 테스트용: 메모리 캐시 초기화 */
@@ -378,14 +420,46 @@ export type SummonOutcome = { kind: 'new' } | { kind: 'awaken'; level: number } 
  * 소환 1건을 원자적으로 처리: 보석 차감 → 추첨 → 보유/각성/환급 반영 → 기록 → 저장.
  * 연출 전에 저장까지 끝내므로 연출 중 앱이 꺼져도 결과는 보존된다.
  */
+/** 일일 무료 소환 / 골드 소환 (확률은 보석 소환과 동일) */
+export const FREE_SUMMON_DAILY = 1;
+export const GOLD_SUMMON_DAILY = 3;
+export const GOLD_SUMMON_COST = 3000;
+export type SummonPay = 'gems' | 'free' | 'gold';
+
+/** 오늘 남은 무료/골드 소환 횟수 (날짜가 바뀌면 초기화) */
+export function summonDaily(s: SaveData, real = Date.now()): { free: number; gold: number } {
+  const d = dayKey(s, real);
+  if (s.summonDay !== d) {
+    s.summonDay = d;
+    s.freeUsed = 0;
+    s.goldSummons = 0;
+  }
+  return { free: Math.max(0, FREE_SUMMON_DAILY - s.freeUsed), gold: Math.max(0, GOLD_SUMMON_DAILY - s.goldSummons) };
+}
+
 export function performSummon(
   s: SaveData,
   n: 1 | 10,
   rng: Rng = Math.random,
+  pay: SummonPay = 'gems',
 ): { results: PullResult[]; outcomes: SummonOutcome[] } | { error: string } {
-  const cost = n === 1 ? SUMMON_COST_1 : SUMMON_COST_10;
-  if (s.gems < cost) return { error: '보석이 부족해요' };
-  s.gems -= cost;
+  if (pay === 'gems') {
+    const cost = n === 1 ? SUMMON_COST_1 : SUMMON_COST_10;
+    if (s.gems < cost) return { error: '보석이 부족해요' };
+    s.gems -= cost;
+  } else {
+    if (n !== 1) return { error: '1회 소환만 가능해요' };
+    const left = summonDaily(s);
+    if (pay === 'free') {
+      if (left.free <= 0) return { error: '오늘 무료 소환을 이미 사용했어요' };
+      s.freeUsed++;
+    } else {
+      if (left.gold <= 0) return { error: '오늘 골드 소환 횟수를 다 썼어요' };
+      if (s.gold < GOLD_SUMMON_COST) return { error: '골드가 부족해요' };
+      s.gold -= GOLD_SUMMON_COST;
+      s.goldSummons++;
+    }
+  }
   const { results, pity } = pull(n, s.pity, rng);
   s.pity = pity;
   const now = nowMs(s);

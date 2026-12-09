@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { STAGES, CHAPTERS, STAGES_PER_CHAPTER, recommendedLevel } from '../data/stages';
-import { load, persist, clearedStage, bagValid, bagLevel, claimMonthly, MISSIONS, ALL_DONE, dailyOf, claimMission, claimableMissions, missionDone } from '../core/save';
-import { sfx, isMuted, setMuted } from '../core/sfx';
+import { load, persist, clearedStage, bagValid, bagLevel, claimMonthly, MISSIONS, ALL_DONE, dailyOf, claimMission, claimableMissions, missionDone, summonDaily } from '../core/save';
+import { sfx, setMusicMode } from '../core/sfx';
+import { openSettings } from '../ui/settings';
 import { adsAvailable, adsLeft, showRewarded, AD_GEMS } from '../core/ads';
-import { W, H, C, txt, button, panel, toast, starsText } from '../ui/theme';
+import { W, H, C, txt, button, panel, toast, starsText, topBar } from '../ui/theme';
 import { texKey } from './BootScene';
 import { RARITY_COLOR } from '../data/units';
 import { SUMMON_COST_1 } from '../core/gacha';
@@ -20,22 +21,31 @@ export class MenuScene extends Phaser.Scene {
     const save = load();
     this.add.image(W / 2, H / 2, 'bg');
 
-    const title = txt(this, W / 2, 150, 'RIFT STACK', 64, C.white, true);
-    txt(this, W / 2, 208, '균열 스택', 26, C.accent, true);
-    this.tweens.add({ targets: title, y: 144, yoyo: true, repeat: -1, duration: 1400, ease: 'Sine.inOut' });
+    setMusicMode('menu');
+    topBar(this, save.gold, save.gems, () => openSettings(this, () => this.scene.restart()), () => this.scene.start('Shop'));
+
+    const title = txt(this, W / 2, 140, 'RIFT STACK', 60, C.white, true);
+    txt(this, W / 2, 196, '균열 스택', 24, C.accent, true);
+    this.tweens.add({ targets: title, y: 134, yoyo: true, repeat: -1, duration: 1400, ease: 'Sine.inOut' });
 
     const got = claimMonthly(save);
     if (got) this.time.delayedCall(300, () => toast(this, `월정액 보석 +${got}`, 600, RARITY_COLOR.rare));
 
-    panel(this, W / 2, 262, 460, 50);
-    txt(this, W / 2 - 110, 262, `골드 ${save.gold.toLocaleString()}`, 22, C.gold, true);
-    txt(this, W / 2 + 110, 262, `보석 ${save.gems.toLocaleString()}`, 22, RARITY_COLOR.rare, true);
+    // 일일 임무 (보상이 있으면 빨간 점)
+    const ready = claimableMissions(save);
+    button(this, adsAvailable() ? 190 : W / 2, 262, adsAvailable() ? 300 : 400, 60, '일일 임무', () => this.showMissions(), 0x5a3a7a, 22);
+    if (ready) {
+      const dx = adsAvailable() ? 330 : W / 2 + 196;
+      const dot = this.add.circle(dx, 236, 16, C.bad).setStrokeStyle(3, 0x0d0916);
+      txt(this, dx, 236, `${ready}`, 16, C.white, true);
+      this.tweens.add({ targets: dot, scale: 1.2, yoyo: true, repeat: -1, duration: 450 });
+    }
 
     // 보상형 광고: 하루 몇 번 무료 보석
     if (adsAvailable()) {
       const left = adsLeft('gems');
       let busy = false;
-      const b = button(this, 658, 262, 104, 56, left ? `광고 보석\n+${AD_GEMS} (${left})` : '내일\n다시', async () => {
+      const b = button(this, 530, 262, 300, 60, left ? `광고 보고 보석 +${AD_GEMS} (${left})` : '광고 보석: 내일 다시', async () => {
         if (busy) return;
         busy = true;
         const r = await showRewarded('gems');
@@ -44,32 +54,17 @@ export class MenuScene extends Phaser.Scene {
         const s = load();
         s.gems += AD_GEMS;
         persist();
+        sfx.coin();
         toast(this, `보석 +${AD_GEMS}`, 640, RARITY_COLOR.rare);
         this.time.delayedCall(500, () => this.scene.restart());
-      }, 0x3d6b4a, 15);
+      }, 0x3d6b4a, 18);
       b.setEnabled(left > 0);
     }
 
-    // 일일 임무 (보상이 있으면 빨간 점)
-    const ready = claimableMissions(save);
-    button(this, 62, 262, 104, 56, '일일\n임무', () => this.showMissions(), 0x5a3a7a, 17);
-    if (ready) {
-      const dot = this.add.circle(106, 238, 13, C.bad).setStrokeStyle(3, 0x0d0916);
-      txt(this, 106, 238, `${ready}`, 16, C.white, true);
-      this.tweens.add({ targets: dot, scale: 1.25, yoyo: true, repeat: -1, duration: 450 });
-    }
-
-    // 효과음 켜기/끄기
-    const snd = button(this, 664, 44, 96, 52, isMuted() ? '소리 끔' : '소리 켬', () => {
-      setMuted(!isMuted());
-      snd.setText(isMuted() ? '소리 끔' : '소리 켬');
-      sfx.click();
-    }, C.panelLight, 18);
-
     // 가방 미리보기 + 평균 레벨
-    panel(this, W / 2, 352, 660, 104);
-    save.bag.forEach((id, i) => this.add.image(W / 2 - 280 + i * 80, 344, texKey(id)).setDisplaySize(60, 60));
-    txt(this, W / 2, 392, `가방 평균 Lv.${bagLevel(save)}`, 18, C.dim);
+    panel(this, W / 2, 360, 660, 104);
+    save.bag.forEach((id, i) => this.add.image(W / 2 - 280 + i * 80, 346, texKey(id)).setDisplaySize(60, 60));
+    txt(this, W / 2, 394, `가방 평균 Lv.${bagLevel(save)}`, 16, C.dim);
 
     const cleared = clearedStage(save);
     if (this.chapter < 0) this.chapter = Math.min(CHAPTERS.length - 1, Math.floor(cleared / STAGES_PER_CHAPTER));
@@ -82,8 +77,9 @@ export class MenuScene extends Phaser.Scene {
     button(this, W / 2, 1185, 210, 92, '용사 소환', () => this.scene.start('Summon'), 0x7a4a1a, 26);
     const peek = this.add.image(W / 2 + 84, 1128, texKey('dragon')).setDisplaySize(64, 64);
     this.tweens.add({ targets: peek, y: 1120, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.inOut' });
-    if (save.gems >= SUMMON_COST_1) {
-      const badge = txt(this, W / 2 - 60, 1136, '소환 가능!', 16, C.good, true);
+    const freeLeft = summonDaily(save).free;
+    if (freeLeft > 0 || save.gems >= SUMMON_COST_1) {
+      const badge = txt(this, W / 2 - 60, 1136, freeLeft > 0 ? '무료 소환!' : '소환 가능!', 16, C.good, true);
       this.tweens.add({ targets: badge, scale: 1.15, yoyo: true, repeat: -1, duration: 500 });
     }
     button(this, W - 125, 1185, 210, 92, '상점', () => this.scene.start('Shop'), 0x3a4a8a, 26);

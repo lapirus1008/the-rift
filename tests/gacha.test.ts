@@ -42,14 +42,15 @@ describe('소환', () => {
   });
 });
 
-import { performSummon, SaveData } from '../src/core/save';
+import { performSummon, SaveData, summonDaily, GOLD_SUMMON_COST, GOLD_SUMMON_DAILY } from '../src/core/save';
 import { effectiveLegend, OVERFLOW_GEMS, LOG_SIZE } from '../src/core/gacha';
 import { MAX_AWAKEN } from '../src/data/units';
 
 const blank = (gems: number): SaveData => ({
   version: 1, gold: 0, gems, levels: {}, owned: {}, pity: 0, bag: [], stars: {},
   purchases: [], oneTime: [], monthlyUntil: 0, monthlyLast: '', summonLog: [], adDay: '', adCount: {},
-  lastSeen: 0, daily: { day: '', prog: {}, claimed: [] }, muted: false,
+  lastSeen: 0, daily: { day: '', prog: {}, claimed: [] },
+  settings: { sfx: 3, bgm: 2, vib: true }, summonDay: '', freeUsed: 0, goldSummons: 0,
 });
 
 describe('소환 처리 (보석·보유·기록)', () => {
@@ -124,5 +125,38 @@ describe('소환 처리 (보석·보유·기록)', () => {
       if (r.results[0].rarity === 'legend') legends++;
     }
     expect(legends / N).toBeCloseTo(e.rate, 2);
+  });
+});
+
+describe('무료·골드 소환', () => {
+  it('무료 소환은 하루 1회, 보석을 쓰지 않는다', () => {
+    const s = blank(0);
+    expect('error' in performSummon(s, 1, () => 0.99, 'free')).toBe(false);
+    expect(s.gems).toBe(0);
+    expect('error' in performSummon(s, 1, () => 0.99, 'free')).toBe(true);
+    expect(summonDaily(s).free).toBe(0);
+  });
+
+  it('골드 소환은 골드를 쓰고 하루 횟수 제한이 있다', () => {
+    const s = blank(0);
+    s.gold = GOLD_SUMMON_COST * 10;
+    for (let i = 0; i < GOLD_SUMMON_DAILY; i++) expect('error' in performSummon(s, 1, () => 0.99, 'gold')).toBe(false);
+    expect('error' in performSummon(s, 1, () => 0.99, 'gold')).toBe(true);
+    expect(s.gold).toBe(GOLD_SUMMON_COST * (10 - GOLD_SUMMON_DAILY));
+  });
+
+  it('골드가 부족하면 아무것도 바뀌지 않는다', () => {
+    const s = blank(0);
+    s.gold = GOLD_SUMMON_COST - 1;
+    expect('error' in performSummon(s, 1, () => 0.99, 'gold')).toBe(true);
+    expect(s.gold).toBe(GOLD_SUMMON_COST - 1);
+    expect(s.goldSummons).toBe(0);
+  });
+
+  it('날짜가 바뀌면 횟수가 초기화된다', () => {
+    const s = blank(0);
+    const t = new Date(2026, 5, 1, 12).getTime();
+    s.summonDay = 'old'; s.freeUsed = 1; s.goldSummons = 3;
+    expect(summonDaily(s, t)).toEqual({ free: 1, gold: GOLD_SUMMON_DAILY });
   });
 });

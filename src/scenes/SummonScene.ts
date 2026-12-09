@@ -1,16 +1,20 @@
 import Phaser from 'phaser';
-import { load, performSummon, SummonOutcome } from '../core/save';
+import { load, performSummon, SummonOutcome, SummonPay, summonDaily, GOLD_SUMMON_COST, GOLD_SUMMON_DAILY, FREE_SUMMON_DAILY } from '../core/save';
 import { perUnitRates, effectiveLegend, PITY, RATES, OVERFLOW_GEMS, LOG_SIZE, SUMMON_COST_1, SUMMON_COST_10, PullResult } from '../core/gacha';
 import { UNITS, RARITY_COLOR, RARITY_NAME, SPECIAL_IDS, MAX_AWAKEN } from '../data/units';
-import { W, H, C, txt, button, panel, toast, hex } from '../ui/theme';
+import { W, H, C, txt, button, panel, toast, hex, topBar, TopBar, Button } from '../ui/theme';
+import { openSettings } from '../ui/settings';
 import { texKey } from './BootScene';
 import { sfx } from '../core/sfx';
 
 /** 특별 용사 소환 */
 export class SummonScene extends Phaser.Scene {
-  private gemsTxt!: Phaser.GameObjects.Text;
+  private bar!: TopBar;
   private pityTxt!: Phaser.GameObjects.Text;
   private busy = false;
+  private freeBtn!: Button;
+  private goldBtn!: Button;
+  private freeDot!: Phaser.GameObjects.Image;
 
   constructor() {
     super('Summon');
@@ -19,48 +23,65 @@ export class SummonScene extends Phaser.Scene {
   create() {
     this.busy = false;
     this.add.image(W / 2, H / 2, 'bg');
-    txt(this, W / 2, 60, '균열 소환', 44, C.white, true);
-    this.gemsTxt = txt(this, W / 2, 116, '', 26, RARITY_COLOR.rare, true);
+    const s0 = load();
+    this.bar = topBar(this, s0.gold, s0.gems, () => openSettings(this, () => this.scene.restart()), () => this.scene.start('Shop'));
+    txt(this, W / 2, 112, '균열 소환', 36, C.white, true);
+
+    txt(this, W / 2, 160, `전설 ${(RATES.legend * 100).toFixed(0)}%  ·  영웅 ${(RATES.epic * 100).toFixed(0)}%  ·  희귀 ${(RATES.rare * 100).toFixed(0)}%`, 20, C.gold, true);
 
     // 픽업 배너: 전설 용사를 크게 보여줘서 "갖고 싶게"
-    panel(this, W / 2, 430, 660, 540, 0x1d1236, RARITY_COLOR.legend);
+    panel(this, W / 2, 390, 660, 400, 0x1d1236, RARITY_COLOR.legend);
     const legends = SPECIAL_IDS.filter((id) => UNITS[id].rarity === 'legend');
     legends.forEach((id, i) => {
-      const x = W / 2 + (i - (legends.length - 1) / 2) * 260;
-      const aura = this.add.image(x, 360, 'orb').setTint(RARITY_COLOR.legend).setScale(11).setAlpha(0.5);
-      this.tweens.add({ targets: aura, alpha: 0.25, scale: 9.5, yoyo: true, repeat: -1, duration: 900 });
-      const img = this.add.image(x, 360, texKey(id)).setDisplaySize(190, 190);
-      this.tweens.add({ targets: img, y: 345, yoyo: true, repeat: -1, duration: 1200, ease: 'Sine.inOut' });
-      txt(this, x, 478, UNITS[id].name, 28, RARITY_COLOR.legend, true);
-      txt(this, x, 504, UNITS[id].trait, 18, C.white).setWordWrapWidth(250).setOrigin(0.5, 0);
+      const x = W / 2 + (i - (legends.length - 1) / 2) * 320;
+      const aura = this.add.image(x, 300, 'orb').setTint(RARITY_COLOR.legend).setScale(9).setAlpha(0.5);
+      this.tweens.add({ targets: aura, alpha: 0.25, scale: 7.5, yoyo: true, repeat: -1, duration: 900 });
+      const img = this.add.image(x, 300, texKey(id)).setDisplaySize(160, 160);
+      this.tweens.add({ targets: img, y: 288, yoyo: true, repeat: -1, duration: 1200, ease: 'Sine.inOut' });
+      txt(this, x, 408, UNITS[id].name, 26, RARITY_COLOR.legend, true);
+      txt(this, x, 430, UNITS[id].trait, 16, C.white).setWordWrapWidth(290).setOrigin(0.5, 0).setAlign('center');
     });
-    txt(this, W / 2, 196, `전설 ${(RATES.legend * 100).toFixed(0)}%  ·  영웅 ${(RATES.epic * 100).toFixed(0)}%  ·  희귀 ${(RATES.rare * 100).toFixed(0)}%`, 22, C.gold, true);
-    this.pityTxt = txt(this, W / 2, 646, '', 22, C.accent);
+    this.pityTxt = txt(this, W / 2, 616, '', 22, C.accent, true);
 
-    button(this, W / 2 - 160, 760, 280, 110, `1회 소환\n보석 ${SUMMON_COST_1}`, () => this.doPull(1), 0x3a4a8a, 26);
-    button(this, W / 2 + 160, 760, 280, 110, `10회 소환\n보석 ${SUMMON_COST_10}`, () => this.doPull(10), 0x7a4a1a, 26);
-    txt(this, W / 2 + 160, 836, '영웅 이상 1명 확정', 18, C.gold);
+    button(this, W / 2 - 165, 710, 290, 100, `1회 소환\n보석 ${SUMMON_COST_1}`, () => this.doPull(1, 'gems'), 0x3a4a8a, 24);
+    button(this, W / 2 + 165, 710, 290, 100, `10회 소환\n보석 ${SUMMON_COST_10}`, () => this.doPull(10, 'gems'), 0x7a4a1a, 24);
+    txt(this, W / 2 + 165, 774, '영웅 이상 1명 확정', 16, C.gold);
 
-    txt(this, W / 2, 884, `중복 획득 시 각성 (능력치 +15%, 최대 ${MAX_AWAKEN}단계)`, 20, C.dim);
-    txt(this, W / 2, 914, `최대 각성 후 중복은 보석으로 환급 (희귀 ${OVERFLOW_GEMS.rare} · 영웅 ${OVERFLOW_GEMS.epic} · 전설 ${OVERFLOW_GEMS.legend})`, 17, C.dim);
-    button(this, W / 2 - 220, 1010, 200, 76, '확률 정보', () => this.showRates(), C.panelLight, 22);
-    button(this, W / 2, 1010, 200, 76, '소환 기록', () => this.showLog(), C.panelLight, 22);
-    button(this, W / 2 + 220, 1010, 200, 76, '보유 용사', () => this.scene.start('BagEdit'), C.panelLight, 22);
-    button(this, W / 2, 1170, 300, 80, '로비로', () => this.scene.start('Menu'), C.panelLight, 28);
+    // 매일 무료 1회 + 골드 소환 (확률 동일) → 보석이 없어도 매일 기대할 거리
+    this.freeBtn = button(this, W / 2 - 165, 850, 290, 90, '', () => this.doPull(1, 'free'), 0x2f6a3a, 22);
+    this.freeDot = this.add.image(W / 2 - 165 + 132, 850 - 38, 'orb').setTint(C.bad).setScale(0.9).setDepth(5);
+    this.tweens.add({ targets: this.freeDot, scale: 1.2, yoyo: true, repeat: -1, duration: 500 });
+    this.goldBtn = button(this, W / 2 + 165, 850, 290, 90, '', () => this.doPull(1, 'gold'), 0x6a5a1a, 22);
+
+    txt(this, W / 2, 928, `중복 획득 시 각성 (능력치 +15%, 최대 ${MAX_AWAKEN}단계)`, 17, C.dim);
+    txt(this, W / 2, 954, `최대 각성 후 중복은 보석 환급 (희귀 ${OVERFLOW_GEMS.rare} · 영웅 ${OVERFLOW_GEMS.epic} · 전설 ${OVERFLOW_GEMS.legend})`, 15, C.dim);
+    button(this, W / 2 - 220, 1040, 200, 72, '확률 정보', () => this.showRates(), C.panelLight, 20);
+    button(this, W / 2, 1040, 200, 72, '소환 기록', () => this.showLog(), C.panelLight, 20);
+    button(this, W / 2 + 220, 1040, 200, 72, '보유 용사', () => this.scene.start('BagEdit'), C.panelLight, 20);
+    button(this, W / 2, 1170, 300, 80, '로비로', () => this.scene.start('Menu'), C.panelLight, 26);
 
     this.refresh();
   }
 
   private refresh() {
     const s = load();
-    this.gemsTxt.setText(`보석 ${s.gems}`);
+    this.bar.refresh(s.gold, s.gems);
     this.pityTxt.setText(`전설 확정까지 ${PITY - s.pity}회`);
+    const left = summonDaily(s);
+    this.freeBtn.setText(left.free > 0 ? `무료 소환\n오늘 ${left.free}/${FREE_SUMMON_DAILY}회` : '무료 소환\n내일 다시');
+    this.freeBtn.setEnabled(left.free > 0);
+    this.freeDot.setVisible(left.free > 0);
+    this.goldBtn.setText(`골드 소환 ${left.gold}/${GOLD_SUMMON_DAILY}\n골드 ${GOLD_SUMMON_COST.toLocaleString()}`);
+    this.goldBtn.setEnabled(left.gold > 0);
   }
 
-  private doPull(n: 1 | 10) {
+  private doPull(n: 1 | 10, pay: SummonPay) {
     if (this.busy) return;
-    const res = performSummon(load(), n);
-    if ('error' in res) return toast(this, `${res.error} (스테이지 첫 클리어·상점에서 획득)`, 700, C.bad);
+    const res = performSummon(load(), n, Math.random, pay);
+    if ('error' in res) {
+      const hint = pay === 'gems' ? ' (스테이지 첫 클리어·일일 임무·상점)' : pay === 'gold' && res.error.includes('부족') ? ' (스테이지 클리어로 획득)' : '';
+      return toast(this, res.error + hint, 640, C.bad);
+    }
     this.refresh();
     this.reveal(res.results, res.outcomes);
   }
@@ -140,9 +161,10 @@ export class SummonScene extends Phaser.Scene {
       `   (천장 포함 평균 ${eff.avgPulls.toFixed(1)}회에 전설 1명 = 실질 ${(eff.rate * 100).toFixed(2)}%)`,
       '· 10회 소환: 앞 9명이 모두 희귀면 10번째는 전설 3% / 영웅 97%',
       `· 최대 각성 후 중복: 보석 환급 (희귀 ${OVERFLOW_GEMS.rare} / 영웅 ${OVERFLOW_GEMS.epic} / 전설 ${OVERFLOW_GEMS.legend})`,
+      `· 무료 소환(하루 ${FREE_SUMMON_DAILY}회)·골드 소환(하루 ${GOLD_SUMMON_DAILY}회)도 확률·천장 동일`,
       `· 소환 결과는 기기에 저장되며 최근 ${LOG_SIZE}회 기록을 볼 수 있음`,
     ];
-    notes.forEach((n, i) => layer.add(txt(this, 80, y0 + i * 32, n, 17, C.dim).setOrigin(0, 0.5)));
+    notes.forEach((n, i) => layer.add(txt(this, 80, y0 + i * 32, n, 15, C.dim).setOrigin(0, 0.5)));
     layer.add(button(this, W / 2, 1050, 260, 70, '닫기', () => layer.destroy(), C.panelLight, 26).root);
   }
 

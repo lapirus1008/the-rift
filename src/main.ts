@@ -9,7 +9,7 @@ import { initBilling } from './core/billing';
 import { initAds } from './core/ads';
 import { W, H, C } from './ui/theme';
 import { restoreFromNative } from './core/save';
-import { pauseAudio } from './core/sfx';
+import { pauseAudio, startMusic } from './core/sfx';
 import { App } from '@capacitor/app';
 
 async function start() {
@@ -33,6 +33,9 @@ async function start() {
   });
   // 개발 서버에서만 콘솔/자동 테스트용으로 노출 (출시 빌드에서는 게임 내부에 접근할 수 없게)
   if (import.meta.env.MODE !== 'production') (window as unknown as { game: Phaser.Game }).game = game;
+
+  // 브라우저 정책상 소리는 첫 터치 이후에만 재생 가능 → 첫 터치에 배경음 시작
+  window.addEventListener('pointerdown', () => startMusic(), { once: true });
 
   // 안드로이드 뒤로가기: 전투 중이면 일시정지, 하위 화면이면 로비로, 로비면 앱 종료
   App.addListener('backButton', () => {

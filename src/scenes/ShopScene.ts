@@ -3,7 +3,8 @@ import { load, persist, clearedStage, monthlyDaysLeft } from '../core/save';
 import { PACKAGES, GEM_PACKS, ShopProduct, goldExchange } from '../data/shop';
 import { buy, priceOf, onPurchased, billingMode } from '../core/billing';
 import { RARITY_COLOR } from '../data/units';
-import { W, H, C, txt, button, panel, toast } from '../ui/theme';
+import { W, H, C, txt, button, panel, toast, topBar, TopBar } from '../ui/theme';
+import { openSettings } from '../ui/settings';
 import { sfx } from '../core/sfx';
 
 const won = (n: number) => '₩' + n.toLocaleString('ko-KR');
@@ -13,6 +14,7 @@ export class ShopScene extends Phaser.Scene {
   private dyn: Phaser.GameObjects.GameObject[] = [];
   private off?: () => void;
   private busy = false;
+  private bar!: TopBar;
 
   constructor() {
     super('Shop');
@@ -20,7 +22,9 @@ export class ShopScene extends Phaser.Scene {
 
   create() {
     this.add.image(W / 2, H / 2, 'bg');
-    txt(this, W / 2, 44, '상점', 38, C.white, true);
+    const s0 = load();
+    this.bar = topBar(this, s0.gold, s0.gems, () => openSettings(this, () => this.scene.restart()));
+    txt(this, W / 2, 106, '상점', 30, C.white, true);
     this.off = onPurchased(() => {
       sfx.coin();
       toast(this, '구매 완료!', 600, C.good);
@@ -48,9 +52,8 @@ export class ShopScene extends Phaser.Scene {
     this.dyn = [];
     const s = load();
     const cleared = clearedStage(s);
-    this.keep(txt(this, W / 2 - 110, 92, `골드 ${s.gold.toLocaleString()}`, 24, C.gold, true));
-    this.keep(txt(this, W / 2 + 110, 92, `보석 ${s.gems.toLocaleString()}`, 24, RARITY_COLOR.rare, true));
-    if (billingMode() === 'mock') this.keep(txt(this, W / 2, 124, '개발 모드: 결제 없이 바로 지급됩니다', 16, C.bad));
+    this.bar.refresh(s.gold, s.gems);
+    if (billingMode() === 'mock') this.keep(txt(this, W - 40, 106, '개발 모드', 14, C.bad).setOrigin(1, 0.5));
 
     // ── 패키지
     this.keep(txt(this, 70, 160, '패키지', 24, C.white, true).setOrigin(0, 0.5));
@@ -105,8 +108,8 @@ export class ShopScene extends Phaser.Scene {
     });
 
     // 확률형 아이템 / 청약철회 안내
-    this.keep(txt(this, W / 2, 1126, '보석은 확률형 아이템(용사 소환)에 사용됩니다 · 확률은 [용사 소환 > 확률 정보]', 15, C.dim));
-    this.keep(txt(this, W / 2, 1150, '사용하지 않은 유료 상품은 구매 후 7일 이내 Google Play에서 환불 요청 가능 · 사용한 상품 제외', 15, C.dim));
+    this.keep(txt(this, W / 2, 1112, '보석은 확률형 아이템(용사 소환)에 사용 · 확률은 [용사 소환 > 확률 정보]', 14, C.dim));
+    this.keep(txt(this, W / 2, 1136, '미사용 유료 상품은 구매 후 7일 이내 Google Play에서 환불 요청 가능', 14, C.dim));
     this.keep(button(this, W / 2, 1210, 280, 72, '로비로', () => this.scene.start('Menu'), C.panelLight, 26).root);
   }
 }
