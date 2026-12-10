@@ -6,4 +6,5 @@
     <string name="custom_url_scheme">com.riftstack.game</string>
     <!-- AdMob 앱 ID (Rift Stack). 광고 단위 ID는 src/core/ads.ts -->
     <string name="admob_app_id">ca-app-pub-4704949910760770~5240501071</string>
+    <string name="game_services_project_id" translatable="false">120279333270</string>
 </resources>

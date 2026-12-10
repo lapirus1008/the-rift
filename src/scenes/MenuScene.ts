@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { STAGES, CHAPTERS, STAGES_PER_CHAPTER, recommendedLevel } from '../data/stages';
-import { load, persist, clearedStage, bagValid, bagLevel, claimMonthly, MISSIONS, ALL_DONE, dailyOf, claimMission, claimableMissions, missionDone, summonDaily } from '../core/save';
+import { load, persist, clearedStage, bagValid, bagLevel, claimMonthly, MISSIONS, ALL_DONE, dailyOf, claimMission, claimableMissions, missionDone, summonDaily, replaceSave } from '../core/save';
 import { sfx, setMusicMode } from '../core/sfx';
 import { openSettings } from '../ui/settings';
+import { cloudAvailable, cloudState, cloudLoad, progressOf } from '../core/cloud';
 import { adsAvailable, adsLeft, showRewarded, AD_GEMS } from '../core/ads';
 import { W, H, C, txt, button, panel, toast, starsText, topBar } from '../ui/theme';
 import { texKey } from './BootScene';
@@ -17,7 +18,24 @@ export class MenuScene extends Phaser.Scene {
     super('Menu');
   }
 
+  /** 앱을 새로 설치한 기기: 로그인돼 있고 클라우드에 진행이 있으면 한 번 불러오기를 제안 */
+  private static restoreChecked = false;
+  private async offerRestore() {
+    if (MenuScene.restoreChecked || !cloudAvailable()) return;
+    MenuScene.restoreChecked = true;
+    if (progressOf(load()) > 0) return;
+    const st = await cloudState();
+    if (!st.signedIn) return;
+    const r = await cloudLoad();
+    if (!r.data || progressOf(r.data) === 0 || !this.scene.isActive()) return;
+    if (!window.confirm(`Google Play 게임즈에 저장된 진행이 있어요 (스테이지 ${progressOf(r.data)}개 클리어)\n불러올까요?`)) return;
+    replaceSave(r.data);
+    this.scene.restart();
+    toast(this, '불러왔어요', 640, C.good);
+  }
+
   create() {
+    void this.offerRestore();
     const save = load();
     this.add.image(W / 2, H / 2, 'bg');
 

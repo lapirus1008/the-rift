@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { W, H, C, txt, button, panel, toast } from './theme';
-import { load, exportCode, parseCode, replaceSave, sanitize } from '../core/save';
+import { load, exportCode, parseCode, replaceSave } from '../core/save';
 import { setVolume, setVibration, sfx, startMusic } from '../core/sfx';
-import { cloudState, cloudSignIn, cloudSave, cloudLoad } from '../core/cloud';
+import { cloudState, cloudSignIn, cloudSave, cloudLoad, progressOf } from '../core/cloud';
 import { APP_VERSION } from '../version';
 
 const SITE = 'https://lapirus1008.github.io/the-rift/';
@@ -88,7 +88,7 @@ export function openSettings(scene: Phaser.Scene, onReload: () => void) {
     const st = await cloudState();
     if (!layer.active) return;
     if (!st.available) {
-      status.setText('Google Play 게임즈 연동은 다음 업데이트에서 열려요\n그 전에는 아래 백업 코드로 기기를 옮길 수 있어요');
+      status.setText('Google Play 게임즈 연동은 휴대폰 앱에서만 쓸 수 있어요\n아래 백업 코드로도 기기를 옮길 수 있어요');
       [pgsBtn, upBtn, downBtn].forEach((b) => b.setEnabled(false));
       return;
     }
@@ -99,19 +99,34 @@ export function openSettings(scene: Phaser.Scene, onReload: () => void) {
     downBtn.setEnabled(st.signedIn);
   };
   const onSignIn = guard(async () => {
-    await cloudSignIn();
+    status.setText('로그인 중…');
+    const st = await cloudSignIn();
+    if (!st.signedIn) toast(scene, '로그인하지 못했어요', 700, C.bad);
     await refreshCloud();
   });
   const onUpload = guard(async () => {
-    const err = await cloudSave();
+    status.setText('클라우드 확인 중…');
+    // 클라우드 쪽 진행이 더 많으면 덮어쓰기 전에 한 번 더 확인 (새 기기에서 실수로 덮는 것 방지)
+    const cur = await cloudLoad();
+    const local = load();
+    if (cur.data && progressOf(cur.data) > progressOf(local)) {
+      const ok = window.confirm(
+        `클라우드에 더 많이 진행한 저장이 있어요\n클라우드: 스테이지 ${progressOf(cur.data)}개 클리어\n이 기기: 스테이지 ${progressOf(local)}개 클리어\n\n그래도 이 기기 진행으로 덮어쓸까요?`,
+      );
+      if (!ok) return void (await refreshCloud());
+    }
+    const err = await cloudSave(local);
+    await refreshCloud();
     toast(scene, err ?? '클라우드에 저장했어요', 700, err ? C.bad : C.good);
   });
   const onDownload = guard(async () => {
+    status.setText('불러오는 중…');
     const r = await cloudLoad();
-    if (r.error || !r.data) return toast(scene, r.error ?? '저장된 데이터가 없어요', 700, C.bad);
+    await refreshCloud();
+    if (r.error || !r.data) return toast(scene, r.error ?? '클라우드에 저장된 진행이 없어요', 700, C.bad);
     const when = r.when ? new Date(r.when).toLocaleString('ko-KR') : '';
-    if (!window.confirm(`클라우드 저장(${when})을 불러올까요?\n지금 기기의 진행은 덮어써집니다.`)) return;
-    replaceSave(sanitize(r.data as Record<string, unknown>));
+    if (!window.confirm(`클라우드 저장(${when}, 스테이지 ${progressOf(r.data)}개 클리어)을 불러올까요?\n이 기기 진행(스테이지 ${progressOf(load())}개)은 덮어써집니다.`)) return;
+    replaceSave(r.data);
     close();
     onReload();
     toast(scene, '불러왔어요', 640, C.good);
