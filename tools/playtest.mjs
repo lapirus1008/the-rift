@@ -145,7 +145,7 @@ const PAGE_HELPERS = () => {
         active: true, fps: window.game.loop.actualFps, phase: s.phase, paused: s.paused, t: s.time.now, hp: s.baseHp, maxHp: s.stage.baseHp, wave: s.waveIdx,
         waves: s.stage.waves.length, stage: s.stage.id, draws: s.drawsLeft, timer: s.placeTimer, current: s.current, busy: s.mergeBusy,
         autoPending: s.autoDropPending, autoPlanned: s.autoPlanned, autoDrops: s.autoDrops, playerDrops: s.playerDrops,
-        enemies: s.enemies.length, queue: s.spawnQueue.length, placed, units: s.units.length, violations: v,
+        enemies: s.enemies.length, enraged: s.enemies.filter((e) => e.enraged && !e.dead).length, queue: s.spawnQueue.length, placed, units: s.units.length, violations: v,
         // 게임 논리가 움직였는지 (적 위치 합 + 남은 출현 수 + 배치 시간)
         motion: Math.round(s.enemies.reduce((n, e) => n + e.x + e.y, 0) * 10) / 10 + s.spawnQueue.length * 1e6 + (s.placeTimer || 0),
       };
@@ -282,7 +282,11 @@ async function run() {
 
   /** 전투 한 판을 사람처럼 진행하며 계속 검사. 끝나면 결과('win'|'lose') */
   const playBattle = async (label, { onlyCols, speed = 4, maxMs = 240000, checkBless = true, onTick } = {}) => {
-    await ev((sp) => window.game.registry.set('speed', sp), speed);
+    await ev((sp) => {
+      window.game.registry.set('speed', sp);
+      const b = window.__pt.battle();
+      if (b) b.speed = sp; // 이미 시작된 전투에도 적용 (첫 판이 x1 로 돌던 문제)
+    }, speed);
     const t0 = Date.now();
     let last = null;
     let lastT = 0;
@@ -358,7 +362,7 @@ async function run() {
       }
       if (onTick) {
         const before = st.placed;
-        await onTick(st);
+        if ((await onTick(st)) === 'done') return 'done';
         // onTick 이 무언가를 했다면 상태를 다시 읽고 다음 바퀴에서 이어간다 (낡은 상태로 판단하지 않게)
         if ((await ev(() => window.__pt.state())).placed !== before) continue;
       }
@@ -443,6 +447,47 @@ async function run() {
       if (st.stage !== i + 1) fail(`다음 스테이지 버튼이 ${i + 1}스테이지를 열지 않음 (지금 ${st.stage})`);
     }
   }
+
+  // 2-1) 무한 대치 방지: 사제 혼자 선 열 위로 고블린 → 사제는 공격을 못 하고 스스로 치료, 고블린은 사제만 때림.
+  //      (v0.5.4 CI 에서 실제로 웨이브가 끝나지 않음) → 광폭화로 반드시 끝나야 한다
+  console.log('\n▶ 무한 대치 방지 (사제 혼자 있는 열)');
+  await ev(() => {
+    const g = window.game;
+    g.scene.getScenes(true).forEach((s) => g.scene.stop(s.scene.key));
+    g.scene.start('Battle', { stageId: 2 });
+  });
+  await sleep(600);
+  let lone = -1;
+  let spawned = false;
+  let enrageSeen = 0;
+  const rl = await playBattle('외톨이 사제', {
+    onlyCols: [4], checkBless: false,
+    onTick: async (st) => {
+      enrageSeen = Math.max(enrageSeen, st.enraged || 0);
+      if (lone < 0 && st.phase === 'place' && !st.autoPending && !st.busy) {
+        lone = await ev(() => {
+          const s = window.__pt.battle();
+          const c = [0, 1].find((k) => s.board.columns[k].length === 0);
+          if (c === undefined) return -2;
+          s.dropUnit(c, 'priest');
+          return c;
+        });
+        if (lone === -2) {
+          fail('외톨이 사제: 빈 열이 없어 준비를 못 함');
+          return 'done';
+        }
+      }
+      if (lone >= 0 && !spawned && st.phase === 'fight') {
+        spawned = true;
+        await ev((c) => window.__pt.battle().spawnEnemy('goblin', 144 * (c + 0.5)), lone);
+      }
+      if (spawned && st.phase !== 'fight') return 'done'; // 첫 웨이브가 끝났으면 충분
+    },
+  });
+  if (rl === 'done' && spawned) {
+    if (enrageSeen > 0) ok('외톨이 사제: 대치가 광폭화로 끝남');
+    else ok('외톨이 사제: 웨이브가 정상적으로 끝남');
+  } else if (rl !== 'win') fail(`외톨이 사제: 결과 ${rl}`);
 
   // 3) 일부러 성벽을 뚫리게 → 패배 → '다시 하기' → 다시 성벽 피격 (전투를 다시 시작할 때만 생기는 문제)
   console.log('\n▶ 성벽 피격 · 패배 · 다시 하기 · 판이 가득 찼을 때');

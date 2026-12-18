@@ -32,6 +32,8 @@ const UNIT_SIZE = 92;
 const HERO_R = 40;
 /** 근접 적이 용사를 발견하고 달려드는 거리 */
 const AGGRO = 190;
+/** 출현이 끝난 뒤 이만큼(게임 초) 버틴 적은 광폭화 */
+const ENRAGE_AFTER = 20;
 
 /** 균열 낙뢰: 이만큼 처치하면 충전 */
 export const SKILL_MAX = 10;
@@ -86,6 +88,8 @@ interface EnemyRt {
   seed: number;
   /** 성벽 앞에서 공격을 준비하는 시간(초) — 이 사이에 처치하면 피해 없음 */
   windup: number;
+  /** 출현이 끝난 뒤 오래 버틴 적 → 광폭화 (사제 혼자 있는 열 같은 무한 대치 방지) */
+  enraged?: boolean;
   /** 피격 효과 (흰색 번쩍 / 살짝 밀림) — 화면 연출 전용 */
   hitT: number;
   kick: number;
@@ -160,6 +164,8 @@ export class BattleScene extends Phaser.Scene {
   private portals?: Phaser.GameObjects.Container;
   /** 누름이 배치 단계에서 시작됐을 때만 놓기 (축복 고르기·배너 탭이 그대로 배치되는 것 방지) */
   private pressArmed = false;
+  /** 출현이 다 끝난 뒤 흐른 게임 시간 (광폭화 기준) */
+  private lingerT = 0;
   /** 웨이브 시작 선봉 자동 배치 (첫 용사 1명이 무작위 열로 떨어짐). 떨어지기 전까지는 터치를 받지 않는다 */
   private autoDropPending = false;
   /** 자동 검수용 횟수: 선봉 예정 / 실제 선봉 / 손으로 놓은 횟수 */
@@ -989,6 +995,7 @@ export class BattleScene extends Phaser.Scene {
   // ── 전투 단계 ───────────────────────────────────────────
   private startFight() {
     this.phase = 'fight';
+    this.lingerT = 0;
     this.fightUi.setVisible(true);
     this.wavePreview?.destroy();
     this.spawnTimer = 0.3;
@@ -1092,6 +1099,12 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
+    // 광폭화: 출현이 끝났는데도 20초 넘게 버티는 적은 점점 강하고 빨라진다 → 어떤 배치라도 웨이브가 반드시 끝난다
+    if (!this.spawnQueue.length && this.enemies.some((e) => !e.dead)) {
+      this.lingerT += dt;
+      if (this.lingerT > ENRAGE_AFTER) this.enrage(dt);
+    }
+
     this.computePositions();
     this.computeBuffs();
     for (const e of this.enemies) if (!e.dead) this.updateEnemy(e, dt);
@@ -1166,7 +1179,7 @@ export class BattleScene extends Phaser.Scene {
     e.slow = Math.max(0, e.slow - dt);
     e.hitT = Math.max(0, e.hitT - dt);
     if (e.hitT > 0) e.img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-    else e.img.setTint(e.slow > 0 ? 0x9fdfff : 0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
+    else e.img.setTint(e.slow > 0 ? 0x9fdfff : e.enraged ? 0xff8070 : 0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
     if (e.windup > 0) return this.wallAttack(e, dt);
     const half = e.def.size * 0.42;
     const sp = e.def.speed * slowMul * e.speedMul;
@@ -1214,6 +1227,21 @@ export class BattleScene extends Phaser.Scene {
       const warn = txt(this, e.x, e.y - e.def.size * 0.7, '!', 30, C.bad, true).setDepth(700);
       this.tweens.add({ targets: warn, y: warn.y - 14, alpha: 0, duration: 520, onComplete: () => warn.destroy() });
     }
+  }
+
+  private enrage(dt: number) {
+    let fresh = false;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      if (!e.enraged) {
+        e.enraged = true;
+        fresh = true;
+        e.speedMul = Math.max(e.speedMul, 1.6);
+        this.floatText(e.x, e.y - e.def.size * 0.6, '광폭화!', C.bad, 22);
+      }
+      e.atk *= 1 + 0.35 * dt; // 초당 약 +40% 복리
+    }
+    if (fresh) toast(this, '남은 몬스터가 광폭화했어요!', 470, C.bad);
   }
 
   /** 성벽 앞에서 힘을 모았다가 내려친다 */
