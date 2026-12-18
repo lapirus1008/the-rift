@@ -143,7 +143,7 @@ const PAGE_HELPERS = () => {
       const placed = s.board.columns.reduce((n, c) => n + c.length, 0);
       return {
         active: true, phase: s.phase, paused: s.paused, t: s.time.now, hp: s.baseHp, maxHp: s.stage.baseHp, wave: s.waveIdx,
-        waves: s.stage.waves.length, stage: s.stage.id, draws: s.drawsLeft, current: s.current, busy: s.mergeBusy,
+        waves: s.stage.waves.length, stage: s.stage.id, draws: s.drawsLeft, timer: s.placeTimer, current: s.current, busy: s.mergeBusy,
         enemies: s.enemies.length, queue: s.spawnQueue.length, placed, units: s.units.length, violations: v,
         // 게임 논리가 움직였는지 (적 위치 합 + 남은 출현 수 + 배치 시간)
         motion: Math.round(s.enemies.reduce((n, e) => n + e.x + e.y, 0) * 10) / 10 + s.spawnQueue.length * 1e6 + (s.placeTimer || 0),
@@ -280,7 +280,7 @@ async function run() {
   };
 
   /** 전투 한 판을 사람처럼 진행하며 계속 검사. 끝나면 결과('win'|'lose') */
-  const playBattle = async (label, { onlyCols, speed = 3, maxMs = 240000, checkBless = true, onTick } = {}) => {
+  const playBattle = async (label, { onlyCols, speed = 4, maxMs = 240000, checkBless = true, onTick } = {}) => {
     await ev((sp) => window.game.registry.set('speed', sp), speed);
     const t0 = Date.now();
     let last = null;
@@ -358,7 +358,8 @@ async function run() {
             await sleep(1600);
           } else await sleep(160);
           const s2 = await ev(() => window.__pt.state());
-          if (s2.phase === 'place' && s2.draws < draws - 1) fail(`${label}: 한 번 눌렀는데 용사가 ${draws - s2.draws}명 놓임`);
+          // 배치 시간이 다 돼서 자동 배치된 경우는 제외
+          if (s2.phase === 'place' && s2.timer > 0.3 && s2.draws < draws - 1) fail(`${label}: 한 번 눌렀는데 용사가 ${draws - s2.draws}명 놓임 (timer ${s2.timer?.toFixed?.(2)}, busy ${s2.busy})`);
         }
       }
       if (st.phase === 'fight' && !shotFight && st.enemies >= 3) {
@@ -430,7 +431,7 @@ async function run() {
   let fedChecked = false;
   let pauseChecked = false;
   const r1 = await playBattle('패배판1', {
-    onlyCols: [0], speed: 3, checkBless: false,
+    onlyCols: [0], speed: 4, checkBless: false,
     onTick: async (st) => {
       // 일시정지 → 시간 멈춤 → 계속하기
       if (!pauseChecked && st.phase === 'fight' && st.enemies > 0) {
@@ -472,7 +473,7 @@ async function run() {
   if (!fedChecked) notes.push('가득 찬 열 흡수 검사를 못 함 (판이 차기 전에 끝남)');
   await tap('다시 하기');
   await sleep(600);
-  const r2 = await playBattle('패배판2', { onlyCols: [0], speed: 3, checkBless: false });
+  const r2 = await playBattle('패배판2', { onlyCols: [0], speed: 4, checkBless: false });
   if (r2 !== 'lose') fail(`패배판2(다시 하기): 결과가 ${r2}`);
   else ok('패배판2: 다시 하기 후에도 정상 진행');
   await tap('로비');

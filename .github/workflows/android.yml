@@ -15,7 +15,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,6 +36,20 @@ jobs:
           npm ci
           npm run typecheck
           npm test
+
+      # 자동 플레이 검수: 실제 터치로 화면 이동·전투 여러 판 진행하며 멈춤·오류·표시 문제 검사.
+      # 실패하면 여기서 멈춰서 APK/AAB를 만들지 않는다.
+      - name: Playtest (자동 플레이 검수)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run playtest
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rift-stack-playtest
+          path: playtest-out/
+          if-no-files-found: ignore
 
       - name: Build web & sync to Android
         run: |
