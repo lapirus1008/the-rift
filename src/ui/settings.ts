@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { W, H, C, txt, button, panel, toast } from './theme';
+import { W, H, C, txt, button, panel, toast, drawBar } from './theme';
 import { load, exportCode, parseCode, replaceSave } from '../core/save';
 import { setVolume, setVibration, sfx, startMusic } from '../core/sfx';
 import { cloudState, cloudSignIn, cloudSave, cloudLoad, progressOf } from '../core/cloud';
@@ -42,8 +42,7 @@ export function openSettings(scene: Phaser.Scene, onReload: () => void) {
       const v = load().settings[kind];
       g.clear();
       for (let i = 0; i < 4; i++) {
-        g.fillStyle(i < v ? C.gold : 0x1b1430, 1).fillRoundedRect(310 + i * 52, y - 14, 44, 28, 6);
-        g.lineStyle(2, C.line, 1).strokeRoundedRect(310 + i * 52, y - 14, 44, 28, 6);
+        drawBar(g, 310 + i * 52, y - 13, 44, 26, i < v ? 1 : 0, C.gold);
       }
       lvTxt.setText(v ? `${v * 25}%` : '끔');
     };

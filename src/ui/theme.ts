@@ -45,14 +45,109 @@ export function txt(
     .setResolution(2);
 }
 
+// ── 질감 있는 상자 (단색 대신 그라데이션 + 테두리 빛 + 광택 + 미세한 도트 질감) ──────────
+const rgbOf = (n: number) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+/** k>0 밝게, k<0 어둡게 */
+export const shade = (n: number, k: number) => {
+  const [r, g, b] = rgbOf(n).map((v) => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)));
+  return `rgb(${r},${g},${b})`;
+};
+
+export function roundRectPath(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+/** 캔버스에 질감 상자 그리기 (BootScene 텍스처에서도 사용) */
+export function drawBox(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, fill: number, border: number, shadow = true) {
+  if (shadow) {
+    c.fillStyle = 'rgba(0,0,0,0.45)';
+    roundRectPath(c, x + 3, y + 6, w, h, r);
+    c.fill();
+  }
+  c.fillStyle = '#0d0916';
+  roundRectPath(c, x - 1.5, y - 1.5, w + 3, h + 3, r + 1.5);
+  c.fill();
+  const bg = c.createLinearGradient(0, y, 0, y + h);
+  bg.addColorStop(0, shade(border, 0.35));
+  bg.addColorStop(1, shade(border, -0.3));
+  c.fillStyle = bg;
+  roundRectPath(c, x, y, w, h, r);
+  c.fill();
+  const ix = x + 3;
+  const iy = y + 3;
+  const iw = w - 6;
+  const ih = h - 6;
+  const ir = Math.max(2, r - 3);
+  const body = c.createLinearGradient(0, iy, 0, iy + ih);
+  body.addColorStop(0, shade(fill, 0.2));
+  body.addColorStop(0.45, shade(fill, 0));
+  body.addColorStop(1, shade(fill, -0.35));
+  c.fillStyle = body;
+  roundRectPath(c, ix, iy, iw, ih, ir);
+  c.fill();
+  c.save();
+  roundRectPath(c, ix, iy, iw, ih, ir);
+  c.clip();
+  // 도트 질감
+  let seed = (w * 31 + h * 17 + fill) % 2147483647 || 1;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const n = Math.floor((iw * ih) / 90);
+  for (let i = 0; i < n; i++) {
+    c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.09)';
+    c.fillRect(ix + Math.floor(rnd() * iw / 3) * 3, iy + Math.floor(rnd() * ih / 3) * 3, 3, 3);
+  }
+  // 위쪽 광택
+  const gl = c.createLinearGradient(0, iy, 0, iy + ih * 0.5);
+  gl.addColorStop(0, 'rgba(255,255,255,0.20)');
+  gl.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = gl;
+  c.fillRect(ix, iy, iw, ih * 0.5);
+  // 아래 안쪽 그림자
+  const sh = c.createLinearGradient(0, iy + ih - 10, 0, iy + ih);
+  sh.addColorStop(0, 'rgba(0,0,0,0)');
+  sh.addColorStop(1, 'rgba(0,0,0,0.25)');
+  c.fillStyle = sh;
+  c.fillRect(ix, iy + ih - 10, iw, 10);
+  c.restore();
+  // 윗변 반사광
+  c.strokeStyle = 'rgba(255,255,255,0.28)';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(ix + ir, iy + 1);
+  c.lineTo(ix + iw - ir, iy + 1);
+  c.stroke();
+}
+
+const PAD_X = 5;
+const PAD_Y = 4;
+/** 크기·색 조합마다 한 번만 만들어 재사용 */
+function boxImage(scene: Phaser.Scene, x: number, y: number, w: number, h: number, fill: number, border: number, r: number) {
+  w = Math.round(w);
+  h = Math.round(h);
+  const key = `box_${w}_${h}_${fill}_${border}_${r}`;
+  const tw = w + PAD_X * 2 + 4;
+  const th = h + PAD_Y * 2 + 8;
+  if (!scene.textures.exists(key)) {
+    const cv = document.createElement('canvas');
+    cv.width = tw;
+    cv.height = th;
+    drawBox(cv.getContext('2d')!, PAD_X, PAD_Y, w, h, r, fill, border);
+    scene.textures.addCanvas(key, cv);
+  }
+  return scene.add.image(x, y, key).setOrigin((PAD_X + w / 2) / tw, (PAD_Y + h / 2) / th);
+}
+
 export function panel(
   scene: Phaser.Scene, x: number, y: number, w: number, h: number, fill = C.panel, border = C.line, r = 14,
-): Phaser.GameObjects.Graphics {
-  const g = scene.add.graphics();
-  g.fillStyle(0x000000, 0.35).fillRoundedRect(x - w / 2 + 4, y - h / 2 + 6, w, h, r);
-  g.fillStyle(fill, 1).fillRoundedRect(x - w / 2, y - h / 2, w, h, r);
-  g.lineStyle(3, border, 1).strokeRoundedRect(x - w / 2, y - h / 2, w, h, r);
-  return g;
+): Phaser.GameObjects.Image {
+  return boxImage(scene, x, y, w, h, fill, border, r);
 }
 
 export interface Button {
@@ -62,30 +157,29 @@ export interface Button {
   setText(s: string): void;
 }
 
+const DISABLED = 0x3a3448;
+
 export function button(
   scene: Phaser.Scene, x: number, y: number, w: number, h: number, label: string,
   onClick: () => void, fill = C.panelLight, size = 26,
 ): Button {
   const root = scene.add.container(x, y);
-  const g = scene.add.graphics();
-  const draw = (f: number, pressed = false) => {
-    g.clear();
-    const oy = pressed ? 4 : 0;
-    g.fillStyle(0x000000, 0.4).fillRoundedRect(-w / 2, -h / 2 + 6, w, h, 12);
-    g.fillStyle(f, 1).fillRoundedRect(-w / 2, -h / 2 + oy, w, h, 12);
-    g.fillStyle(0xffffff, 0.12).fillRoundedRect(-w / 2 + 4, -h / 2 + 4 + oy, w - 8, h / 2 - 6, 8);
-    g.lineStyle(3, 0x0d0916, 1).strokeRoundedRect(-w / 2, -h / 2 + oy, w, h, 12);
-  };
-  draw(fill);
+  const on = boxImage(scene, 0, 0, w, h, fill, shadeNum(fill, 0.35), 12);
+  const off = boxImage(scene, 0, 0, w, h, DISABLED, 0x4a4458, 12).setVisible(false);
   const t = txt(scene, 0, 0, label, size, C.white, true);
   const zone = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
-  root.add([g, t, zone]);
+  root.add([on, off, t, zone]);
   let enabled = true;
-  zone.on('pointerdown', () => enabled && (draw(fill, true), t.setY(4)));
-  zone.on('pointerout', () => (draw(enabled ? fill : 0x3a3448), t.setY(0)));
+  const press = (v: boolean) => {
+    const oy = v ? 4 : 0;
+    on.setY(oy).setTint(v ? 0xd0d0d0 : 0xffffff);
+    off.setY(oy);
+    t.setY(oy);
+  };
+  zone.on('pointerdown', () => enabled && press(true));
+  zone.on('pointerout', () => press(false));
   zone.on('pointerup', () => {
-    draw(enabled ? fill : 0x3a3448);
-    t.setY(0);
+    press(false);
     if (enabled) {
       sfx.click();
       onClick();
@@ -96,13 +190,32 @@ export function button(
     label: t,
     setEnabled(v) {
       enabled = v;
-      draw(v ? fill : 0x3a3448);
+      on.setVisible(v);
+      off.setVisible(!v);
       t.setAlpha(v ? 1 : 0.5);
     },
     setText(s) {
       t.setText(s);
     },
   };
+}
+
+/** 그라데이션 막대 (체력·진행도·타이머) */
+export function drawBar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, ratio: number, color: number) {
+  g.fillStyle(0x07040d, 0.85).fillRect(x - 2, y - 2, w + 4, h + 4);
+  g.fillGradientStyle(0x120c20, 0x120c20, 0x231a38, 0x231a38, 1).fillRect(x, y, w, h);
+  const fw = Math.max(0, Math.min(1, ratio)) * w;
+  if (fw < 1) return;
+  const top = shadeNum(color, 0.4);
+  const bot = shadeNum(color, -0.35);
+  g.fillGradientStyle(top, top, bot, bot, 1).fillRect(x, y, fw, h);
+  g.fillStyle(0xffffff, 0.35).fillRect(x, y + 1, fw, Math.max(1, Math.round(h * 0.18)));
+}
+
+/** 숫자 색을 밝게/어둡게 */
+export function shadeNum(n: number, k: number) {
+  const [r, g, b] = rgbOf(n).map((v) => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)));
+  return (r << 16) | (g << 8) | b;
 }
 
 export function toast(scene: Phaser.Scene, s: string, y = H / 2, color = C.white) {
@@ -127,9 +240,7 @@ export interface TopBar {
 export function topBar(scene: Phaser.Scene, gold: number, gems: number, onSettings: () => void, onShop?: () => void): TopBar {
   const d = 900;
   const pill = (x: number, icon: string, color: number) => {
-    const g = scene.add.graphics().setDepth(d);
-    g.fillStyle(0x000000, 0.45).fillRoundedRect(x - 118, 20, 236, 52, 26);
-    g.lineStyle(2, C.line, 1).strokeRoundedRect(x - 118, 20, 236, 52, 26);
+    panel(scene, x, 46, 236, 52, 0x1d1533, C.line, 26).setDepth(d);
     scene.add.image(x - 90, 46, icon).setDisplaySize(36, icon === 'ic_gem' ? 30 : 36).setDepth(d + 1);
     return txt(scene, x + 22, 46, '', 26, color, true).setDepth(d + 1);
   };
@@ -140,9 +251,7 @@ export function topBar(scene: Phaser.Scene, gold: number, gems: number, onSettin
     plus.root.setDepth(d + 2);
   }
   const gear = scene.add.container(664, 46).setDepth(d + 2);
-  const gb = scene.add.graphics();
-  gb.fillStyle(0x000000, 0.45).fillRoundedRect(-34, -28, 68, 56, 14);
-  gb.lineStyle(2, C.line, 1).strokeRoundedRect(-34, -28, 68, 56, 14);
+  const gb = panel(scene, 0, 0, 68, 56, 0x2a1f48, C.line, 14);
   const gi = scene.add.image(0, 0, 'ic_gear').setDisplaySize(40, 40);
   const z = scene.add.zone(0, 0, 68, 56).setInteractive({ useHandCursor: true });
   z.on('pointerup', () => {

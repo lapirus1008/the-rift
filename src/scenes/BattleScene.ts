@@ -5,7 +5,7 @@ import { load, persist, awakenOf, bagLevel, clearedStage, addMission } from '../
 import { UNITS, UnitDef, starMul, starMarks, levelMul, awakenMul, RARITY_COLOR } from '../data/units';
 import { ENEMIES, EnemyDef } from '../data/enemies';
 import { STAGES, StageDef, recommendedLevel } from '../data/stages';
-import { W, H, C, txt, button, panel, toast, starsText, hex } from '../ui/theme';
+import { W, H, C, txt, button, panel, toast, starsText, hex, drawBar } from '../ui/theme';
 import { adsAvailable, adsLeft, showRewarded } from '../core/ads';
 import { texKey } from './BootScene';
 import { sfx, setMusicMode, vibrate } from '../core/sfx';
@@ -155,6 +155,15 @@ export class BattleScene extends Phaser.Scene {
   private placeTimer = 0;
   private placeTimeMax = 0;
   private hoverCol = -1;
+  private cellsBuilt = false;
+  private colHl!: Phaser.GameObjects.Image;
+  private portals?: Phaser.GameObjects.Container;
+  /** 누름이 배치 단계에서 시작됐을 때만 놓기 (축복 고르기·배너 탭이 그대로 배치되는 것 방지) */
+  private pressArmed = false;
+  /** 합체 연출 중 (입력·시간 멈춤) */
+  private mergeBusy = false;
+  /** 한 번 떨어뜨릴 때 이어지는 연쇄 합체 순번 → 연출 시간차 */
+  private mergeSeq = 0;
 
   // 전투 상태
   private spawnQueue: { id: string; x: number }[] = [];
@@ -206,6 +215,12 @@ export class BattleScene extends Phaser.Scene {
     this.paused = false;
     this.speed = (this.registry.get('speed') as number) ?? 1;
     this.nextImgs = [];
+    this.hearts = [];
+    this.cellsBuilt = false;
+    this.portals = undefined;
+    this.pressArmed = false;
+    this.mergeBusy = false;
+    this.mergeSeq = 0;
     this.bless = {};
     this.blessChoices = [];
     this.pendingWild = 0;
@@ -236,25 +251,32 @@ export class BattleScene extends Phaser.Scene {
     this.buildFightUi();
 
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onPointer(p, false));
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onPointer(p, false));
-    this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onPointer(p, true));
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.pressArmed = (this.phase === 'place' && !this.mergeBusy) || (this.phase === 'fight' && this.aiming);
+      this.onPointer(p, false);
+    });
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      const armed = this.pressArmed;
+      this.pressArmed = false;
+      this.onPointer(p, armed);
+    });
 
     this.banner(`STAGE ${this.stage.id}`, this.stage.name, () => this.startPlacement());
   }
 
   // ── 보드/HUD 그리기 ─────────────────────────────────────
   private drawBoard() {
-    const g = this.gBoard;
-    g.clear();
-    for (let c = 0; c < COLS; c++) {
-      const hl = this.phase === 'place' && c === this.hoverCol;
-      if (hl) g.fillStyle(0xb48ae0, 0.16).fillRect(c * CELL_W + 3, BOARD_TOP - 40, CELL_W - 6, ROWS * CELL_H + 40);
-      for (let r = 0; r < ROWS; r++) {
-        g.fillStyle(0xffffff, 0.03).fillRoundedRect(c * CELL_W + 8, BOARD_TOP + (ROWS - 1 - r) * CELL_H + 6, CELL_W - 16, CELL_H - 12, 10);
-        g.lineStyle(2, 0x5a4790, 0.45);
-        g.strokeRoundedRect(c * CELL_W + 8, BOARD_TOP + (ROWS - 1 - r) * CELL_H + 6, CELL_W - 16, CELL_H - 12, 10);
-      }
+    // 칸은 한 번만 만든다 (돌 받침 텍스처), 선택한 열은 빛 기둥
+    if (!this.cellsBuilt) {
+      this.cellsBuilt = true;
+      for (let c = 0; c < COLS; c++)
+        for (let r = 0; r < ROWS; r++)
+          this.add.image(laneX(c), BOARD_TOP + (ROWS - 1 - r) * CELL_H + CELL_H / 2, 'cell').setDisplaySize(CELL_W - 16, CELL_H - 12).setDepth(1);
+      this.colHl = this.add.image(0, BOARD_TOP - 40, 'col_hl').setOrigin(0.5, 0).setDisplaySize(CELL_W - 6, ROWS * CELL_H + 40).setDepth(2).setVisible(false);
     }
+    const hl = this.phase === 'place' && this.hoverCol >= 0;
+    this.colHl.setVisible(hl);
+    if (hl) this.colHl.setX(laneX(this.hoverCol));
   }
 
   /** 성벽 (하트가 줄수록 금이 간다) */
@@ -286,8 +308,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private buildHud() {
-    const g = this.add.graphics().setDepth(900);
-    g.fillStyle(0x0d0916, 0.75).fillRect(0, 0, W, HUD_H);
+    this.add.image(0, 0, 'hud_band').setOrigin(0, 0).setDepth(900);
+    // 하트 뒤 은은한 붉은 빛
+    this.add.image(395, 64, 'orb').setTint(0xff3a50).setScale(14, 2.2).setAlpha(0.18).setDepth(901);
     txt(this, 120, 30, `${this.stage.id}. ${this.stage.name}`, 20, C.dim).setDepth(901);
     this.hudWave = txt(this, 120, 64, '', 26, C.white, true).setDepth(901);
     this.gBaseBar = this.add.graphics().setDepth(901);
@@ -317,10 +340,7 @@ export class BattleScene extends Phaser.Scene {
 
   private buildPlaceUi() {
     const c = (this.placeUi = this.add.container(0, 0).setDepth(800));
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0d0916, 0.92).fillRect(0, PANEL_TOP, W, H - PANEL_TOP);
-    bg.lineStyle(3, C.line).lineBetween(0, PANEL_TOP, W, PANEL_TOP);
-    c.add(bg);
+    c.add(this.add.image(0, PANEL_TOP, 'panel_bottom').setOrigin(0, 0));
     this.gTimer = this.add.graphics();
     c.add(this.gTimer);
 
@@ -357,10 +377,7 @@ export class BattleScene extends Phaser.Scene {
 
   private buildFightUi() {
     const c = (this.fightUi = this.add.container(0, 0).setDepth(800));
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0d0916, 0.92).fillRect(0, PANEL_TOP, W, H - PANEL_TOP);
-    bg.lineStyle(3, C.line).lineBetween(0, PANEL_TOP, W, PANEL_TOP);
-    c.add(bg);
+    c.add(this.add.image(0, PANEL_TOP, 'panel_bottom').setOrigin(0, 0));
     this.fightInfo = txt(this, 400, 1150, '', 24, C.white, true);
     c.add(this.fightInfo);
 
@@ -405,9 +422,7 @@ export class BattleScene extends Phaser.Scene {
     const ready = this.skillCharge >= SKILL_MAX;
     const g = this.skillG;
     g.clear();
-    g.fillStyle(0x000000, 0.6).fillRoundedRect(150 - 104, 1160 + 4, 208, 10, 4);
-    if (this.skillCharge > 0)
-      g.fillStyle(ready ? 0x9fc0ff : 0x3f6fc6, 1).fillRoundedRect(150 - 104, 1160 + 4, Math.max(8, (208 * Math.min(this.skillCharge, SKILL_MAX)) / SKILL_MAX), 10, 4);
+    drawBar(g, 150 - 104, 1160 + 4, 208, 10, Math.min(this.skillCharge, SKILL_MAX) / SKILL_MAX, ready ? 0x9fc0ff : 0x4f7fd6);
     this.skillTxt.setText(this.aiming ? '취소' : ready ? '준비 완료!' : `${Math.floor(this.skillCharge)} / ${SKILL_MAX}`);
     this.skillTxt.setColor(hex(ready ? C.gold : C.white));
     this.skillGlow.setAlpha(ready ? 0.55 : 0);
@@ -623,9 +638,38 @@ export class BattleScene extends Phaser.Scene {
     return true;
   }
 
-  private dropAt(col: number) {
+  private dropAt(col: number, instant = false) {
     const id = this.current;
-    if (!id) return;
+    if (!id || this.mergeBusy) return;
+    this.mergeSeq = 0;
+    const top = this.board.top(col);
+    if (!instant && top && this.board.preview(col, id).kind === 'merge') {
+      // 합체: 떨어지는 용사가 앞 용사에 부딪히는 모습을 보여 주고, 연출이 끝날 때까지 잠시 멈춘다
+      this.mergeBusy = true;
+      this.hoverCol = -1;
+      this.drawBoard();
+      this.updateGhost();
+      const fall = this.add.image(laneX(col), BOARD_TOP - 150, texKey(id)).setDisplaySize(UNIT_SIZE, UNIT_SIZE).setDepth(450);
+      this.tweens.add({
+        targets: fall, y: top.view.y - 18, duration: 240, ease: 'Quad.in',
+        onComplete: () => {
+          this.tweens.add({ targets: fall, scale: fall.scale * 0.2, alpha: 0, duration: 140, onComplete: () => fall.destroy() });
+          this.placeDrop(col, id);
+          const hold = 380 + this.mergeSeq * 380;
+          this.time.delayedCall(hold, () => {
+            this.mergeBusy = false;
+            if (this.phase === 'place') this.afterPlaced();
+          });
+        },
+      });
+      return;
+    }
+    this.placeDrop(col, id);
+  }
+
+  /** 실제 배치 (+ 가득 찬 열 흡수, 쌍둥이). 합체 연출 경로에서는 afterPlaced 를 나중에 부른다 */
+  private placeDrop(col: number, id: string) {
+    const deferred = this.mergeBusy;
     if (!this.dropUnit(col, id)) {
       // 가득 찬 열: 버리지 않고 맨 앞 용사가 흡수해서 강해진다
       if (!this.feed(col, id)) {
@@ -634,7 +678,8 @@ export class BattleScene extends Phaser.Scene {
       }
       this.tipDrop?.destroy();
       this.tipDrop = undefined;
-      return this.afterPlaced();
+      if (!deferred) this.afterPlaced();
+      return;
     }
     this.tipDrop?.destroy();
     this.tipDrop = undefined;
@@ -646,7 +691,7 @@ export class BattleScene extends Phaser.Scene {
         toast(this, '쌍둥이 합류!', BOARD_TOP - 80, RARITY_COLOR.epic);
       }
     }
-    this.afterPlaced();
+    if (!deferred) this.afterPlaced();
   }
 
   private afterPlaced() {
@@ -678,10 +723,11 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private autoPlaceRest() {
+    if (this.mergeBusy) return;
     while (this.phase === 'place' && this.current) {
       const cols = this.board.validColumns(this.current);
-      if (cols.length) this.dropAt(Phaser.Utils.Array.GetRandom(cols));
-      else this.dropAt(this.bestFeedCol());
+      if (cols.length) this.dropAt(Phaser.Utils.Array.GetRandom(cols), true);
+      else this.dropAt(this.bestFeedCol(), true);
     }
   }
 
@@ -751,16 +797,35 @@ export class BattleScene extends Phaser.Scene {
   private onMerge(u: UnitRt) {
     if (this.b('merge')) u.res += this.b('merge');
     this.applyStats(u, true);
-    sfx.merge(u.star);
     addMission(load(), 'merge');
-    this.flash(u.view.x, u.view.y, C.gold, 90);
-    this.tweens.add({ targets: u.view, scale: 1.25, yoyo: true, duration: 140 });
-    const max = u.star >= 4;
-    toast(this, max ? `${u.def.name} 4성 완성!!` : `${u.def.name} ${u.star}성!`, u.view.y - 80, max ? 0xff7ad9 : C.gold);
-    if (max) {
-      this.cameras.main.flash(250, 255, 180, 240);
-      this.flash(u.view.x, u.view.y, 0xff7ad9, 180);
+    const star = u.star;
+    this.time.delayedCall(this.mergeSeq++ * 380, () => this.mergeFx(u, star));
+  }
+
+  /** 합체 연출: 하얗게 번쩍 → 크게 부풀었다 돌아옴 + 금빛 마법진 고리 + 불꽃 + 별 표시 */
+  private mergeFx(u: UnitRt, star: number) {
+    if (!u.view.active) return;
+    const max = star >= 4;
+    const col = max ? 0xff7ad9 : C.gold;
+    const { x, y } = u.view;
+    sfx.merge(star);
+    u.img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    this.time.delayedCall(130, () => u.img.active && u.img.setTintMode(Phaser.TintModes.MULTIPLY).clearTint());
+    this.tweens.add({ targets: u.view, scale: 1.45, duration: 170, ease: 'Back.out', yoyo: true, hold: 60 });
+    const ring = this.add.image(x, y, 'magic').setDisplaySize(70, 70).setTint(col).setDepth(460).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: ring, scale: ring.scale * 3, angle: 120, alpha: 0, duration: 560, ease: 'Cubic.out', onComplete: () => ring.destroy() });
+    this.flash(x, y, col, 110);
+    for (let i = 0; i < 10; i++) {
+      const a = (Math.PI * 2 * i) / 10;
+      const sp = this.add.image(x, y, 'orb').setTint(col).setScale(0.9).setDepth(461).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: sp, x: x + Math.cos(a) * 90, y: y + Math.sin(a) * 90, scale: 0.1, alpha: 0, duration: 480, ease: 'Quad.out', onComplete: () => sp.destroy() });
     }
+    const label = txt(this, x, y - 40, max ? `${u.def.name} 4성 완성!!` : `★${star} ${u.def.name}!`, max ? 30 : 24, col, true).setDepth(700).setScale(0.3);
+    this.tweens.add({ targets: label, scale: 1, duration: 200, ease: 'Back.out' });
+    this.tweens.add({ targets: label, y: y - 100, alpha: 0, delay: 520, duration: 420, onComplete: () => label.destroy() });
+    this.cameras.main.shake(120, star >= 3 ? 0.008 : 0.004);
+    vibrate(star >= 3 ? 40 : 20);
+    if (max) this.cameras.main.flash(250, 255, 180, 240);
   }
 
   /** 가득 찬 열의 맨 앞 용사가 새 용사를 흡수 (공격력·체력 강화, 최대 FEED_MAX회) */
@@ -792,9 +857,10 @@ export class BattleScene extends Phaser.Scene {
   /** 연쇄 합체: 위 유닛이 아래 유닛으로 빨려 들어간다 */
   private onAbsorb(gone: UnitRt, into: UnitRt) {
     this.units = this.units.filter((x) => x !== gone);
+    // 연쇄 합체: 앞 합체 연출이 끝난 뒤 위 용사가 아래로 빨려 들어간다
     this.tweens.add({
-      targets: gone.view, x: into.view.x, y: into.view.y, scale: 0.4, alpha: 0, duration: 200,
-      onComplete: () => gone.view.destroy(),
+      targets: gone.view, x: into.view.x, y: into.view.y, scale: 0.35, alpha: 0, angle: 180, duration: 320, ease: 'Back.in',
+      delay: this.mergeSeq * 380, onComplete: () => gone.view.destroy(),
     });
   }
 
@@ -823,8 +889,7 @@ export class BattleScene extends Phaser.Scene {
     const g = u.bar;
     const w = 84;
     g.clear();
-    g.fillStyle(0x000000, 0.7).fillRect(-w / 2 - 2, 40, w + 4, 10);
-    g.fillStyle(u.hp / u.maxHp > 0.35 ? C.good : C.bad, 1).fillRect(-w / 2, 42, (w * Math.max(0, u.hp)) / u.maxHp, 6);
+    drawBar(g, -w / 2, 42, w, 6, Math.max(0, u.hp) / u.maxHp, u.hp / u.maxHp > 0.35 ? C.good : C.bad);
   }
 
   // ── 웨이브 예고 ─────────────────────────────────────────
@@ -845,15 +910,30 @@ export class BattleScene extends Phaser.Scene {
   private showWavePreview() {
     this.wavePreview?.destroy();
     const c = (this.wavePreview = this.add.container(0, 0).setDepth(350));
-    // 진입 지점 세기
+    // 진입 지점: 몰려나올 수만큼 크고 붉게 소용돌이치는 균열 포털 (전투 중에도 남아 있다가 다 나오면 닫힘)
+    this.portals?.destroy();
+    const pc = (this.portals = this.add.container(0, 0).setDepth(150));
     for (let seg = 0; seg < COLS; seg++) {
       const n = this.spawnQueue.filter((s) => Math.floor(s.x / CELL_W) === seg).length;
       if (!n) continue;
       const heat = Math.min(1, n / 8);
-      const g = this.add.graphics();
-      g.fillStyle(C.bad, 0.1 + heat * 0.3).fillTriangle(seg * CELL_W + 20, HUD_H + 34, (seg + 1) * CELL_W - 20, HUD_H + 34, laneX(seg), HUD_H + 34 + 40 + heat * 90);
-      c.add(g);
-      c.add(txt(this, laneX(seg), HUD_H + 54, `${n}`, 26, heat > 0.6 ? C.bad : C.white, true));
+      const tint = Phaser.Display.Color.Interpolate.ColorWithColor(
+        Phaser.Display.Color.ValueToColor(0xb48ae0), Phaser.Display.Color.ValueToColor(0xff3a50), 100, Math.round(heat * 100));
+      const col = Phaser.Display.Color.GetColor(tint.r, tint.g, tint.b);
+      const x = laneX(seg);
+      const size = 86 + heat * 50;
+      const glow = this.add.image(x, SPAWN_Y, 'orb').setTint(col).setScale(size / 12).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD);
+      // 원을 돌리고 바깥 컨테이너를 세로로 눌러서 바닥에 누운 소용돌이처럼 보이게
+      const p = this.add.image(0, 0, 'portal').setTint(col).setDisplaySize(size, size).setBlendMode(Phaser.BlendModes.ADD);
+      const core = this.add.image(0, 0, 'portal').setTint(col).setDisplaySize(size * 0.6, size * 0.6).setAlpha(0.8);
+      const vortex = this.add.container(x, SPAWN_Y, [p, core]).setScale(1, 0.62);
+      this.tweens.add({ targets: glow, alpha: 0.18, yoyo: true, repeat: -1, duration: 600 + seg * 70 });
+      this.tweens.add({ targets: p, angle: 360, repeat: -1, duration: 2400 - heat * 1000 });
+      this.tweens.add({ targets: core, angle: -360, repeat: -1, duration: 1700 - heat * 700 });
+      pc.add([glow, vortex]);
+      const badge = this.add.image(x, SPAWN_Y + 50, 'badge').setTint(heat > 0.6 ? 0xffffff : 0xe8d8ff);
+      pc.add(badge);
+      pc.add(txt(this, x, SPAWN_Y + 48, `${n}`, 22, heat > 0.6 ? 0xffb0b8 : C.white, true));
     }
     // 적 구성
     const counts = new Map<string, number>();
@@ -941,8 +1021,7 @@ export class BattleScene extends Phaser.Scene {
     const y = -e.def.size / 2 - 8;
     g.clear();
     if (e.hp >= e.maxHp && !e.def.boss) return;
-    g.fillStyle(0x000000, 0.7).fillRect(-w / 2 - 2, y - 2, w + 4, 9);
-    g.fillStyle(e.def.boss ? 0xb48ae0 : C.bad, 1).fillRect(-w / 2, y, (w * Math.max(0, e.hp)) / e.maxHp, 5);
+    drawBar(g, -w / 2, y, w, 5, Math.max(0, e.hp) / e.maxHp, e.def.boss ? 0xb48ae0 : C.bad);
   }
 
   update(_t: number, deltaMs: number) {
@@ -950,13 +1029,12 @@ export class BattleScene extends Phaser.Scene {
     const realDt = Math.min(deltaMs, 50) / 1000;
 
     if (this.phase === 'place') {
-      this.placeTimer -= realDt;
+      if (!this.mergeBusy) this.placeTimer -= realDt;
       const g = this.gTimer;
       const ratio = Math.max(0, this.placeTimer / this.placeTimeMax);
       g.clear();
-      g.fillStyle(0x000000, 0.6).fillRect(0, PANEL_TOP + 2, W, 10);
-      g.fillStyle(ratio > 0.3 ? C.accent : C.bad, 1).fillRect(0, PANEL_TOP + 2, W * ratio, 10);
-      if (this.placeTimer <= 0) {
+      drawBar(g, 2, PANEL_TOP + 7, W - 4, 8, ratio, ratio > 0.3 ? C.accent : C.bad);
+      if (this.placeTimer <= 0 && !this.mergeBusy) {
         toast(this, '시간 초과! 남은 용사 자동 배치', 520, C.bad);
         this.autoPlaceRest();
       }
@@ -974,6 +1052,11 @@ export class BattleScene extends Phaser.Scene {
       const s = this.spawnQueue.shift()!;
       this.spawnEnemy(s.id, s.x);
       this.spawnTimer = this.stage.waves[this.waveIdx].interval;
+      if (!this.spawnQueue.length && this.portals) {
+        const pc = this.portals;
+        this.portals = undefined;
+        this.tweens.add({ targets: pc, alpha: 0, duration: 600, onComplete: () => pc.destroy() });
+      }
     }
 
     this.computePositions();

@@ -108,8 +108,9 @@ export class ShopScene extends Phaser.Scene {
     });
 
     // 확률형 아이템 / 청약철회 안내
-    this.keep(txt(this, W / 2, 1112, '보석은 확률형 아이템(용사 소환)에 사용 · 확률은 [용사 소환 > 확률 정보]', 14, C.dim));
-    this.keep(txt(this, W / 2, 1136, '미사용 유료 상품은 구매 후 7일 이내 Google Play에서 환불 요청 가능', 14, C.dim));
+    this.keep(txt(this, W / 2, 1096, '보석은 확률형 아이템(용사 소환)에 사용', 14, C.dim));
+    this.keep(txt(this, W / 2, 1120, '확률은 [용사 소환 > 확률 정보]에서 확인', 14, C.dim));
+    this.keep(txt(this, W / 2, 1144, '미사용 상품은 7일 안에 Google Play에서 환불 요청', 14, C.dim));
     this.keep(button(this, W / 2, 1210, 280, 72, '로비로', () => this.scene.start('Menu'), C.panelLight, 26).root);
   }
 }

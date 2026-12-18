@@ -107,9 +107,7 @@ export class SummonScene extends Phaser.Scene {
       const card = this.add.container(x, y).setScale(0, 1);
       const scale = results.length === 1 ? 1.8 : 1;
       card.setData('scale', scale);
-      const g = this.add.graphics();
-      g.fillStyle(0x1b1430, 1).fillRoundedRect(-cw / 2, -ch / 2, cw, ch, 12);
-      g.lineStyle(4, RARITY_COLOR[r.rarity], 1).strokeRoundedRect(-cw / 2, -ch / 2, cw, ch, 12);
+      const g = panel(this, 0, 0, cw, ch, 0x1b1430, RARITY_COLOR[r.rarity], 12);
       const glow = this.add.image(0, -20, 'orb').setTint(RARITY_COLOR[r.rarity]).setScale(5).setAlpha(r.rarity === 'rare' ? 0.25 : 0.55);
       const img = this.add.image(0, -20, texKey(r.id)).setDisplaySize(96, 96);
       const nm = txt(this, 0, 50, UNITS[r.id].name, 18, C.white, true);

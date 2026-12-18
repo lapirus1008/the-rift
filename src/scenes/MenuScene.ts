@@ -5,7 +5,7 @@ import { sfx, setMusicMode } from '../core/sfx';
 import { openSettings } from '../ui/settings';
 import { cloudAvailable, cloudState, cloudLoad, progressOf } from '../core/cloud';
 import { adsAvailable, adsLeft, showRewarded, AD_GEMS } from '../core/ads';
-import { W, H, C, txt, button, panel, toast, starsText, topBar } from '../ui/theme';
+import { W, H, C, txt, button, panel, toast, starsText, topBar, drawBar } from '../ui/theme';
 import { texKey } from './BootScene';
 import { RARITY_COLOR } from '../data/units';
 import { SUMMON_COST_1 } from '../core/gacha';
@@ -121,8 +121,7 @@ export class MenuScene extends Phaser.Scene {
       layer.add(panel(this, W / 2, y, 560, 96, all ? 0x2a2410 : 0x1b1430, done && !claimed ? C.gold : C.line, 12));
       layer.add(txt(this, 100, y - 20, m.name, 22, all ? C.gold : C.white, true).setOrigin(0, 0.5));
       const g = this.add.graphics();
-      g.fillStyle(0x000000, 0.6).fillRoundedRect(100, y + 10, 260, 16, 6);
-      if (prog > 0) g.fillStyle(done ? C.good : C.accent, 1).fillRoundedRect(100, y + 10, Math.max(12, (260 * Math.min(prog, m.goal)) / m.goal), 16, 6);
+      drawBar(g, 100, y + 10, 260, 16, Math.min(prog, m.goal) / m.goal, done ? C.good : C.accent);
       layer.add(g);
       layer.add(txt(this, 380, y + 18, `${Math.min(prog, m.goal)}/${m.goal}`, 18, C.dim).setOrigin(0, 0.5));
       const b = button(this, 560, y, 150, 64, claimed ? '받음' : `보석 ${m.gems}`, () => {
