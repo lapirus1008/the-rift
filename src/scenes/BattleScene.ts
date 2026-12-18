@@ -160,6 +160,12 @@ export class BattleScene extends Phaser.Scene {
   private portals?: Phaser.GameObjects.Container;
   /** 누름이 배치 단계에서 시작됐을 때만 놓기 (축복 고르기·배너 탭이 그대로 배치되는 것 방지) */
   private pressArmed = false;
+  /** 웨이브 시작 선봉 자동 배치 (첫 용사 1명이 무작위 열로 떨어짐). 떨어지기 전까지는 터치를 받지 않는다 */
+  private autoDropPending = false;
+  /** 자동 검수용 횟수: 선봉 예정 / 실제 선봉 / 손으로 놓은 횟수 */
+  autoPlanned = 0;
+  autoDrops = 0;
+  playerDrops = 0;
   /** 합체 연출 중 (입력·시간 멈춤) */
   private mergeBusy = false;
   /** 한 번 떨어뜨릴 때 이어지는 연쇄 합체 순번 → 연출 시간차 */
@@ -219,6 +225,10 @@ export class BattleScene extends Phaser.Scene {
     this.cellsBuilt = false;
     this.portals = undefined;
     this.pressArmed = false;
+    this.autoDropPending = false;
+    this.autoPlanned = 0;
+    this.autoDrops = 0;
+    this.playerDrops = 0;
     this.mergeBusy = false;
     this.mergeSeq = 0;
     this.bless = {};
@@ -252,7 +262,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onPointer(p, false));
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      this.pressArmed = (this.phase === 'place' && !this.mergeBusy) || (this.phase === 'fight' && this.aiming);
+      this.pressArmed = (this.phase === 'place' && !this.mergeBusy && !this.autoDropPending) || (this.phase === 'fight' && this.aiming);
       this.onPointer(p, false);
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
@@ -526,7 +536,27 @@ export class BattleScene extends Phaser.Scene {
     this.refreshHud();
     this.refreshPlaceUi();
     if (this.tutorial && this.waveIdx === 0 && this.stage.id === 1) this.showDropTip();
-    else toast(this, `용사 ${this.drawsLeft}명을 열에 떨어뜨리세요`, 520, C.gold);
+    else if (this.drawsLeft >= 2 && this.current !== 'riftchild' && this.board.validColumns(this.current).length) {
+      // 선봉 출격: 첫 용사는 스스로 뛰어든다 (배치 1회 사용). 만능 합체 조각은 직접 고르게 둔다
+      this.autoDropPending = true;
+      this.autoPlanned++;
+      toast(this, `선봉 출격! 남은 용사 ${this.drawsLeft - 1}명을 떨어뜨리세요`, 520, C.gold);
+      const w = this.waveIdx;
+      this.time.delayedCall(650, () => this.vanguardDrop(w));
+    } else toast(this, `용사 ${this.drawsLeft}명을 열에 떨어뜨리세요`, 520, C.gold);
+  }
+
+  /** 웨이브 시작 선봉: 지금 용사를 무작위 열에 떨어뜨린다 */
+  private vanguardDrop(wave: number) {
+    if (!this.autoDropPending) return;
+    this.autoDropPending = false;
+    if (this.phase !== 'place' || this.waveIdx !== wave || !this.current || this.mergeBusy) return;
+    const cols = this.board.validColumns(this.current);
+    if (!cols.length) return;
+    const col = Phaser.Utils.Array.GetRandom(cols);
+    this.autoDrops++;
+    this.flash(laneX(col), BOARD_TOP + 10, C.gold, 60);
+    this.dropAt(col);
   }
 
   /** 첫 판 안내: 열을 터치하면 떨어진다 */
@@ -602,7 +632,10 @@ export class BattleScene extends Phaser.Scene {
       this.drawBoard();
       this.updateGhost();
     }
-    if (released && col >= 0) this.dropAt(col);
+    if (released && col >= 0 && !this.autoDropPending) {
+      this.playerDrops++;
+      this.dropAt(col);
+    }
   }
 
   private updateGhost() {

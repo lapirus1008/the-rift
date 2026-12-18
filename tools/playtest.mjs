@@ -144,6 +144,7 @@ const PAGE_HELPERS = () => {
       return {
         active: true, fps: window.game.loop.actualFps, phase: s.phase, paused: s.paused, t: s.time.now, hp: s.baseHp, maxHp: s.stage.baseHp, wave: s.waveIdx,
         waves: s.stage.waves.length, stage: s.stage.id, draws: s.drawsLeft, timer: s.placeTimer, current: s.current, busy: s.mergeBusy,
+        autoPending: s.autoDropPending, autoPlanned: s.autoPlanned, autoDrops: s.autoDrops, playerDrops: s.playerDrops,
         enemies: s.enemies.length, queue: s.spawnQueue.length, placed, units: s.units.length, violations: v,
         // 게임 논리가 움직였는지 (적 위치 합 + 남은 출현 수 + 배치 시간)
         motion: Math.round(s.enemies.reduce((n, e) => n + e.x + e.y, 0) * 10) / 10 + s.spawnQueue.length * 1e6 + (s.placeTimer || 0),
@@ -152,7 +153,7 @@ const PAGE_HELPERS = () => {
     /** 이번에 놓을 열: 합체 가능 열 > 가장 낮은 열 (onlyCols 가 있으면 그 안에서) */
     pickCol(onlyCols) {
       const s = window.__pt.battle();
-      if (!s || s.phase !== 'place' || !s.current || s.mergeBusy) return null;
+      if (!s || s.phase !== 'place' || !s.current || s.mergeBusy || s.autoDropPending) return null;
       let cols = s.board.validColumns(s.current);
       if (onlyCols) cols = cols.filter((c) => onlyCols.includes(c));
       if (!cols.length) return { col: onlyCols ? onlyCols[0] : 0, kind: 'feed' };
@@ -371,6 +372,7 @@ async function run() {
         const pick = await ev((c) => window.__pt.pickCol(c), onlyCols ?? null);
         if (pick) {
           const draws = st.draws;
+          const autoBefore = st.autoDrops;
           await tapAt(144 * (pick.col + 0.5), 760);
           if (pick.kind === 'merge') {
             await sleep(150);
@@ -380,7 +382,8 @@ async function run() {
           } else await sleep(160);
           const s2 = await ev(() => window.__pt.state());
           // 배치 시간이 다 돼서 자동 배치된 경우는 제외
-          if (s2.phase === 'place' && s2.timer > 0.3 && s2.draws < draws - 1) fail(`${label}: 한 번 눌렀는데 용사가 ${draws - s2.draws}명 놓임 (timer ${s2.timer?.toFixed?.(2)}, busy ${s2.busy})`);
+          // 선봉 자동 배치분은 빼고 센다
+          if (s2.phase === 'place' && s2.timer > 0.3 && s2.draws < draws - 1 - (s2.autoDrops - autoBefore)) fail(`${label}: 한 번 눌렀는데 용사가 ${draws - s2.draws}명 놓임 (timer ${s2.timer?.toFixed?.(2)}, busy ${s2.busy})`);
         }
       }
       if (st.phase === 'fight' && !shotFight && st.enemies >= 3) {
@@ -398,8 +401,8 @@ async function run() {
         await tapAt(GW / 2 - 226, 650); // 첫 번째 카드를 실제로 누름
         await sleep(500);
         const after = await ev(() => window.__pt.state());
-        if (after.phase === 'place' && after.placed !== before.placed && !after.busy)
-          fail(`${label}: 축복 카드를 누른 손가락이 용사 배치로 이어짐 (판 ${before.placed}→${after.placed})`);
+        if (after.playerDrops !== before.playerDrops)
+          fail(`${label}: 축복 카드를 누른 손가락이 용사 배치로 이어짐`);
         else if (after.phase === 'bless') fail(`${label}: 축복 카드를 눌러도 넘어가지 않음`);
       }
       if (st.phase === 'revive') {
@@ -409,6 +412,9 @@ async function run() {
         await sleep(1200);
         await layout(`${label} 결과 화면`);
         await shot(`${label}_result`);
+        // 선봉: 예정된 웨이브마다 정확히 한 번 자동으로 떨어졌는지
+        if (st.autoDrops !== st.autoPlanned) fail(`${label}: 웨이브 시작 선봉 자동 배치 ${st.autoPlanned}번 예정 중 ${st.autoDrops}번 실행`);
+        else if (st.autoPlanned > 0) ok(`${label}: 웨이브 시작 선봉 자동 배치 ${st.autoDrops}번 정상`);
         return st.hp > 0 ? 'win' : 'lose';
       }
       last = st;
@@ -446,7 +452,7 @@ async function run() {
   await ev(() => {
     const g = window.game;
     g.scene.getScenes(true).forEach((s) => g.scene.stop(s.scene.key));
-    g.scene.start('Battle', { stageId: 25 });
+    g.scene.start('Battle', { stageId: 32 });
   });
   await sleep(600);
   let fedChecked = false;
@@ -470,7 +476,14 @@ async function run() {
         else ok('일시정지 / 계속하기');
       }
       // 판이 가득 찬 열에 놓기 → 맨 앞 용사 흡수
-      if (!fedChecked && st.phase === 'place' && st.current && !st.busy) {
+      if (!fedChecked && st.phase === 'place' && st.current && !st.busy && !st.autoPending) {
+        // 패배가 빨라 판이 차기 전에 끝날 수 있으니, 0번 열을 미리 가득 채운 뒤 실제 터치로 흡수를 확인한다
+        await ev((ids) => {
+          const s = window.__pt.battle();
+          const other = ids.filter((k) => k !== s.current);
+          for (let i = 0; i < 12 && s.board.validColumns(s.current).includes(0); i++) s.dropUnit(0, other[i % 2]);
+        }, units);
+        await sleep(300);
         const full = await ev(() => {
           const s = window.__pt.battle();
           return s.board.validColumns(s.current).includes(0) ? null : s.board.top(0)?.fed ?? null;
