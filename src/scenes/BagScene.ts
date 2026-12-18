@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { UNITS, UNIT_IDS, levelMul, awakenMul, upgradeCost, MAX_LEVEL, RARITY_COLOR, RARITY_NAME } from '../data/units';
 import { load, persist, isUnlocked, awakenOf, maxCopies, BAG_SIZE } from '../core/save';
-import { W, H, C, txt, button, panel, toast, Button, topBar, TopBar } from '../ui/theme';
+import { W, H, C, txt, button, panel, toast, Button, topBar, TopBar, fit } from '../ui/theme';
 import { openSettings } from '../ui/settings';
 import { texKey } from './BootScene';
 
@@ -70,26 +70,26 @@ export class BagScene extends Phaser.Scene {
     // 용사 목록 (4열)
     UNIT_IDS.forEach((id, i) => {
       const x = 135 + (i % 4) * 150;
-      const y = 466 + Math.floor(i / 4) * 112;
+      const y = 462 + Math.floor(i / 4) * 124;
       const d = UNITS[id];
       const unlocked = isUnlocked(save, id);
       const sel = id === this.selected;
       const special = d.rarity !== 'common';
       const border = sel ? C.white : special ? RARITY_COLOR[d.rarity] : C.line;
-      this.keep(panel(this, x, y, 136, 106, sel ? 0x4a3a78 : C.panel, border, 12));
+      this.keep(panel(this, x, y, 136, 118, sel ? 0x4a3a78 : C.panel, border, 12));
       if (special && unlocked) {
-        const aura = this.keep(this.add.image(x, y - 14, 'orb').setTint(RARITY_COLOR[d.rarity]).setScale(3.6).setAlpha(0.4));
+        const aura = this.keep(this.add.image(x, y - 24, 'orb').setTint(RARITY_COLOR[d.rarity]).setScale(3.6).setAlpha(0.4));
         this.tweens.add({ targets: aura, alpha: 0.15, yoyo: true, repeat: -1, duration: 800 });
       }
-      const img = this.keep(this.add.image(x, y - 18, texKey(id)).setDisplaySize(60, 60));
+      const img = this.keep(this.add.image(x, y - 24, texKey(id)).setDisplaySize(56, 56));
       if (!unlocked) img.setTint(0x1a1426);
-      this.keep(txt(this, x, y + 24, d.name, 18, unlocked ? C.white : C.dim));
+      this.keep(fit(txt(this, x, y + 18, d.name, 16, unlocked ? C.white : C.dim), 128));
       const sub = !unlocked ? (special ? '소환 필요' : `${d.unlockStage}스테이지`) : `Lv.${save.levels[id]}${awakenOf(save, id) ? ` 각${awakenOf(save, id)}` : ''}`;
-      this.keep(txt(this, x, y + 43, sub, 15, unlocked ? C.gold : special ? RARITY_COLOR[d.rarity] : C.dim));
-      if (special) this.keep(txt(this, x - 40, y - 42, RARITY_NAME[d.rarity], 14, RARITY_COLOR[d.rarity], true));
+      this.keep(txt(this, x, y + 45, sub, 15, unlocked ? C.gold : special ? RARITY_COLOR[d.rarity] : C.dim));
+      if (special) this.keep(txt(this, x - 40, y - 46, RARITY_NAME[d.rarity], 14, RARITY_COLOR[d.rarity], true));
       const count = save.bag.filter((b) => b === id).length;
-      if (count) this.keep(txt(this, x + 46, y - 40, `x${count}`, 18, C.good, true));
-      const z = this.keep(this.add.zone(x, y, 136, 106).setInteractive({ useHandCursor: true }));
+      if (count) this.keep(txt(this, x + 46, y - 44, `x${count}`, 18, C.good, true));
+      const z = this.keep(this.add.zone(x, y, 136, 118).setInteractive({ useHandCursor: true }));
       z.on('pointerup', () => {
         this.selected = id;
         this.redraw();

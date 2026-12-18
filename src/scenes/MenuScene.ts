@@ -42,8 +42,8 @@ export class MenuScene extends Phaser.Scene {
     setMusicMode('menu');
     topBar(this, save.gold, save.gems, () => openSettings(this, () => this.scene.restart()), () => this.scene.start('Shop'));
 
-    const title = txt(this, W / 2, 140, 'RIFT STACK', 60, C.white, true);
-    txt(this, W / 2, 196, '균열 스택', 24, C.accent, true);
+    const title = txt(this, W / 2, 130, 'RIFT STACK', 60, C.white, true);
+    txt(this, W / 2, 200, '균열 스택', 22, C.accent, true);
     this.tweens.add({ targets: title, y: 134, yoyo: true, repeat: -1, duration: 1400, ease: 'Sine.inOut' });
 
     const got = claimMonthly(save);

@@ -5,7 +5,7 @@ import { load, persist, awakenOf, bagLevel, clearedStage, addMission } from '../
 import { UNITS, UnitDef, starMul, starMarks, levelMul, awakenMul, RARITY_COLOR } from '../data/units';
 import { ENEMIES, EnemyDef } from '../data/enemies';
 import { STAGES, StageDef, recommendedLevel } from '../data/stages';
-import { W, H, C, txt, button, panel, toast, starsText, hex, drawBar } from '../ui/theme';
+import { W, H, C, txt, button, panel, toast, starsText, hex, drawBar, fit } from '../ui/theme';
 import { adsAvailable, adsLeft, showRewarded } from '../core/ads';
 import { texKey } from './BootScene';
 import { sfx, setMusicMode, vibrate } from '../core/sfx';
@@ -566,7 +566,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.current) {
       const d = UNITS[this.current];
       this.curName.setText(d.name).setColor(hex(d.rarity === 'common' ? C.white : RARITY_COLOR[d.rarity]));
-      this.curTrait.setText(d.trait);
+      fit(this.curTrait.setText(d.trait), W - 30);
     }
     this.drawsTxt.setText(`남은 배치 ${this.drawsLeft}`);
     const n = this.hasOnBoard('oracle') ? 5 : 3;
@@ -581,7 +581,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.hold) this.holdImg.setAlpha(this.holdUsed ? 0.4 : 1);
     const stuck = !!this.current && this.board.validColumns(this.current).length === 0;
     this.discardBtn.root.setVisible(stuck);
-    if (stuck) this.curTrait.setText('판이 가득! 열을 누르면 맨 앞 용사가 흡수해 강해져요').setColor(hex(C.good));
+    if (stuck) fit(this.curTrait.setText('판이 가득! 열을 누르면 맨 앞 용사가 흡수해 강해져요').setColor(hex(C.good)), W - 30);
     else this.curTrait.setColor(hex(C.accent));
     this.updateGhost();
     this.maybeMergeTip();
@@ -1661,6 +1661,8 @@ export class BattleScene extends Phaser.Scene {
     if (this.phase === 'over') return;
     this.paused = !this.paused;
     this.paused ? this.tweens.pauseAll() : this.tweens.resumeAll();
+    // 예약된 일(배너 넘김, 합체 연출 끝, 투사체 등)도 같이 멈춘다
+    this.time.paused = this.paused;
     if (!this.paused) return this.pauseLayer?.destroy();
     const c = (this.pauseLayer = this.add.container(0, 0).setDepth(4000));
     c.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive());

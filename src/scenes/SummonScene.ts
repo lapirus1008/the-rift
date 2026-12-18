@@ -162,7 +162,12 @@ export class SummonScene extends Phaser.Scene {
       `· 무료 소환(하루 ${FREE_SUMMON_DAILY}회)·골드 소환(하루 ${GOLD_SUMMON_DAILY}회)도 확률·천장 동일`,
       `· 소환 결과는 기기에 저장되며 최근 ${LOG_SIZE}회 기록을 볼 수 있음`,
     ];
-    notes.forEach((n, i) => layer.add(txt(this, 80, y0 + i * 32, n, 15, C.dim).setOrigin(0, 0.5)));
+    let ny = y0 - 12;
+    for (const n of notes) {
+      const t = txt(this, 80, ny, n, 14, C.dim).setOrigin(0, 0).setAlign('left').setWordWrapWidth(560);
+      layer.add(t);
+      ny += t.height + 2;
+    }
     layer.add(button(this, W / 2, 1050, 260, 70, '닫기', () => layer.destroy(), C.panelLight, 26).root);
   }
 

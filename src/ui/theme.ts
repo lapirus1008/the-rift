@@ -218,6 +218,13 @@ export function shadeNum(n: number, k: number) {
   return (r << 16) | (g << 8) | b;
 }
 
+/** 글자가 maxW 보다 넓으면 그만큼 줄인다 (긴 설명이 화면 밖으로 잘리지 않게) */
+export function fit<T extends Phaser.GameObjects.Text>(t: T, maxW: number): T {
+  t.setScale(1);
+  if (t.width > maxW) t.setScale(maxW / t.width);
+  return t;
+}
+
 export function toast(scene: Phaser.Scene, s: string, y = H / 2, color = C.white) {
   const t = txt(scene, W / 2, y, s, 30, color, true).setDepth(5000);
   scene.tweens.add({ targets: t, y: y - 60, alpha: 0, delay: 700, duration: 600, onComplete: () => t.destroy() });

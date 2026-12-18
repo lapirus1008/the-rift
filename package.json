@@ -9,7 +9,9 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "sprite": "node tools/process-sprite.mjs"
+    "sprite": "node tools/process-sprite.mjs",
+    "playtest": "node tools/playtest.mjs",
+    "check": "npm run typecheck && npm test && npm run playtest"
   },
   "dependencies": {
     "@capacitor-community/admob": "^9.0.0",

@@ -79,11 +79,11 @@ export class ShopScene extends Phaser.Scene {
       const x = 130 + (i % 3) * 230;
       const y = gy + 100 + Math.floor(i / 3) * 170;
       this.keep(panel(this, x, y, 210, 156, 0x1b1430, C.line, 12));
-      const glow = this.keep(this.add.image(x, y - 34, 'orb').setTint(RARITY_COLOR.rare).setScale(2 + i * 0.5).setAlpha(0.7));
+      const glow = this.keep(this.add.image(x, y - 46, 'orb').setTint(RARITY_COLOR.rare).setScale(2 + i * 0.5).setAlpha(0.7));
       this.tweens.add({ targets: glow, alpha: 0.35, yoyo: true, repeat: -1, duration: 900 + i * 100 });
-      this.keep(txt(this, x, y - 8, p.name, 22, C.white, true));
-      if (p.desc) this.keep(txt(this, x, y + 20, p.desc, 15, C.good));
-      this.keep(button(this, x, y + 54, 170, 44, priceOf(p.id) ?? won(p.krw), () => this.purchase(p), 0x3a4a8a, 20).root);
+      this.keep(txt(this, x, y - 30, p.name, 22, C.white, true));
+      if (p.desc) this.keep(txt(this, x, y + 6, p.desc, 15, C.good));
+      this.keep(button(this, x, y + 50, 170, 44, priceOf(p.id) ?? won(p.krw), () => this.purchase(p), 0x3a4a8a, 20).root);
     });
 
     // ── 보석 → 골드
@@ -108,9 +108,9 @@ export class ShopScene extends Phaser.Scene {
     });
 
     // 확률형 아이템 / 청약철회 안내
-    this.keep(txt(this, W / 2, 1096, '보석은 확률형 아이템(용사 소환)에 사용', 14, C.dim));
+    this.keep(txt(this, W / 2, 1086, '보석은 확률형 아이템(용사 소환)에 사용', 14, C.dim));
     this.keep(txt(this, W / 2, 1120, '확률은 [용사 소환 > 확률 정보]에서 확인', 14, C.dim));
-    this.keep(txt(this, W / 2, 1144, '미사용 상품은 7일 안에 Google Play에서 환불 요청', 14, C.dim));
+    this.keep(txt(this, W / 2, 1150, '미사용 상품은 7일 안에 Google Play에서 환불 요청', 14, C.dim));
     this.keep(button(this, W / 2, 1210, 280, 72, '로비로', () => this.scene.start('Menu'), C.panelLight, 26).root);
   }
 }
