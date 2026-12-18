@@ -142,7 +142,7 @@ const PAGE_HELPERS = () => {
       if (s.drawsLeft < 0) v.push(`남은 배치 ${s.drawsLeft}`);
       const placed = s.board.columns.reduce((n, c) => n + c.length, 0);
       return {
-        active: true, phase: s.phase, paused: s.paused, t: s.time.now, hp: s.baseHp, maxHp: s.stage.baseHp, wave: s.waveIdx,
+        active: true, fps: window.game.loop.actualFps, phase: s.phase, paused: s.paused, t: s.time.now, hp: s.baseHp, maxHp: s.stage.baseHp, wave: s.waveIdx,
         waves: s.stage.waves.length, stage: s.stage.id, draws: s.drawsLeft, timer: s.placeTimer, current: s.current, busy: s.mergeBusy,
         enemies: s.enemies.length, queue: s.spawnQueue.length, placed, units: s.units.length, violations: v,
         // 게임 논리가 움직였는지 (적 위치 합 + 남은 출현 수 + 배치 시간)
@@ -286,7 +286,12 @@ async function run() {
     let last = null;
     let lastT = 0;
     let lastTAt = Date.now();
-    let phaseSince = Date.now();
+    // 게임은 한 프레임을 최대 50ms 로 끊는다 → 화면이 느리게 돌면(CI·부하) 게임 시간도 느려진다.
+    // 그래서 "진행 안 됨" 판단은 실제 시간 × min(1, fps/20) 으로 환산한 '게임 기준 시간'으로 한다.
+    let eff = 0;
+    let effAt = Date.now();
+    let phaseSince = 0;
+    let minFps = Infinity;
     let prevPhase = '';
     let busySince = 0;
     let shotPlace = false;
@@ -294,8 +299,12 @@ async function run() {
     let blessChecked = !checkBless;
     let wallChecked = false;
     const startHp = (await ev(() => window.__pt.state())).maxHp;
-    while (Date.now() - t0 < maxMs) {
+    while (eff < maxMs && Date.now() - t0 < maxMs * 4) {
       const st = await ev(() => window.__pt.state());
+      const nowMs = Date.now();
+      if (st.fps) minFps = Math.min(minFps, st.fps);
+      eff += (nowMs - effAt) * Math.min(1, (st.fps || 60) / 20);
+      effAt = nowMs;
       if (!st.active) {
         // 결과 화면은 Battle 위 오버레이라 여기 오지 않음 → 다른 화면으로 튕겨 나간 것
         fail(`${label}: 전투 중 화면이 ${st.scenes}로 바뀜`);
@@ -304,7 +313,7 @@ async function run() {
       st.violations.forEach((v) => fail(`${label}: ${v}`));
       if (st.phase !== prevPhase) {
         prevPhase = st.phase;
-        phaseSince = Date.now();
+        phaseSince = eff;
       }
       // 멈춤 감시: 전투 중인데 게임 시간이 1.5초 넘게 그대로
       if (st.phase === 'fight' && !st.paused) {
@@ -317,8 +326,20 @@ async function run() {
         }
       } else lastTAt = Date.now();
       const stuck = { intro: 8000, place: 60000, bless: 20000, fight: 150000, revive: 20000 }[st.phase];
-      if (stuck && Date.now() - phaseSince > stuck) {
-        fail(`${label}: '${st.phase}' 단계에서 ${Math.round(stuck / 1000)}초 넘게 진행되지 않음`);
+      if (stuck && eff - phaseSince > stuck) {
+        fail(`${label}: '${st.phase}' 단계에서 ${Math.round(stuck / 1000)}초 넘게 진행되지 않음 (최저 fps ${Math.round(minFps)})`);
+        const dump = await ev(() => {
+          const s = window.__pt.battle();
+          return {
+            wave: s.waveIdx, hp: s.baseHp, queue: s.spawnQueue.length, speed: s.speed,
+            enemies: s.enemies.filter((e) => !e.dead).map((e) => ({
+              id: e.def.id, x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), windup: e.windup,
+              target: e.target ? e.target.id ?? '?' : null, flying: !!e.def.flying, range: e.def.range,
+            })),
+          };
+        });
+        console.log('    상태:', JSON.stringify(dump));
+        await shot(`${label}_stuck`);
         return 'error';
       }
       if (st.busy) {
@@ -393,7 +414,7 @@ async function run() {
       last = st;
       await sleep(120);
     }
-    fail(`${label}: ${Math.round(maxMs / 1000)}초 안에 끝나지 않음 (단계 ${last?.phase}, 웨이브 ${last?.wave + 1})`);
+    fail(`${label}: ${Math.round(maxMs / 1000)}초 안에 끝나지 않음 (단계 ${last?.phase}, 웨이브 ${last?.wave + 1}, 최저 fps ${Math.round(minFps)})`);
     return 'timeout';
   };
 
