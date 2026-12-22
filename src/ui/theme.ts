@@ -17,7 +17,7 @@ export const C = {
   good: 0x5fd47a,
   bad: 0xe85a5a,
   white: 0xf4f0ff,
-  dim: 0x8a80a8,
+  dim: 0xbdb3da,
 };
 
 export const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
@@ -176,11 +176,15 @@ export function button(
     off.setY(oy);
     t.setY(oy);
   };
-  zone.on('pointerdown', () => enabled && press(true));
-  zone.on('pointerout', () => press(false));
+  // 이 버튼 위에서 누르기 시작한 것만 인정 (길게 눌러 연 창에서 손을 떼면 그 자리 버튼이 눌리는 것 방지)
+  let down = false;
+  zone.on('pointerdown', () => ((down = true), enabled && press(true)));
+  zone.on('pointerout', () => ((down = false), press(false)));
   zone.on('pointerup', () => {
     press(false);
-    if (enabled) {
+    const armed = down;
+    down = false;
+    if (enabled && armed) {
       sfx.click();
       onClick();
     }
@@ -226,8 +230,29 @@ export function fit<T extends Phaser.GameObjects.Text>(t: T, maxW: number): T {
 }
 
 export function toast(scene: Phaser.Scene, s: string, y = H / 2, color = C.white) {
-  const t = txt(scene, W / 2, y, s, 30, color, true).setDepth(5000);
+  const t = fit(txt(scene, W / 2, y, s, 30, color, true), W - 40).setDepth(5000);
   scene.tweens.add({ targets: t, y: y - 60, alpha: 0, delay: 700, duration: 600, onComplete: () => t.destroy() });
+}
+
+/** 팝업 공통 틀: 어둡게 + 상자 + 제목 + 닫기. 반환한 layer 에 내용을 더한다. 바깥을 눌러도 닫힌다 */
+export function popup(scene: Phaser.Scene, title: string, h: number, onClose?: () => void, border = C.accent) {
+  const top = (H - h) / 2;
+  const layer = scene.add.container(0, 0).setDepth(3000);
+  const close = () => {
+    if (!layer.active) return;
+    layer.destroy();
+    onClose?.();
+  };
+  const shade = scene.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.72).setInteractive();
+  let down = false;
+  shade.on('pointerdown', () => (down = true));
+  shade.on('pointerup', () => down && close());
+  const box = panel(scene, W / 2, H / 2, 660, h, C.panel, border);
+  // 상자 위를 누르면 닫히지 않게 막는 판
+  const block = scene.add.zone(W / 2, H / 2, 660, h).setInteractive();
+  layer.add([shade, box, block, txt(scene, W / 2, top + 48, title, 34, C.white, true)]);
+  layer.add(button(scene, W / 2 + 288, top + 44, 56, 56, 'X', close, C.panelLight, 22).root);
+  return { layer, top, bottom: top + h, close };
 }
 
 export function starsText(n: number, max = 3) {

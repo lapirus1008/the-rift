@@ -42,16 +42,11 @@ describe('소환', () => {
   });
 });
 
-import { performSummon, SaveData, summonDaily, GOLD_SUMMON_COST, GOLD_SUMMON_DAILY } from '../src/core/save';
+import { defaults, performSummon, SaveData, summonDaily, GOLD_SUMMON_COST, GOLD_SUMMON_DAILY } from '../src/core/save';
 import { effectiveLegend, OVERFLOW_GEMS, LOG_SIZE } from '../src/core/gacha';
 import { MAX_AWAKEN } from '../src/data/units';
 
-const blank = (gems: number): SaveData => ({
-  version: 1, gold: 0, gems, levels: {}, owned: {}, pity: 0, bag: [], stars: {},
-  purchases: [], oneTime: [], monthlyUntil: 0, monthlyLast: '', summonLog: [], adDay: '', adCount: {},
-  lastSeen: 0, daily: { day: '', prog: {}, claimed: [] },
-  settings: { sfx: 3, bgm: 2, vib: true }, summonDay: '', freeUsed: 0, goldSummons: 0,
-});
+const blank = (gems: number): SaveData => ({ ...defaults(), gems, bag: [] });
 
 describe('소환 처리 (보석·보유·기록)', () => {
   it('보석이 부족하면 아무것도 바뀌지 않는다', () => {

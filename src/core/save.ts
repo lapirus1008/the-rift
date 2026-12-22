@@ -5,6 +5,10 @@ import type { Grant } from '../data/shop';
 import type { Rarity } from '../data/units';
 import { pull, PullResult, OVERFLOW_GEMS, LOG_SIZE, SUMMON_COST_1, SUMMON_COST_10, PITY } from './gacha';
 import type { Rng } from './Bag';
+import { ENEMY_IDS } from '../data/enemies';
+import { ACHIEVEMENTS, CODEX_GEMS, StatId } from '../data/achievements';
+import { ENDLESS_REWARDS, ENDLESS_MAX } from '../data/stages';
+import { cleanFriend, cleanName, Friend, FRIEND_MAX } from './profileCode';
 
 export const BAG_SIZE = 8;
 export const START_GEMS = 500;
@@ -44,6 +48,24 @@ export interface SaveData {
   summonDay: string;
   freeUsed: number;
   goldSummons: number;
+  /** 가방 프리셋 3개. 지금 쓰는 칸(bagIdx)의 실제 내용은 bag */
+  bags: string[][];
+  bagIdx: number;
+  /** 누적 기록 (업적) */
+  stats: Record<StatId, number>;
+  /** 몬스터별 처치 수 (도감) */
+  kills: Record<string, number>;
+  /** 받은 업적 단계 'id:단계', 받은 도감 보상 'm:몬스터', 무한 균열 구간 보상 'e:웨이브' */
+  got: string[];
+  /** 무한 균열 최고 기록 (막아낸 웨이브 수) */
+  endlessBest: number;
+  /** 내 프로필: 별명, 대표(=지원 보내는) 용사 ('' 면 가장 강한 용사) */
+  name: string;
+  hero: string;
+  friends: Friend[];
+  /** 지원군: 오늘 쓴 상대 (하루 기준) */
+  supportDay: string;
+  supportUsed: string[];
 }
 
 export interface SummonLogEntry {
@@ -117,6 +139,9 @@ export async function restoreFromNative() {
   }
 }
 
+export const BAG_PRESETS = 3;
+const STAT_IDS: StatId[] = ['kills', 'merges', 'star4', 'skills', 'clears', 'bosses', 'summons', 'supports'];
+
 export function defaults(): SaveData {
   return {
     version: 1,
@@ -140,6 +165,17 @@ export function defaults(): SaveData {
     summonDay: '',
     freeUsed: 0,
     goldSummons: 0,
+    bags: [[], [], []],
+    bagIdx: 0,
+    stats: Object.fromEntries(STAT_IDS.map((k) => [k, 0])) as Record<StatId, number>,
+    kills: {},
+    got: [],
+    endlessBest: 0,
+    name: '',
+    hero: '',
+    friends: [],
+    supportDay: '',
+    supportUsed: [],
   };
 }
 
@@ -167,7 +203,7 @@ export function sanitize(raw: Record<string, unknown>): SaveData {
     if (n > 0) d.owned[id] = n;
   }
   d.pity = num(raw.pity, 0, PITY - 1, 0);
-  const bag = arr(raw.bag).filter((x): x is string => typeof x === 'string' && x in UNITS).slice(0, BAG_SIZE);
+  const bag = arr(raw.bag).filter((x): x is string => typeof x === 'string' && Object.hasOwn(UNITS, x)).slice(0, BAG_SIZE);
   if (bag.length) d.bag = bag;
   const stars = rec(raw.stars);
   for (const k of Object.keys(stars)) {
@@ -212,6 +248,25 @@ export function sanitize(raw: Record<string, unknown>): SaveData {
   d.summonDay = str(raw.summonDay, 16);
   d.freeUsed = num(raw.freeUsed, 0, 10, 0);
   d.goldSummons = num(raw.goldSummons, 0, 1000, 0);
+  const bags = arr(raw.bags);
+  d.bags = d.bags.map((_, i) => arr(bags[i]).filter((x): x is string => typeof x === 'string' && Object.hasOwn(UNITS, x)).slice(0, BAG_SIZE));
+  d.bagIdx = num(raw.bagIdx, 0, BAG_PRESETS - 1, 0);
+  const stats = rec(raw.stats);
+  for (const k of STAT_IDS) d.stats[k] = num(stats[k], 0, MAX_CURRENCY, 0);
+  const kills = rec(raw.kills);
+  for (const id of ENEMY_IDS) {
+    const n = num(kills[id], 0, MAX_CURRENCY, 0);
+    if (n) d.kills[id] = n;
+  }
+  const valid = new Set([...ACHIEVEMENTS.flatMap((a) => a.goals.map((_, i) => `${a.id}:${i}`)), ...ENEMY_IDS.map((id) => `m:${id}`), ...ENDLESS_REWARDS.map((r) => `e:${r.wave}`)]);
+  d.got = [...new Set(arr(raw.got).filter((x): x is string => typeof x === 'string' && valid.has(x)))];
+  d.endlessBest = num(raw.endlessBest, 0, ENDLESS_MAX, 0);
+  d.name = cleanName(raw.name);
+  d.hero = typeof raw.hero === 'string' && Object.hasOwn(UNITS, raw.hero) ? raw.hero : '';
+  const seen = new Set<string>();
+  d.friends = arr(raw.friends).map(cleanFriend).filter((f): f is Friend => !!f && !seen.has(f.code) && !!seen.add(f.code)).slice(0, FRIEND_MAX);
+  d.supportDay = str(raw.supportDay, 16);
+  d.supportUsed = arr(raw.supportUsed).filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 16)).slice(0, 10);
   return d;
 }
 
@@ -480,7 +535,113 @@ export function performSummon(
     s.summonLog.push(entry);
     return out;
   });
+  addStat(s, 'summons', results.length);
   if (s.summonLog.length > LOG_SIZE) s.summonLog.splice(0, s.summonLog.length - LOG_SIZE);
   persist();
   return { results, outcomes };
+}
+
+// ── 가방 프리셋 ───────────────────────────────────────────
+export function switchBag(s: SaveData, idx: number) {
+  if (idx === s.bagIdx || idx < 0 || idx >= BAG_PRESETS) return;
+  s.bags[s.bagIdx] = [...s.bag];
+  s.bagIdx = idx;
+  s.bag = [...s.bags[idx]];
+  persist();
+}
+
+export type BagFail = 'locked' | 'copies' | 'full';
+/** 가방에 용사 1명 넣기. at 을 주면 그 칸과 교체 */
+export function bagAdd(s: SaveData, id: string, at?: number): BagFail | null {
+  if (!isUnlocked(s, id)) return 'locked';
+  const rest = at === undefined ? s.bag : s.bag.filter((_, i) => i !== at);
+  if (rest.filter((x) => x === id).length >= maxCopies(id)) return 'copies';
+  if (at !== undefined && at < s.bag.length) s.bag[at] = id;
+  else if (s.bag.length >= BAG_SIZE) return 'full';
+  else s.bag.push(id);
+  persist();
+  return null;
+}
+export function bagRemoveAt(s: SaveData, i: number) {
+  if (i < 0 || i >= s.bag.length) return;
+  s.bag.splice(i, 1);
+  persist();
+}
+
+// ── 업적 · 도감 · 무한 균열 보상 ───────────────────────────
+export function addStat(s: SaveData, id: StatId, n = 1) {
+  s.stats[id] = Math.min(MAX_CURRENCY, s.stats[id] + n);
+}
+
+export function achProgress(s: SaveData, id: string): number {
+  if (id === 'stage') return clearedStage(s);
+  if (id === 'stars') return Object.values(s.stars).reduce((a, b) => a + b, 0);
+  if (id === 'endless') return s.endlessBest;
+  if (id === 'heroes') return UNIT_IDS.filter((u) => isUnlocked(s, u)).length;
+  return s.stats[id as StatId] ?? 0;
+}
+
+/** 다음에 받을(또는 도전할) 단계. 다 받았으면 -1 */
+export function achTier(s: SaveData, id: string): number {
+  const a = ACHIEVEMENTS.find((x) => x.id === id)!;
+  return a.goals.findIndex((_, i) => !s.got.includes(`${id}:${i}`));
+}
+
+export interface Claim {
+  key: string;
+  gems: number;
+}
+/** 지금 받을 수 있는 업적·도감 보상 전부 */
+export function claimables(s: SaveData): Claim[] {
+  const out: Claim[] = [];
+  for (const a of ACHIEVEMENTS) {
+    const p = achProgress(s, a.id);
+    a.goals.forEach((g, i) => p >= g && !s.got.includes(`${a.id}:${i}`) && out.push({ key: `${a.id}:${i}`, gems: a.gems[i] }));
+  }
+  for (const id of ENEMY_IDS) if (s.kills[id] && !s.got.includes(`m:${id}`)) out.push({ key: `m:${id}`, gems: CODEX_GEMS });
+  return out;
+}
+
+/** 보상 수령 (조건을 다시 확인). 받은 보석 수 */
+export function claimReward(s: SaveData, key: string): number {
+  const c = claimables(s).find((x) => x.key === key);
+  if (!c) return 0;
+  s.got.push(key);
+  s.gems += c.gems;
+  persist();
+  return c.gems;
+}
+
+/** 무한 균열 기록 반영 → 새로 넘긴 구간 보상 지급 (저장은 호출한 쪽) */
+export function recordEndless(s: SaveData, waves: number): { best: boolean; gems: number } {
+  const best = waves > s.endlessBest;
+  if (best) s.endlessBest = Math.min(ENDLESS_MAX, waves);
+  let gems = 0;
+  for (const r of ENDLESS_REWARDS)
+    if (s.endlessBest >= r.wave && !s.got.includes(`e:${r.wave}`)) {
+      s.got.push(`e:${r.wave}`);
+      gems += r.gems;
+    }
+  s.gems += gems;
+  return { best, gems };
+}
+
+// ── 지원군 ───────────────────────────────────────────────
+/** 하루에 부를 수 있는 지원군 수 (상대마다 1번) */
+export const SUPPORT_DAILY = 3;
+export function supportState(s: SaveData): { left: number; used: string[] } {
+  const d = dayKey(s);
+  if (s.supportDay !== d) {
+    s.supportDay = d;
+    s.supportUsed = [];
+  }
+  return { left: Math.max(0, SUPPORT_DAILY - s.supportUsed.length), used: s.supportUsed };
+}
+export function useSupport(s: SaveData, code: string): boolean {
+  const st = supportState(s);
+  if (!st.left || st.used.includes(code)) return false;
+  s.supportUsed.push(code);
+  addStat(s, 'supports');
+  persist();
+  return true;
 }

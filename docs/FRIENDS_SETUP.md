@@ -1,0 +1,27 @@
+# 온라인 친구 켜기 (Firebase, 한 번만)
+
+켜기 전에는 **명함 코드**를 메신저로 주고받는 방식만 됩니다(받은 시점의 정보). 아래를 마치면 8자 친구 코드로 서로의 스테이지·전투력을 바로 조회하고 친구 신청도 주고받습니다.
+
+1. https://console.firebase.google.com → **프로젝트 추가** → 새로 만들지 말고 기존 Google Cloud 프로젝트 **Rift Stack** (`rift-stack`) 선택. Google 애널리틱스는 **사용 안 함**, 요금제는 무료(Spark) 그대로.
+2. 왼쪽 **빌드 → Authentication → 시작하기 → 익명 → 사용 설정 → 저장**
+3. 왼쪽 **빌드 → Firestore Database → 데이터베이스 만들기** → 위치 `asia-northeast3 (Seoul)` → **프로덕션 모드**
+4. Firestore의 **규칙** 탭 → 내용을 모두 지우고 `firebase/firestore.rules` 내용을 붙여넣기 → **게시**
+5. 톱니바퀴 **프로젝트 설정 → 일반 → 내 앱 → 웹 `</>`** → 닉네임 `rift-stack` → 앱 등록 → 화면에 나오는 `apiKey` 와 `projectId` 두 줄을 채팅에 붙여 주세요. (이 두 값은 비밀번호가 아니라 앱에 원래 들어가는 공개 값입니다)
+6. Play Console **데이터 보안** 수정 (아래)
+
+## 데이터 보안 수정 (온라인 친구를 켠 버전을 올릴 때)
+
+- 수집: **앱 활동 → 기타 사용자 제작 콘텐츠**(별명), **앱 활동 → 앱 상호작용**(스테이지·전투력), **기기 또는 기타 ID**(익명 계정 번호)
+- 목적: 앱 기능 / 선택 사항(사용자가 켤 때만) / 전송 중 암호화 예 / 삭제 요청 가능 예 (친구 화면 → 온라인 정보 삭제)
+
+## 무료 한도
+
+Firestore 무료 한도는 콘솔의 **사용량** 탭에서 확인합니다. 이용자가 늘어 한도에 닿으면 친구 조회만 잠시 안 되고 게임은 그대로 됩니다.
+
+## 검사
+
+`firebase/firestore.rules` 를 고치면 에뮬레이터로 확인합니다 (Java 21 은 firebase-tools 14).
+
+```bash
+npx firebase-tools@14 emulators:exec --project demo-rift --config firebase/firebase.json "node tools/rules-test.mjs && node tools/friends-test.mjs"
+```

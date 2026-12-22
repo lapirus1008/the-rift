@@ -8,3 +8,7 @@ android/app/release/
 *.jks
 dist-playtest/
 playtest-out/
+dist-friends/
+firestore-debug.log
+firebase-debug.log
+*-debug.log

@@ -1,0 +1,38 @@
+rules_version = '2';
+// 친구 기능: 명함(게임 진행 요약)만 저장한다. 개인정보 없음.
+// - 코드를 아는 사람만 1건씩 조회 (목록 조회 금지 → 전체 긁어가기 방지)
+// - 내 명함은 나만 만들고 고치고 지운다
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function int(v, lo, hi) { return v is int && v >= lo && v <= hi; }
+    function validCard(d) {
+      return d.keys().hasOnly(['uid', 'name', 'stage', 'power', 'endless', 'hero', 'lv', 'aw', 'bag', 'at'])
+        && d.keys().hasAll(['uid', 'name', 'stage', 'power', 'endless', 'hero', 'lv', 'aw', 'bag', 'at'])
+        && d.uid == request.auth.uid
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 10
+        && int(d.stage, 0, 60) && int(d.power, 0, 99999) && int(d.endless, 0, 200)
+        && d.hero is string && d.hero.size() <= 16 && int(d.lv, 1, 30) && int(d.aw, 0, 5)
+        && d.bag is string && d.bag.size() <= 120
+        && d.at == request.time;
+    }
+    match /players/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && code.matches('^[2-9A-HJKMNP-Z]{8}$') && validCard(request.resource.data);
+      allow update: if signedIn() && resource.data.uid == request.auth.uid && validCard(request.resource.data);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+
+      // 친구 신청: 받는 사람의 명함 아래에 "보낸 사람 코드" 이름으로 1건씩
+      match /requests/{from} {
+        function owner(c) { return get(/databases/$(db)/documents/players/$(c)).data.uid; }
+        allow create, update: if signedIn() && from != code
+          && exists(/databases/$(db)/documents/players/$(code))
+          && owner(from) == request.auth.uid
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+        allow get, list, delete: if signedIn() && owner(code) == request.auth.uid;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

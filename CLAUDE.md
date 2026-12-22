@@ -18,6 +18,9 @@ npm run check      # 타입 검사 + 단위 테스트 + 자동 플레이 검수
   - 일시정지 / 계속하기, 가득 찬 열 흡수, 무료 소환
   - 화면 사진: `playtest-out/` (CI에서는 `rift-stack-playtest` 아티팩트)
 - CI(`.github/workflows/android.yml`)도 같은 검수를 돌리고, **실패하면 APK/AAB를 만들지 않는다.**
+- 네 부분(`ui`,`win`,`special`,`lose`)을 동시에 돌린다. 하나만: `npm run playtest -- --part=ui`
+- 전투 수치·적·스테이지를 바꾸면 `npm run balance -- 31:12 45:20 endless:5` 로 재고 `docs/LEVEL_DESIGN.md` 에 적는다.
+- 친구 서버 규칙(`firebase/firestore.rules`)이나 `src/core/friends.ts` 를 바꾸면 `docs/FRIENDS_SETUP.md` 의 에뮬레이터 검사를 돌린다.
 - 새 기능을 넣으면 그 기능을 실제로 눌러 보는 검사를 `tools/playtest.mjs`에 같이 추가한다.
   버그를 고치면 그 버그가 다시 생기면 잡히는 검사를 추가한다.
 

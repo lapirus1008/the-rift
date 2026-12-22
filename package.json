@@ -11,6 +11,8 @@
     "test": "vitest run",
     "sprite": "node tools/process-sprite.mjs",
     "playtest": "node tools/playtest.mjs",
+    "balance": "node tools/balance.mjs",
+    "bg": "node tools/process-bg.mjs",
     "check": "npm run typecheck && npm test && npm run playtest"
   },
   "dependencies": {

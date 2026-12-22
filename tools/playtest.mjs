@@ -33,11 +33,11 @@ const K = VIEW.width / GW;
 
 const failures = [];
 const notes = [];
-const fail = (msg) => {
+const failAll = (msg) => {
   if (!failures.includes(msg)) failures.push(msg);
   console.log(`  ✗ ${msg}`);
 };
-const ok = (msg) => console.log(`  ✓ ${msg}`);
+const okAll = (msg) => console.log(`  ✓ ${msg}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ── 서버 ─────────────────────────────────────────────
@@ -166,12 +166,14 @@ const PAGE_HELPERS = () => {
 };
 
 // ── 검사 시나리오 ─────────────────────────────────────
-async function run() {
-  rmSync(OUT, { recursive: true, force: true });
-  mkdirSync(OUT, { recursive: true });
-  const exe = process.env.PLAYTEST_CHROMIUM || (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
-  const browser = await chromium.launch(exe ? { executablePath: exe } : {});
-  const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 });
+/** part: 'ui'(화면) | 'win'(이기는 전투) | 'special'(대치·새 몬스터·무한 균열) | 'lose'(패배) — 서로 독립이라 동시에 돌린다 */
+async function run(browser, part) {
+  const fail = (m) => failAll(`[${part}] ${m}`);
+  const ok = (m) => okAll(`[${part}] ${m}`);
+  const page = await (await browser.newContext({ viewport: VIEW, deviceScaleFactor: 1 })).newPage();
+  // 글 입력창(prompt)·확인창(confirm)에 넣을 답
+  let answer = '';
+  page.on('dialog', (d) => d.accept(answer).catch(() => {}));
   page.on('pageerror', (e) => fail(`페이지 오류: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && !/favicon|net::ERR|Failed to load resource/.test(m.text()) && fail(`콘솔 오류: ${m.text().slice(0, 160)}`));
   // 없는 파일 요청은 주소까지 보고 (그림·글꼴 누락)
@@ -213,11 +215,13 @@ async function run() {
     }, data);
   const boot = async () => {
     await page.goto(URL);
-    await page.waitForFunction(() => window.game && window.game.scene.isActive('Menu'), null, { timeout: 60000 });
+    await page.waitForFunction(() => window.game?.scene?.isActive && window.game.isBooted && window.game.scene.isActive('Menu'), null, { timeout: 60000 });
     await ev(PAGE_HELPERS);
     await sleep(700);
   };
 
+  await page.goto(URL);
+  if (part === 'ui') {
   // 1) 첫 실행 → 모든 화면 돌아보기 (버튼을 직접 눌러서)
   console.log('\n▶ 화면 이동 · 글자 배치');
   await page.goto(URL);
@@ -235,10 +239,66 @@ async function run() {
   await layout('일일 임무 창');
   await shot('03_missions');
   await tap('닫기');
+  const sv = () => ev(() => JSON.parse(localStorage.getItem('riftstack.save.v1') || '{}'));
+  answer = '검수용사';
+  await tap('현황');
+  await layout('내 현황 창');
+  await tap('별명');
+  if ((await sv()).name !== '검수용사') fail(`별명이 저장되지 않음 (${(await sv()).name})`);
+  else ok('내 현황 · 별명 바꾸기');
+  await shot('03_profile');
+  await tap('닫기');
+  await sleep(400);
   if (await tap('가방 편성')) {
     await expectScene('BagEdit', '가방 편성');
     await layout('가방 편성', true);
     await shot('04_bag');
+    const bag = async () => (await sv()).bag;
+    const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const b0 = await bag();
+    // 칸 누르기 = 빼기 (첫 칸)
+    await tapAt(96, 262);
+    await sleep(200);
+    const b1 = await bag();
+    if (!eq(b1, b0.slice(1))) fail(`가방 칸을 눌러도 빠지지 않음 ${b0} → ${b1}`);
+    // 7칸이면 나갈 수 없음
+    await tap('완료');
+    if (!(await active()).includes('BagEdit')) fail('가방이 다 차지 않았는데 나가짐');
+    // 목록 누르기 = 넣기 (첫 용사 = 기사)
+    await tapAt(60, 610);
+    await sleep(200);
+    const b2 = await bag();
+    if (!eq(b2, [...b1, 'knight'])) fail(`목록을 눌러도 들어가지 않음 → ${b2}`);
+    // 끌어서 교체: 목록의 창병(셋째)을 가방 1번 칸으로
+    await page.mouse.move(420 * K, 610 * K);
+    await page.mouse.down();
+    await page.mouse.move(300 * K, 450 * K, { steps: 5 });
+    await page.mouse.move(96 * K, 262 * K, { steps: 5 });
+    await page.mouse.up();
+    await sleep(250);
+    const b3 = await bag();
+    if (b3.length !== 8 || b3[0] !== 'spear') fail(`끌어서 교체가 안 됨 → ${b3}`);
+    // 길게 누르기 = 정보 창, 손을 떼도 그대로 열려 있고 아무 버튼도 눌리지 않아야 함
+    await page.mouse.move(60 * K, 610 * K);
+    await page.mouse.down();
+    await sleep(1100);
+    await page.mouse.up();
+    await sleep(250);
+    if (!(await ev(() => window.__pt.find('가방에 넣기')))) fail('길게 눌러도 정보 창이 열리지 않음(또는 바로 닫힘)');
+    else {
+      await layout('용사 정보 창');
+      await shot('04_bag_detail');
+      await tap('X');
+    }
+    if (!eq(await bag(), b3)) fail('길게 눌렀을 뿐인데 가방이 바뀜');
+    // 프리셋·추천 편성
+    await tap('가방2');
+    if ((await bag()).length !== 0) fail('빈 프리셋으로 바뀌지 않음');
+    await tap('추천 편성');
+    if ((await bag()).length !== 8) fail(`추천 편성이 8칸을 채우지 않음 (${(await bag()).length})`);
+    await tap('가방1');
+    if (!eq(await bag(), b3)) fail('프리셋을 바꿨다 돌아오니 가방이 달라짐');
+    else ok('가방: 넣기·빼기·끌어서 교체·길게 눌러 정보·프리셋·추천 편성');
     await tap('완료');
   }
   await expectScene('Menu', '가방 → 로비');
@@ -271,6 +331,69 @@ async function run() {
     await tap('로비로');
   }
   await expectScene('Menu', '상점 → 로비');
+
+
+  // 기록실
+  if (await tap('기록실')) {
+    await expectScene('Records', '기록실');
+    await layout('업적', true);
+    await shot('08_ach');
+    await tap('몬스터', false);
+    await layout('몬스터 도감', true);
+    await tap('용사');
+    await layout('용사 도감', true);
+    await shot('08_codex');
+    await tap('로비로');
+  }
+  await expectScene('Menu', '기록실 → 로비');
+  // 친구: 명함 코드로 추가 → 목록 → 상세 → 스테이지 정보의 지원군
+  if (await tap('친구')) {
+    await expectScene('Friends', '친구');
+    await layout('친구 (빈 목록)', true);
+    const body = JSON.stringify(['Xtest12345', '친구하나', 34, 2140, 17, 'riftchild', 14, 1, 'guard.guard.sniper.mage.mage.priest.spear.archer', Date.now()]);
+    answer = '[균열 스택] 친구하나의 명함\nRF1-' + Buffer.from(body, 'utf8').toString('base64');
+    await tap('친구 추가');
+    const f = (await sv()).friends;
+    if (f?.length !== 1 || f[0].name !== '친구하나' || f[0].power !== 2140) fail(`명함 코드로 친구가 추가되지 않음 ${JSON.stringify(f)}`);
+    else ok('명함 코드로 친구 추가');
+    await sleep(1300);
+    await layout('친구 목록', true);
+    await shot('09_friends');
+    await tap('보기');
+    await layout('친구 상세 창');
+    await shot('09_friend');
+    await tap('닫기');
+    answer = '이상한 글';
+    await tap('친구 추가');
+    if ((await sv()).friends.length !== 1) fail('잘못된 코드로 친구가 늘어남');
+    await tap('로비로');
+  }
+  await expectScene('Menu', '친구 → 로비');
+  await tap('이어서 도전', false);
+  await layout('스테이지 정보 창');
+  await shot('10_stage');
+  if (!(await ev(() => window.__pt.find('친구하나')))) fail('스테이지 정보 창의 지원군 목록에 친구가 없음');
+  await tap('X');
+  for (let c = 1; c < 6; c++) {
+    await tap('>');
+    await layout(`챕터 ${c + 1} 지도`, true);
+  }
+  await shot('11_ch6');
+  // 업적·도감 보상: 한 번만 받아져야 함
+  await save({ version: 1, gems: 0, stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 }, kills: { slime: 5 }, bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'] });
+  await boot();
+  await tap('기록실');
+  await tap('모두 받기', false);
+  const g1 = await sv();
+  if (!(g1.gems > 0) || !g1.got.includes('stage:0')) fail(`업적 보상을 받지 못함 (보석 ${g1.gems})`);
+  await tap('받을 보상이 없어요');
+  if ((await sv()).gems !== g1.gems) fail('업적 보상이 두 번 받아짐');
+  else ok(`업적 보상 한 번만 (보석 ${g1.gems})`);
+  await tap('로비로');
+  await tap('무한 균열');
+  await layout('무한 균열 정보 창');
+  await tap('X');
+  }
 
   // 2) 전투: 실제 터치로 배치, 결과 화면 버튼으로 다음 판까지 (연속 전투에서만 생기는 문제 잡기)
   console.log('\n▶ 전투 (실제 터치 배치 · 연속 진행)');
@@ -428,13 +551,42 @@ async function run() {
     return 'timeout';
   };
 
+  if (part === 'win') {
   await save(strong);
   await boot();
+  // 지도 → 정보 창 → 지원군 고르기 → 출격
   await tap('1', true);
-  await expectScene('Battle', '스테이지 1 버튼');
+  await layout('스테이지 1 정보 창');
+  await tap('떠돌이 용병');
+  await tap('출격');
+  await expectScene('Battle', '스테이지 1 출격');
+  let supported = false;
+  const callSupport = async (st) => {
+    if (supported || st.phase !== 'place' || st.busy || st.autoPending || !st.current || st.placed < 2) return;
+    supported = true;
+    const before = await ev(() => window.__pt.state());
+    await tapAt(646, 480);
+    let held;
+    for (let i = 0; i < 15; i++) {
+      await sleep(150); // 화면이 느리게 돌 때를 위해 조금 기다린다
+      held = await ev(() => { const b = window.__pt.battle(); return { h: b.holdingSupport, d: b.drawsLeft, vis: b.supportBtn?.visible, sup: b.support?.id }; });
+      if (held.h) break;
+    }
+    if (!held.h) return fail(`지원군 버튼을 눌러도 손에 들지 않음 ${JSON.stringify(held)}`);
+    if (held.d !== before.draws) fail('지원군 버튼을 눌렀는데 용사가 배치됨');
+    await layout('지원군 합류 안내');
+    await shot('S1_support');
+    await tapAt(144 * 3.5, 760);
+    await sleep(2200);
+    const after = await ev(() => { const b = window.__pt.battle(); return { used: b.supportUsed, d: b.drawsLeft, cur: b.current }; });
+    const used = await ev(() => JSON.parse(localStorage.getItem('riftstack.save.v1')).supportUsed);
+    if (!after.used || after.d !== before.draws || after.cur !== before.current) fail(`지원군 배치 이상: ${JSON.stringify({ before: [before.draws, before.current], after })}`);
+    else if (!used?.includes('merc')) fail('지원군을 불렀는데 하루 횟수가 기록되지 않음');
+    else ok('지원군: 배치 횟수를 쓰지 않고 합류, 하루 횟수 기록');
+  };
   const stages = QUICK ? 2 : 3;
   for (let i = 1; i <= stages; i++) {
-    const r = await playBattle(`S${i}`);
+    const r = await playBattle(`S${i}`, i === 1 ? { onTick: callSupport } : {});
     if (r !== 'win') {
       fail(`S${i}: 충분히 강한 가방(Lv8)인데 결과가 ${r}`);
       break;
@@ -448,6 +600,12 @@ async function run() {
     }
   }
 
+  if (!supported) fail('지원군 검사를 못 함');
+  }
+
+  if (part === 'special') {
+  await save(strong);
+  await boot();
   // 2-1) 무한 대치 방지: 사제 혼자 선 열 위로 고블린 → 사제는 공격을 못 하고 스스로 치료, 고블린은 사제만 때림.
   //      (v0.5.4 CI 에서 실제로 웨이브가 끝나지 않음) → 광폭화로 반드시 끝나야 한다
   console.log('\n▶ 무한 대치 방지 (사제 혼자 있는 열)');
@@ -489,9 +647,66 @@ async function run() {
     else ok('외톨이 사제: 웨이브가 정상적으로 끝남');
   } else if (rl !== 'win') fail(`외톨이 사제: 결과 ${rl}`);
 
+  // 2-2) 새 몬스터·보스: 한 판에 모두 불러내 행동과 분열·소환을 확인
+  console.log('\n▶ 새 몬스터 · 무한 균열');
+  await save({ ...strong, levels: Object.fromEntries(units.map((k) => [k, 25])), stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 } });
+  await boot();
+  await ev(() => {
+    const g = window.game;
+    g.scene.getScenes(true).forEach((x) => g.scene.stop(x.scene.key));
+    g.scene.start('Battle', { stageId: 3 });
+  });
+  await sleep(600);
+  const NEW = ['shielder', 'shaman', 'splitter', 'boneking', 'voideye'];
+  const seen = new Set();
+  let called = 0;
+  const rn = await playBattle('새몬스터', {
+    checkBless: false,
+    onTick: async (st) => {
+      if (st.phase === 'fight' && called <= st.wave && st.wave < 2) {
+        called = st.wave + 1;
+        await ev((ids) => ids.forEach((id, i) => window.__pt.battle().spawnEnemy(id, 90 + i * 130)), st.wave ? NEW.slice(3) : NEW.slice(0, 3));
+        await sleep(500);
+        await shot(`새몬스터_w${st.wave + 1}`);
+      }
+      (await ev(() => window.__pt.battle().enemies.map((e) => e.def.id))).forEach((x) => seen.add(x));
+    },
+  });
+  const kills = await ev(() => JSON.parse(localStorage.getItem('riftstack.save.v1')).kills);
+  if (rn !== 'win') fail(`새 몬스터: Lv25 가방인데 결과 ${rn}`);
+  for (const id of [...NEW, 'slimelet', 'skeleton']) if (!kills[id]) fail(`새 몬스터: ${id} 처치 기록이 없음 (화면에 나옴: ${seen.has(id)})`);
+  if (NEW.every((id) => kills[id]) && kills.slimelet && kills.skeleton) ok('새 몬스터 5종 등장·분열·소환·처치 기록');
+
+  // 2-3) 무한 균열: 끝까지 가서 기록이 남는지
+  await save({ ...strong, levels: Object.fromEntries(units.map((k) => [k, 1])), stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 } });
+  await boot();
+  await tap('무한 균열');
+  await tap('출격');
+  await expectScene('Battle', '무한 균열 출격');
+  // 4웨이브부터 시작하는 상황으로 바꿔 시간을 줄인다
+  await ev(() => { window.__pt.battle().waveIdx = 6; });
+  const re = await playBattle('무한', { onlyCols: [0], checkBless: false });
+  const es = await ev(() => ({ w: window.__pt.battle().waveIdx, s: JSON.parse(localStorage.getItem('riftstack.save.v1')) }));
+  if (re !== 'lose') fail(`무한 균열: 결과 ${re}`);
+  else if (es.w > 6 && es.s.endlessBest !== es.w) fail(`무한 균열: ${es.w}웨이브를 막았는데 기록 ${es.s.endlessBest}`);
+  else if (!(es.s.gold > 0)) fail('무한 균열: 골드를 받지 못함');
+  else ok(`무한 균열: ${es.w}웨이브, 기록 ${es.s.endlessBest}, 골드 ${es.s.gold}`);
+  await tap('다시 도전');
+  await sleep(1500);
+  const again = await ev(() => ({ s: window.__pt.state(), e: window.__pt.battle()?.endless }));
+  if (!again.e || again.s.wave !== 0) fail('다시 도전이 무한 균열 1웨이브로 시작하지 않음');
+  // 여기서 끝내기 → 결과 화면
+  await tapAt(660, 48);
+  await sleep(400);
+  await tap('여기서 끝내기');
+  await sleep(600);
+  if ((await ev(() => window.__pt.state())).phase !== 'over') fail('여기서 끝내기를 눌러도 결과가 나오지 않음');
+  }
+
+  if (part === 'lose') {
   // 3) 일부러 성벽을 뚫리게 → 패배 → '다시 하기' → 다시 성벽 피격 (전투를 다시 시작할 때만 생기는 문제)
   console.log('\n▶ 성벽 피격 · 패배 · 다시 하기 · 판이 가득 찼을 때');
-  const weak = { ...strong, levels: Object.fromEntries(units.map((k) => [k, 1])), stars: Object.fromEntries([...Array(24)].map((_, i) => [i + 1, 3])) };
+  const weak = { ...strong, levels: Object.fromEntries(units.map((k) => [k, 1])), stars: Object.fromEntries([...Array(31)].map((_, i) => [i + 1, 3])) };
   await save(weak);
   await boot();
   await ev(() => {
@@ -546,6 +761,7 @@ async function run() {
       }
     },
   });
+  if ((await ev(() => window.__pt.state())).stage !== 32) fail('패배판이 32스테이지가 아님');
   if (r1 !== 'lose') fail(`패배판1: 약한 가방 + 한 열만 썼는데 결과가 ${r1}`);
   else ok('패배판1: 성벽이 뚫려 패배');
   if (!pauseChecked) notes.push('일시정지 검사를 못 함');
@@ -557,17 +773,26 @@ async function run() {
   else ok('패배판2: 다시 하기 후에도 정상 진행');
   await tap('로비');
   await expectScene('Menu', '결과 → 로비');
+  }
 
-  await browser.close();
+  await page.context().close();
 }
 
 let server;
 try {
   if (!process.argv.includes('--no-build')) build();
   server = await serve();
-  await run();
+  rmSync(OUT, { recursive: true, force: true });
+  mkdirSync(OUT, { recursive: true });
+  const exe = process.env.PLAYTEST_CHROMIUM || (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
+  const browser = await chromium.launch(exe ? { executablePath: exe } : {});
+  const only = process.argv.find((a) => a.startsWith('--part='))?.slice(7).split(',');
+  await Promise.all(
+    ['ui', 'win', 'special', 'lose'].filter((x) => !only || only.includes(x)).map((x) => run(browser, x).catch((e) => failAll(`[${x}] 검수 스크립트 오류: ${e.stack || e}`))),
+  );
+  await browser.close();
 } catch (e) {
-  fail(`검수 스크립트 오류: ${e.stack || e}`);
+  failAll(`검수 스크립트 오류: ${e.stack || e}`);
 } finally {
   if (server) {
     try {

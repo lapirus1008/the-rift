@@ -1,21 +1,39 @@
 import Phaser from 'phaser';
-import { STAGES, CHAPTERS, STAGES_PER_CHAPTER, recommendedLevel } from '../data/stages';
-import { load, persist, clearedStage, bagValid, bagLevel, claimMonthly, MISSIONS, ALL_DONE, dailyOf, claimMission, claimableMissions, missionDone, summonDaily, replaceSave } from '../core/save';
+import { STAGES, CHAPTERS, STAGES_PER_CHAPTER, ENDLESS_UNLOCK } from '../data/stages';
+import { load, persist, clearedStage, claimMonthly, MISSIONS, ALL_DONE, dailyOf, claimMission, claimableMissions, missionDone, summonDaily, replaceSave, claimables } from '../core/save';
+import { bagPower } from '../core/power';
+import { myHero, publish } from '../core/friends';
 import { sfx, setMusicMode } from '../core/sfx';
 import { openSettings } from '../ui/settings';
+import { openStageInfo } from '../ui/stageInfo';
+import { openProfile } from '../ui/profile';
 import { cloudAvailable, cloudState, cloudLoad, progressOf } from '../core/cloud';
 import { adsAvailable, adsLeft, showRewarded, AD_GEMS } from '../core/ads';
-import { W, H, C, txt, button, panel, toast, starsText, topBar, drawBar } from '../ui/theme';
-import { texKey } from './BootScene';
+import { W, H, C, txt, button, panel, toast, starsText, topBar, drawBar, popup, fit } from '../ui/theme';
+import { texKey, ensureBg } from './BootScene';
 import { RARITY_COLOR } from '../data/units';
 import { SUMMON_COST_1 } from '../core/gacha';
+
+/** 지도 위 스테이지 자리 (아래에서 위로 굽이치는 길) */
+const NODE = [
+  [130, 905], [285, 940], [445, 915], [600, 860], [500, 765],
+  [340, 745], [175, 700], [150, 590], [310, 545], [520, 575],
+];
+const MAP_TOP = 420;
+const MAP_BOTTOM = 990;
 
 export class MenuScene extends Phaser.Scene {
   private chapter = -1;
   private dyn: Phaser.GameObjects.GameObject[] = [];
+  private bgImg!: Phaser.GameObjects.Image;
 
   constructor() {
     super('Menu');
+  }
+
+  init(data?: { chapter?: number }) {
+    this.chapter = data?.chapter ?? -1;
+    this.dyn = [];
   }
 
   /** 앱을 새로 설치한 기기: 로그인돼 있고 클라우드에 진행이 있으면 한 번 불러오기를 제안 */
@@ -37,145 +55,191 @@ export class MenuScene extends Phaser.Scene {
   create() {
     void this.offerRestore();
     const save = load();
-    this.add.image(W / 2, H / 2, 'bg');
+    void publish(save);
+    this.bgImg = this.add.image(W / 2, H / 2, 'bg');
 
     setMusicMode('menu');
     topBar(this, save.gold, save.gems, () => openSettings(this, () => this.scene.restart()), () => this.scene.start('Shop'));
 
-    const title = txt(this, W / 2, 130, 'RIFT STACK', 60, C.white, true);
-    txt(this, W / 2, 200, '균열 스택', 22, C.accent, true);
-    this.tweens.add({ targets: title, y: 134, yoyo: true, repeat: -1, duration: 1400, ease: 'Sine.inOut' });
-
     const got = claimMonthly(save);
     if (got) this.time.delayedCall(300, () => toast(this, `월정액 보석 +${got}`, 600, RARITY_COLOR.rare));
 
-    // 일일 임무 (보상이 있으면 빨간 점)
-    const ready = claimableMissions(save);
-    button(this, adsAvailable() ? 190 : W / 2, 262, adsAvailable() ? 300 : 400, 60, '일일 임무', () => this.showMissions(), 0x5a3a7a, 22);
-    if (ready) {
-      const dx = adsAvailable() ? 330 : W / 2 + 196;
-      const dot = this.add.circle(dx, 236, 16, C.bad).setStrokeStyle(3, 0x0d0916);
-      txt(this, dx, 236, `${ready}`, 16, C.white, true);
-      this.tweens.add({ targets: dot, scale: 1.2, yoyo: true, repeat: -1, duration: 450 });
-    }
+    // ── 내 정보 (누르면 내 현황) ──
+    panel(this, W / 2, 140, 684, 108, 0x241a3a, C.gold);
+    const hero = this.add.image(82, 138, texKey(myHero(save))).setDisplaySize(84, 84);
+    this.tweens.add({ targets: hero, scaleY: hero.scaleY * 1.04, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.inOut' });
+    fit(txt(this, 144, 116, save.name || '이름 없는 용사', 24, C.white, true).setOrigin(0, 0.5), 250);
+    txt(this, 144, 160, `전투력 ${bagPower(save).toLocaleString()}`, 22, C.gold, true).setOrigin(0, 0.5);
+    const stars = Object.values(save.stars).reduce((a, b) => a + b, 0);
+    txt(this, 560, 116, `★ ${stars}/${STAGES.length * 3}`, 22, C.gold).setOrigin(1, 0.5);
+    txt(this, 560, 160, `무한 ${save.endlessBest}웨이브`, 19, C.dim).setOrigin(1, 0.5);
+    button(this, 632, 140, 104, 72, '현황', () => openProfile(this, () => this.scene.restart({ chapter: this.chapter })), 0x5a3a7a, 22);
 
-    // 보상형 광고: 하루 몇 번 무료 보석
-    if (adsAvailable()) {
-      const left = adsLeft('gems');
-      let busy = false;
-      const b = button(this, 530, 262, 300, 60, left ? `광고 보고 보석 +${AD_GEMS} (${left})` : '광고 보석: 내일 다시', async () => {
-        if (busy) return;
-        busy = true;
-        const r = await showRewarded('gems');
-        busy = false;
-        if (!r.ok) return toast(this, r.reason ?? '광고 오류', 640, C.bad);
-        const s = load();
-        s.gems += AD_GEMS;
-        persist();
-        sfx.coin();
-        toast(this, `보석 +${AD_GEMS}`, 640, RARITY_COLOR.rare);
-        this.time.delayedCall(500, () => this.scene.restart());
-      }, 0x3d6b4a, 18);
-      b.setEnabled(left > 0);
-    }
+    // ── 바로가기 한 줄 ──
+    const daily = claimableMissions(save);
+    const rec = claimables(save).length;
+    const quick: [string, () => void, number, number][] = [
+      ['일일 임무', () => this.showMissions(), 0x5a3a7a, daily],
+      ['기록실', () => this.scene.start('Records'), 0x5a3a7a, rec],
+      ['친구', () => this.scene.start('Friends'), 0x3a4a8a, 0],
+    ];
+    if (adsAvailable()) quick.push([adsLeft('gems') ? `광고 보석 +${AD_GEMS}` : '광고 내일', () => void this.adGems(), 0x3d6b4a, 0]);
+    const qw = (684 - (quick.length - 1) * 12) / quick.length;
+    quick.forEach(([label, fn, color, n], i) => {
+      const x = 18 + qw / 2 + i * (qw + 12);
+      const b = button(this, x, 240, qw, 62, label, fn, color, 20);
+      fit(b.label, qw - 16);
+      if (n) this.dot(x + qw / 2 - 12, 214, n);
+    });
 
-    // 가방 미리보기 + 평균 레벨
-    panel(this, W / 2, 360, 660, 104);
-    save.bag.forEach((id, i) => this.add.image(W / 2 - 280 + i * 80, 346, texKey(id)).setDisplaySize(60, 60));
-    txt(this, W / 2, 394, `가방 평균 Lv.${bagLevel(save)}`, 16, C.dim);
-
-    const cleared = clearedStage(save);
-    if (this.chapter < 0) this.chapter = Math.min(CHAPTERS.length - 1, Math.floor(cleared / STAGES_PER_CHAPTER));
+    // ── 챕터 지도 ──
+    if (this.chapter < 0) this.chapter = Math.min(CHAPTERS.length - 1, Math.floor(clearedStage(save) / STAGES_PER_CHAPTER));
     this.drawChapter();
 
-    // 하단 메뉴
-    button(this, 125, 1185, 210, 92, '가방 편성', () => this.scene.start('BagEdit'), 0x3d6b4a, 26);
-    const glow = this.add.image(W / 2, 1185, 'orb').setTint(RARITY_COLOR.legend).setScale(7, 4.5).setAlpha(0.5);
+    // ── 이어서 도전 / 무한 균열 ──
+    const cleared = clearedStage(save);
+    const next = STAGES[Math.min(cleared, STAGES.length - 1)];
+    const go = button(this, 246, 1062, 456, 92, cleared >= STAGES.length ? '모두 클리어! 다시 도전' : `이어서 도전  ${next.id}`, () => openStageInfo(this, next), 0x2f7a48, 30);
+    this.tweens.add({ targets: go.root, scale: 1.025, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.inOut' });
+    const open = cleared >= ENDLESS_UNLOCK;
+    button(this, 594, 1062, 216, 92, open ? '무한 균열' : `무한 균열\n${ENDLESS_UNLOCK}단계 해금`, () => {
+      if (!open) return toast(this, `스테이지 ${ENDLESS_UNLOCK}을 클리어하면 열려요`, 960, C.gold);
+      openStageInfo(this, null);
+    }, open ? 0x7a5a1a : 0x3a3448, open ? 26 : 19);
+
+    // ── 하단 메뉴 ──
+    button(this, 125, 1190, 210, 92, '가방 편성', () => this.scene.start('BagEdit'), 0x3d6b4a, 26);
+    const glow = this.add.image(W / 2, 1190, 'orb').setTint(RARITY_COLOR.legend).setScale(7, 4.5).setAlpha(0.5);
     this.tweens.add({ targets: glow, alpha: 0.15, yoyo: true, repeat: -1, duration: 800 });
-    button(this, W / 2, 1185, 210, 92, '용사 소환', () => this.scene.start('Summon'), 0x7a4a1a, 26);
-    const peek = this.add.image(W / 2 + 84, 1128, texKey('dragon')).setDisplaySize(64, 64);
-    this.tweens.add({ targets: peek, y: 1120, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.inOut' });
+    button(this, W / 2, 1190, 210, 92, '용사 소환', () => this.scene.start('Summon'), 0x7a4a1a, 26);
     const freeLeft = summonDaily(save).free;
-    if (freeLeft > 0 || save.gems >= SUMMON_COST_1) {
-      const badge = txt(this, W / 2 - 60, 1136, freeLeft > 0 ? '무료 소환!' : '소환 가능!', 16, C.good, true);
-      this.tweens.add({ targets: badge, scale: 1.15, yoyo: true, repeat: -1, duration: 500 });
-    }
-    button(this, W - 125, 1185, 210, 92, '상점', () => this.scene.start('Shop'), 0x3a4a8a, 26);
+    if (freeLeft > 0 || save.gems >= SUMMON_COST_1) this.dot(W / 2 + 92, 1150, freeLeft > 0 ? '무료' : '!');
+    button(this, W - 125, 1190, 210, 92, '상점', () => this.scene.start('Shop'), 0x3a4a8a, 26);
+  }
+
+  /** 빨간 알림 점 */
+  private dot(x: number, y: number, n: number | string) {
+    const t = txt(this, 0, 0, `${n}`, 15, C.white, true);
+    const c = this.add.container(x, y, [this.add.rectangle(0, 0, Math.max(34, t.width + 14), 32, C.bad).setStrokeStyle(3, 0x0d0916), t]).setDepth(20);
+    this.tweens.add({ targets: c, scale: 1.12, yoyo: true, repeat: -1, duration: 450 });
+  }
+
+  /** 보상형 광고: 하루 몇 번 무료 보석 */
+  private adBusy = false;
+  private async adGems() {
+    if (!adsLeft('gems')) return toast(this, '오늘은 모두 봤어요. 내일 다시 만나요', 640, C.dim);
+    if (this.adBusy) return;
+    this.adBusy = true;
+    const r = await showRewarded('gems');
+    this.adBusy = false;
+    if (!r.ok) return toast(this, r.reason ?? '광고 오류', 640, C.bad);
+    const s = load();
+    s.gems += AD_GEMS;
+    persist();
+    sfx.coin();
+    toast(this, `보석 +${AD_GEMS}`, 640, RARITY_COLOR.rare);
+    this.time.delayedCall(500, () => this.scene.restart({ chapter: this.chapter }));
   }
 
   private showMissions() {
-    const layer = this.add.container(0, 0).setDepth(3000);
-    layer.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive());
-    layer.add(panel(this, W / 2, 625, 620, 710, C.panel, C.accent));
-    layer.add(txt(this, W / 2, 345, '일일 임무', 38, C.white, true));
-    layer.add(txt(this, W / 2, 390, '매일 자정에 초기화 · 보상은 보석', 18, C.dim));
+    const { layer, top, bottom, close } = popup(this, '일일 임무', 760);
+    layer.add(txt(this, W / 2, top + 96, '매일 자정에 초기화 · 보상은 보석', 18, C.dim));
     const s = load();
     const d = dailyOf(s);
     const rows = [...MISSIONS.map((m) => ({ id: m.id, name: m.name, goal: m.goal, gems: m.gems })), { ...ALL_DONE, goal: MISSIONS.length }];
     rows.forEach((m, i) => {
-      const y = 460 + i * 112;
+      const y = top + 172 + i * 112;
       const all = m.id === ALL_DONE.id;
       const prog = all ? MISSIONS.filter((x) => missionDone(s, x.id)).length : d.prog[m.id] ?? 0;
       const claimed = d.claimed.includes(m.id);
       const done = missionDone(s, m.id);
-      layer.add(panel(this, W / 2, y, 560, 96, all ? 0x2a2410 : 0x1b1430, done && !claimed ? C.gold : C.line, 12));
-      layer.add(txt(this, 100, y - 20, m.name, 22, all ? C.gold : C.white, true).setOrigin(0, 0.5));
+      layer.add(panel(this, W / 2, y, 600, 98, all ? 0x2a2410 : 0x1b1430, done && !claimed ? C.gold : C.line, 12));
+      layer.add(txt(this, 82, y - 20, m.name, 22, all ? C.gold : C.white, true).setOrigin(0, 0.5));
       const g = this.add.graphics();
-      drawBar(g, 100, y + 10, 260, 16, Math.min(prog, m.goal) / m.goal, done ? C.good : C.accent);
+      drawBar(g, 82, y + 14, 260, 16, Math.min(prog, m.goal) / m.goal, done ? C.good : C.accent);
       layer.add(g);
-      layer.add(txt(this, 380, y + 18, `${Math.min(prog, m.goal)}/${m.goal}`, 18, C.dim).setOrigin(0, 0.5));
-      const b = button(this, 560, y, 150, 64, claimed ? '받음' : `보석 ${m.gems}`, () => {
+      layer.add(txt(this, 360, y + 22, `${Math.min(prog, m.goal)}/${m.goal}`, 18, C.dim).setOrigin(0, 0.5));
+      const b = button(this, 570, y, 150, 64, claimed ? '받음' : `보석 ${m.gems}`, () => {
         const got = claimMission(load(), m.id);
         if (!got) return;
         sfx.coin();
         toast(this, `보석 +${got}`, 300, RARITY_COLOR.rare);
         layer.destroy();
-        this.time.delayedCall(250, () => this.scene.restart());
+        this.time.delayedCall(250, () => this.scene.restart({ chapter: this.chapter }));
       }, done && !claimed ? 0x3d6b4a : C.panelLight, 20);
       b.setEnabled(done && !claimed);
       layer.add(b.root);
     });
-    layer.add(txt(this, W / 2, 880, '균열 낙뢰: 전투 중 적을 처치해 충전 → 버튼을 누르고 적을 탭', 16, C.dim));
-    layer.add(button(this, W / 2, 930, 240, 64, '닫기', () => layer.destroy(), C.panelLight, 24).root);
+    layer.add(txt(this, W / 2, bottom - 128, '균열 낙뢰는 전투 중 적을 처치하면 충전돼요', 17, C.dim));
+    layer.add(button(this, W / 2, bottom - 62, 240, 68, '닫기', close, C.panelLight, 24).root);
   }
 
+  // ── 챕터 지도 ───────────────────────────────────────────
   private drawChapter() {
     this.dyn.forEach((o) => o.destroy());
     this.dyn = [];
     const keep = <T extends Phaser.GameObjects.GameObject>(o: T) => (this.dyn.push(o), o);
     const save = load();
     const cleared = clearedStage(save);
-    const myLv = bagLevel(save);
     const ch = this.chapter;
+    this.bgImg.setTexture(ensureBg(this, `ch${ch + 1}`));
 
-    keep(txt(this, W / 2, 452, `챕터 ${ch + 1}. ${CHAPTERS[ch].name}`, 28, C.white, true));
-    const prev = button(this, 70, 452, 80, 60, '<', () => ((this.chapter = ch - 1), this.drawChapter()), C.panelLight, 28);
-    const next = button(this, W - 70, 452, 80, 60, '>', () => ((this.chapter = ch + 1), this.drawChapter()), C.panelLight, 28);
+    // 챕터 이름 + 이동
+    keep(panel(this, W / 2, 344, 684, 84, 0x1b1430, C.line));
+    keep(txt(this, W / 2, 330, `챕터 ${ch + 1}. ${CHAPTERS[ch].name}`, 27, C.white, true));
+    const chStars = STAGES.slice(ch * STAGES_PER_CHAPTER, (ch + 1) * STAGES_PER_CHAPTER).reduce((a, st) => a + (save.stars[st.id] ?? 0), 0);
+    keep(txt(this, W / 2, 366, `★ ${chStars}/${STAGES_PER_CHAPTER * 3}`, 18, C.gold));
+    const move = (d: number) => () => ((this.chapter = ch + d), this.drawChapter());
+    const prev = button(this, 66, 344, 76, 64, '<', move(-1), C.panelLight, 28);
+    const next = button(this, W - 66, 344, 76, 64, '>', move(1), C.panelLight, 28);
     prev.setEnabled(ch > 0);
-    next.setEnabled(ch < CHAPTERS.length - 1 && cleared >= (ch + 1) * STAGES_PER_CHAPTER);
+    next.setEnabled(ch < CHAPTERS.length - 1);
     keep(prev.root);
     keep(next.root);
 
-    for (let i = 0; i < STAGES_PER_CHAPTER; i++) {
-      const st = STAGES[ch * STAGES_PER_CHAPTER + i];
-      const x = i % 2 === 0 ? W / 2 - 165 : W / 2 + 165;
-      const y = 540 + Math.floor(i / 2) * 106;
-      const locked = st.id > cleared + 1;
-      const stars = save.stars[st.id] ?? 0;
-      const rec = recommendedLevel(st);
-      const fill = st.boss ? 0x5a2a5a : st.id === cleared + 1 ? 0x4a3a78 : C.panelLight;
-      const b = button(this, x, y, 310, 92, '', () => {
-        if (!bagValid(save)) return toast(this, '가방 8칸을 먼저 채우세요', 600, C.bad);
-        this.scene.start('Battle', { stageId: st.id });
-      }, fill, 22);
-      b.label.setText(`${st.id}${st.boss ? ' BOSS' : ''}`).setY(-16);
-      b.setEnabled(!locked);
-      keep(b.root);
-      if (!locked) {
-        keep(txt(this, x + 90, y - 16, starsText(stars), 20, C.gold, true));
-        // 권장 레벨: 내 가방이 모자라면 빨간색 → 강화/상점으로 유도
-        keep(txt(this, x, y + 20, `권장 Lv.${rec}`, 18, myLv >= rec ? C.good : C.bad, true));
-      } else keep(txt(this, x, y + 20, '잠김', 18, C.dim));
+    // 길: 지나온 길은 금빛, 갈 길은 어두운 점선
+    const g = keep(this.add.graphics());
+    g.fillStyle(0x000000, 0.28).fillRoundedRect(18, MAP_TOP, W - 36, MAP_BOTTOM - MAP_TOP, 18);
+    for (let i = 0; i < NODE.length - 1; i++) {
+      const [x0, y0] = NODE[i];
+      const [x1, y1] = NODE[i + 1];
+      const open = ch * STAGES_PER_CHAPTER + i + 1 <= cleared;
+      const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 16);
+      for (let k = 1; k < n; k++) {
+        const x = x0 + ((x1 - x0) * k) / n;
+        const y = y0 + ((y1 - y0) * k) / n + Math.sin((k / n) * Math.PI) * 8;
+        g.fillStyle(0x0d0916, 0.9).fillRect(x - 6, y - 5, 12, 12);
+        g.fillStyle(open ? C.gold : 0x5a5470, 1).fillRect(x - 4, y - 4, 8, 8);
+      }
     }
+    NODE.forEach(([x, y], i) => {
+      const st = STAGES[ch * STAGES_PER_CHAPTER + i];
+      const locked = st.id > cleared + 1;
+      const cur = st.id === cleared + 1;
+      const stars = save.stars[st.id] ?? 0;
+      const sz = st.boss ? 104 : 82;
+      if (cur) {
+        const glow = keep(this.add.image(x, y, 'orb').setTint(C.gold).setScale(8).setAlpha(0.7));
+        this.tweens.add({ targets: glow, scale: 9.5, alpha: 0.3, yoyo: true, repeat: -1, duration: 650 });
+      }
+      const fill = locked ? 0x2c2840 : st.boss ? 0x7a2a3a : cur ? 0x8a6a1a : 0x4a3a78;
+      const b = button(this, x, y, sz, sz, st.boss ? '' : `${st.id}`, () => {
+        if (locked) return toast(this, `스테이지 ${st.id - 1}을 먼저 클리어하세요`, 700, C.gold);
+        openStageInfo(this, st);
+      }, fill, 28);
+      keep(b.root);
+      if (locked) b.label.setAlpha(0.6);
+      if (st.boss) {
+        const img = this.add.image(0, -10, texKey(CHAPTERS[ch].boss)).setDisplaySize(78, 78);
+        if (locked) img.setTint(0x605870);
+        b.root.addAt(img, 2);
+        b.root.add(txt(this, 0, 36, `${st.id}`, 18, locked ? C.dim : C.white, true));
+      }
+      if (!locked && !cur) keep(txt(this, x, y + sz / 2 + 14, starsText(stars), 17, C.gold, true));
+      if (cur) {
+        const me = keep(this.add.image(x, y - sz / 2 - 34, texKey(myHero(save))).setDisplaySize(68, 68));
+        this.tweens.add({ targets: me, y: me.y - 10, yoyo: true, repeat: -1, duration: 420, ease: 'Quad.out' });
+      }
+    });
   }
 }
