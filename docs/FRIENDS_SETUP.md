@@ -1,5 +1,7 @@
 # 온라인 친구 켜기 (Firebase, 한 번만)
 
+**상태: 완료.** 프로젝트 `rift-stack-58be8`, 0.6.3 부터 켜짐. 규칙을 바꾸면 4번(게시)을 다시 하고 아래 `--live` 검사를 돌린다.
+
 켜기 전에는 **명함 코드**를 메신저로 주고받는 방식만 됩니다(받은 시점의 정보). 아래를 마치면 8자 친구 코드로 서로의 스테이지·전투력을 바로 조회하고 친구 신청도 주고받습니다.
 
 메뉴 이름은 콘솔 버전에 따라 조금 다를 수 있습니다. 괄호 안은 다른 버전의 이름입니다.
@@ -26,4 +28,10 @@ Firestore 무료 한도는 콘솔의 **사용량** 탭에서 확인합니다. �
 
 ```bash
 npx firebase-tools@14 emulators:exec --project demo-rift --config firebase/firebase.json "node tools/rules-test.mjs && node tools/friends-test.mjs"
+```
+
+진짜 서버 확인 (임시 계정을 만들고 끝나면 지운다):
+
+```bash
+node tools/rules-test.mjs --live && node tools/friends-test.mjs --live
 ```

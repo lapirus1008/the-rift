@@ -1,6 +1,7 @@
 /**
  * 온라인 친구 검사: 에뮬레이터에 두 사람이 접속해 화면을 직접 눌러 친구를 맺는다
  *   npx firebase-tools emulators:exec --project demo-rift --config firebase/firebase.json "node tools/friends-test.mjs"
+ * 진짜 서버로: node tools/friends-test.mjs --live  (만든 계정과 명함은 끝나면 지운다)
  */
 import { execSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -8,10 +9,11 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { extname } from 'node:path';
 import { chromium } from 'playwright';
 
+const LIVE = process.argv.includes('--live');
 const OUT = 'dist-friends';
 execSync(`npx vite build --mode playtest --outDir ${OUT} --emptyOutDir --logLevel error`, {
   stdio: 'inherit',
-  env: { ...process.env, VITE_FB_KEY: 'x', VITE_FB_PROJECT: 'demo-rift', VITE_FB_AUTH_HOST: 'http://127.0.0.1:9099/identitytoolkit.googleapis.com', VITE_FB_TOKEN_HOST: 'http://127.0.0.1:9099/securetoken.googleapis.com', VITE_FB_DB_HOST: 'http://127.0.0.1:8088' },
+  env: LIVE ? process.env : { ...process.env, VITE_FB_KEY: 'x', VITE_FB_PROJECT: 'demo-rift', VITE_FB_AUTH_HOST: 'http://127.0.0.1:9099/identitytoolkit.googleapis.com', VITE_FB_TOKEN_HOST: 'http://127.0.0.1:9099/securetoken.googleapis.com', VITE_FB_DB_HOST: 'http://127.0.0.1:8088' },
 });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 const srv = createServer((q, r) => {
@@ -20,7 +22,8 @@ const srv = createServer((q, r) => {
   r.writeHead(200, { 'Content-Type': MIME[extname(f)] ?? 'application/octet-stream' }).end(readFileSync(f));
 }).listen(4325);
 const exe = existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined;
-const browser = await chromium.launch(exe ? { executablePath: exe } : {});
+const proxy = LIVE && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } } : {};
+const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), ...proxy });
 let bad = 0;
 const check = (n, v, extra = '') => (console.log(`${v ? '✔' : '✖'} ${n} ${v ? '' : extra}`), v || bad++);
 const until = async (fn, ms = 9000) => {
@@ -98,6 +101,11 @@ await until(c.code);
 c.answer = 'ZZZZ9999';
 await c.tap('친구 추가');
 check('없는 코드는 추가되지 않음', (await until(() => c.has('쓰는 용사가 없어요'))) && !(await c.save()).friends?.length);
+for (const p of [a, c]) {
+  await p.open();
+  await p.tap('온라인 정보 삭제');
+  check('검사용 온라인 정보 정리', await until(async () => !(await p.code())));
+}
 await browser.close();
 srv.close();
 process.exit(bad ? 1 : 0);

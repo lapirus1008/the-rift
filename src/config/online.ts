@@ -5,8 +5,8 @@
  */
 const env = import.meta.env as Record<string, string | undefined>;
 export const ONLINE = {
-  apiKey: env.VITE_FB_KEY ?? '',
-  projectId: env.VITE_FB_PROJECT ?? '',
+  apiKey: env.VITE_FB_KEY ?? 'AIzaSyCmH8WYSB8cE50HABA_9ODoQS8v5du0rSg',
+  projectId: env.VITE_FB_PROJECT ?? 'rift-stack-58be8',
   /** 자동 검수·개발용 에뮬레이터 주소 */
   authHost: env.VITE_FB_AUTH_HOST ?? 'https://identitytoolkit.googleapis.com',
   tokenHost: env.VITE_FB_TOKEN_HOST ?? 'https://securetoken.googleapis.com',

@@ -350,6 +350,8 @@ async function run(browser, part) {
   if (await tap('친구')) {
     await expectScene('Friends', '친구');
     await layout('친구 (빈 목록)', true);
+    if (!(await ev(() => window.__pt.find('온라인 친구 시작')))) fail('친구 화면에 [온라인 친구 시작] 버튼이 없음 (서버 설정이 빠졌나?)');
+    else ok('온라인 친구 시작 버튼');
     const body = JSON.stringify(['Xtest12345', '친구하나', 34, 2140, 17, 'riftchild', 14, 1, 'guard.guard.sniper.mage.mage.priest.spear.archer', Date.now()]);
     answer = '[균열 스택] 친구하나의 명함\nRF1-' + Buffer.from(body, 'utf8').toString('base64');
     await tap('친구 추가');
