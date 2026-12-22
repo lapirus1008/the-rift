@@ -1,5 +1,5 @@
 <!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.6.5)
+# 이미지 요청서 (v0.6.6)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
 11번부터는 예전 요청서와 번호가 다릅니다. 이 문서를 기준으로 해 주세요.
@@ -15,58 +15,8 @@
 
 | 번호 | 내용 | 장수 |
 |---|---|---|
-| 1~30, 35~36 | 새 몬스터·보스·배경, 용사 14명과 몬스터 6종 공격 자세, 소환 연출 | 완료 |
-| 31~34 | 몬스터 공격 자세 | 4 |
+| 1~36 | 새 몬스터·보스·배경, 용사 14명과 몬스터 10종 공격 자세, 소환 연출 | 완료 |
 
----
-
-# 몬스터 공격 자세
-
-없어도 지금처럼 몸으로 부딪치는 동작이 나옵니다.
-
-## 31. 방패병
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/shielder.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the orc guard behind the spiked tower shield, bashing forward with the shield, roaring. Facing the viewer. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> shielder_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 32. 치유 주술사
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/shaman.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the goblin shaman with the bone mask, raising the skull staff high, the green skull shining brightly. Facing the viewer. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> shaman_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 33. 분열 슬라임
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/splitter.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the big cracked magenta slime, stretching upward to slam down, the crack opening wide. Facing the viewer. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> splitter_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 34. 새끼 슬라임
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/slimelet.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the tiny magenta slime, jumping and biting, mouth wide open. Facing the viewer. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> slimelet_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
 
 ---
 
