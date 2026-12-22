@@ -10,6 +10,8 @@
  *       건너뛸 칸은 - 로 (knight,-,spear,priest)
  *   --holes archer,oracle : 지정한 캐릭터는 몸에 둘러싸인 흰 배경 구멍도 투명하게
  *       (흰 옷 캐릭터에는 쓰지 말 것)
+ *   --crop x,y,w,h : 이미지의 이 부분만 사용 (워터마크나 필요 없는 캐릭터를 뺄 때)
+ *   --bright 1.3 : 너무 어두워 전장에 묻히는 캐릭터를 밝게
  *
  * 1) 테두리에서 시작해 배경색과 비슷한 픽셀을 투명하게 (flood fill → 캐릭터 내부 색은 보존)
  * 2) 내용 영역만 잘라내고 정사각형으로 맞춤 (발끝 기준 하단 정렬)
@@ -32,16 +34,27 @@ const opt = (name, def) => {
 const size = opt('size', 64);
 const tol = opt('tol', 48);
 const colors = opt('colors', 24);
+const bright = opt('bright', 1);
 // --holes archer,oracle : 캐릭터 안에 갇힌 흰 배경(활 시위 안쪽 등)도 투명하게
 const hi = args.indexOf('--holes');
 const holes = hi < 0 ? [] : args.splice(hi, 2)[1].split(',');
+const ci = args.indexOf('--crop');
+const crop = ci < 0 ? null : args.splice(ci, 2)[1].split(',').map(Number);
 const [input, idArg] = args;
 if (!input || !idArg) {
   console.error('사용법: npm run sprite -- <입력 이미지> <캐릭터 id> [--size 64] [--tol 48] [--colors 24]');
   process.exit(1);
 }
 
-const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+let image = sharp(input);
+if (crop) {
+  if (crop.length !== 4 || crop.some((n) => !Number.isInteger(n) || n < 0)) {
+    console.error('--crop 은 x,y,너비,높이 (정수 4개)로 적어주세요.');
+    process.exit(1);
+  }
+  image = image.extract({ left: crop[0], top: crop[1], width: crop[2], height: crop[3] });
+}
+const { data, info } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 const { width: w, height: h } = info;
 const px = (x, y) => (y * w + x) * 4;
 
@@ -154,12 +167,32 @@ async function saveRegion(id, r) {
     .toBuffer();
 
   const out = path.join(outDir, `${id}.png`);
-  await sharp(square)
+  const small = await sharp(square)
     .resize(size, size, { kernel: 'nearest' })
+    .modulate({ brightness: bright })
+    .raw()
+    .toBuffer();
+  despeckle(small);
+  await sharp(small, { raw: { width: size, height: size, channels: 4 } })
     .png({ palette: true, colors, dither: 0 })
     .toFile(out);
 
   console.log(`완료: ${path.relative(process.cwd(), out)} (${size}x${size}, 배경색 rgb(${bg.map(Math.round).join(',')}))`);
+}
+
+/** 축소 뒤 윤곽선 바깥에 한 점씩 남은 밝은 회색(흰 배경 번짐)을 지운다 */
+function despeckle(d) {
+  const alpha = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 0 : d[(y * size + x) * 4 + 3]);
+  const kill = [];
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      if (d[i + 3] === 0 || (alpha(x + 1, y) && alpha(x - 1, y) && alpha(x, y + 1) && alpha(x, y - 1))) continue;
+      const hi = Math.max(d[i], d[i + 1], d[i + 2]);
+      const lo = Math.min(d[i], d[i + 1], d[i + 2]);
+      if (lo > 95 && hi - lo < 30) kill.push(i);
+    }
+  for (const i of kill) d[i + 3] = 0;
 }
 
 /** 영역 안에서 배경색과 거의 같은 덩어리(일정 크기 이상)를 투명하게 */
