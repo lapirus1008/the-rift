@@ -2,12 +2,14 @@
 
 켜기 전에는 **명함 코드**를 메신저로 주고받는 방식만 됩니다(받은 시점의 정보). 아래를 마치면 8자 친구 코드로 서로의 스테이지·전투력을 바로 조회하고 친구 신청도 주고받습니다.
 
-1. https://console.firebase.google.com → **프로젝트 추가** → 새로 만들지 말고 기존 Google Cloud 프로젝트 **Rift Stack** (`rift-stack`) 선택. Google 애널리틱스는 **사용 안 함**, 요금제는 무료(Spark) 그대로.
-2. 왼쪽 **빌드 → Authentication → 시작하기 → 익명 → 사용 설정 → 저장**
-3. 왼쪽 **빌드 → Firestore Database → 데이터베이스 만들기** → 위치 `asia-northeast3 (Seoul)` → **프로덕션 모드**
+메뉴 이름은 콘솔 버전에 따라 조금 다를 수 있습니다. 괄호 안은 다른 버전의 이름입니다.
+
+1. https://console.firebase.google.com → 프로젝트 만들기. 새 프로젝트든 기존 Google Cloud 프로젝트 **Rift Stack** 이든 상관없습니다. 요금제는 무료(Spark) 그대로.
+2. **보안 → Authentication** (빌드 → Authentication) → **시작하기** → **로그인 방법** 탭 → **익명** → 사용 설정 → 저장
+3. **데이터베이스 및 스토리지 → Firestore** (빌드 → Firestore Database) → **데이터베이스 만들기** → **Standard 버전** → 데이터베이스 ID `(default)` 그대로 → 위치 `asia-northeast3 (Seoul)` → **프로덕션 모드** → 만들기. 위치는 나중에 못 바꿉니다.
 4. Firestore의 **규칙** 탭 → 내용을 모두 지우고 `firebase/firestore.rules` 내용을 붙여넣기 → **게시**
-5. 톱니바퀴 **프로젝트 설정 → 일반 → 내 앱 → 웹 `</>`** → 닉네임 `rift-stack` → 앱 등록 → 화면에 나오는 `apiKey` 와 `projectId` 두 줄을 채팅에 붙여 주세요. (이 두 값은 비밀번호가 아니라 앱에 원래 들어가는 공개 값입니다)
-6. Play Console **데이터 보안** 수정 (아래)
+5. 톱니바퀴 **프로젝트 설정 → 일반 → 내 앱 → 웹 `</>`** → 닉네임 `rift-stack`, 호스팅은 체크하지 않음 → 앱 등록 → 화면에 나오는 `apiKey` 와 `projectId` 두 줄을 채팅에 붙여 주세요. (이 두 값은 비밀번호가 아니라 앱에 원래 들어가는 공개 값입니다. 서비스 계정 키 JSON 은 비밀 값이니 만들거나 보내지 마세요)
+6. 온라인 친구를 켠 버전을 올릴 때 Play Console **데이터 보안** 수정 (아래)
 
 ## 데이터 보안 수정 (온라인 친구를 켠 버전을 올릴 때)
 

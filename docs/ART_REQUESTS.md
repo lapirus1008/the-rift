@@ -1,5 +1,5 @@
 <!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.6.1)
+# 이미지 요청서 (v0.6.2)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
 11번부터는 예전 요청서와 번호가 다릅니다. 이 문서를 기준으로 해 주세요.
@@ -15,123 +15,10 @@
 
 | 번호 | 내용 | 장수 |
 |---|---|---|
-| 1 | 새 몬스터 4종 | 완료 |
-| 2~3 | 보스 | 2 |
-| 4~10 | 배경 | 7 |
+| 1~10 | 새 몬스터·보스·배경 | 완료 |
 | 11~24 | 용사 공격 자세 | 14 |
 | 25~34 | 몬스터 공격 자세 | 10 |
 | 35~36 | 소환 연출 | 2 |
-
----
-
-# 보스
-
-지금은 기존 그림을 바꿔 만든 임시 그림이라 가장 먼저 필요합니다.
-
-## 2. 해골왕
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/golem.jpg`
-
-```
-One single monster, alone in the picture: an undead skeleton king with a cracked golden crown, a torn royal purple cape, glowing green eye sockets and green light between his ribs, both hands resting on a massive bone greatsword planted in front of him. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Use the reference image only for the drawing style and pixel size, do not draw the stone golem from it. Clear bright highlights so it stays readable on a dark battlefield. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> boneking --size 128 --colors 40`</sub>
-
-## 3. 심연의 눈
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/golem.jpg`
-
-```
-One single monster, alone in the picture: a floating abyss eye, one giant glowing crimson eyeball with a vertical slit pupil, wrapped in purple flesh with small sharp teeth around the eye and eight short curling tentacles. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette. Use the reference image only for the drawing style and pixel size, do not draw the stone golem from it. Clear bright highlights so it stays readable on a dark battlefield. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> voideye --size 128 --colors 40`</sub>
-
----
-
-# 배경
-
-참고 이미지를 붙이지 마세요. 지금은 코드로 그린 임시 배경입니다.
-
-## 4. 균열 입구
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Ancient purple stone tiles with small cracks and a little moss, calm, dark, even and low contrast across the whole center and lower half. Broken stone gate pillars only along the left and right borders. A narrow glowing rift crack in a dark sky across the very top edge. Violet light. Detailed pixel art with crisp square pixels. Deserted scenery only, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> ch1`</sub>
-
-## 5. 해골 회랑
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Cracked grey-green marble tiles, calm, dark, even and low contrast across the whole center and lower half. Old bones and lit candles only along the left and right borders. A narrow glowing rift crack in a dark sky across the very top edge. Pale green ghost light. Detailed pixel art with crisp square pixels. Deserted scenery only, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> ch2`</sub>
-
-## 6. 박쥐 동굴
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Deep blue cave rock floor, calm, dark, even and low contrast across the whole center and lower half. Wet rocks, stalagmites and glowing cyan mushrooms only along the left and right borders. A narrow glowing rift crack in a dark sky across the very top edge. Cold cyan light. Detailed pixel art with crisp square pixels. Deserted scenery only, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> ch3`</sub>
-
-## 7. 오크 전초기지
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Dry reddish brown packed dirt, calm, dark, even and low contrast across the whole center and lower half. Wooden spiked palisades, torches and tattered war banners only along the left and right borders. A narrow glowing rift crack in a dark sky across the very top edge. Warm orange fire light. Detailed pixel art with crisp square pixels. Deserted scenery only, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> ch4`</sub>
-
-## 8. 공허의 숲
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Dark teal forest ground, calm, dark, even and low contrast across the whole center and lower half. Twisted leafless trees and glowing teal roots only along the left and right borders. A narrow glowing rift crack in a dark sky across the very top edge. Dim teal light with drifting spores. Detailed pixel art with crisp square pixels. Deserted scenery only, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> ch5`</sub>
-
-## 9. 균열의 심장
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Black volcanic rock with thin crimson veins, calm, dark, even and low contrast across the whole center and lower half. Large glowing crimson crystals only along the left and right borders. A narrow glowing rift crack in a dark sky across the very top edge. Intense red light. Detailed pixel art with crisp square pixels. Deserted scenery only, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> ch6`</sub>
-
-## 10. 무한 균열
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Smooth obsidian platform with a faint golden rune circle, calm, dark, even and low contrast across the whole center and lower half. Stars and golden nebula of deep space only along the left and right borders. A narrow glowing rift crack in a dark sky across the very top edge. Soft golden light. Detailed pixel art with crisp square pixels. Deserted scenery only, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> endless`</sub>
 
 ---
 

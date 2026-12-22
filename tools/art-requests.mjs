@@ -70,7 +70,10 @@ const ITEMS = [
   { g: '소환 연출', n: '균열의 아이', ref: 'riftchild', p: splash('the lilac haired child from the reference image, same face and violet star robe, floating, cyan rift energy and crystal shards swirling around, a giant broken rift ring behind'), cmd: 'bg splash_riftchild' },
 ].map((it, i) => ({ ...it, no: i + 2, ratio: /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
 
-const groups = [...new Set(ITEMS.map((i) => i.g))].map((g) => ({ g, list: ITEMS.filter((i) => i.g === g) }));
+/** 이 번호까지는 그림을 받아 게임에 넣었다 (요청서에서 뺀다) */
+const DONE = 10;
+const TODO = ITEMS.filter((i) => i.no > DONE);
+const groups = [...new Set(TODO.map((i) => i.g))].map((g) => ({ g, list: TODO.filter((i) => i.g === g) }));
 const NOTE = {
   '보스': '지금은 기존 그림을 바꿔 만든 임시 그림이라 가장 먼저 필요합니다.',
   '배경': '참고 이미지를 붙이지 마세요. 지금은 코드로 그린 임시 배경입니다.',
@@ -87,7 +90,7 @@ const RULES = [
 
 const range = (l) => (l.length > 1 ? `${l[0].no}~${l.at(-1).no}` : `${l[0].no}`);
 let md = `<!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.6.1)
+# 이미지 요청서 (v0.6.2)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
 11번부터는 예전 요청서와 번호가 다릅니다. 이 문서를 기준으로 해 주세요.
@@ -100,7 +103,7 @@ ${RULES.map((r) => `- ${r}`).join('\n')}
 
 | 번호 | 내용 | 장수 |
 |---|---|---|
-| 1 | 새 몬스터 4종 | 완료 |
+| 1~${DONE} | 새 몬스터·보스·배경 | 완료 |
 ${groups.map(({ g, list }) => `| ${range(list)} | ${g} | ${list.length} |`).join('\n')}
 
 `;
@@ -116,13 +119,13 @@ md += `---
 드리미나 요금제에서 만든 그림을 **상업적으로 써도 되는지** 이용약관을 한 번 확인해 주세요. 실제 게임·애니 캐릭터 이름은 프롬프트에 넣지 마세요.
 `;
 fs.writeFileSync('docs/ART_REQUESTS.md', md);
-console.log(`docs/ART_REQUESTS.md: ${ITEMS.length}개`);
+console.log(`docs/ART_REQUESTS.md: ${TODO.length}개`);
 
 const out = process.argv[2];
 if (out) {
   const b = (s) => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   const img = (id) => `data:image/jpeg;base64,${fs.readFileSync(`art/refs/${id}.jpg`).toString('base64')}`;
-  const refs = [...new Set(ITEMS.filter((i) => i.ref).map((i) => i.ref))];
+  const refs = [...new Set(TODO.filter((i) => i.ref).map((i) => i.ref))];
   fs.writeFileSync(out, `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>이미지 요청서</title><style>
 :root{color-scheme:dark}body{margin:0;background:#17132a;color:#eee9fb;font:16px/1.6 system-ui,sans-serif}main{max-width:720px;margin:auto;padding:20px 16px 60px}
 h1{font-size:24px;margin:8px 0}h2{font-size:20px;margin:36px 0 4px;color:#f0cf4a}h3{margin:0;font-size:17px}ul{padding-left:20px}li{margin:6px 0}
