@@ -97,6 +97,46 @@ export class SummonScene extends Phaser.Scene {
     this.tweens.add({ targets: crack, scale: 30, alpha: 0, duration: 700, ease: 'Cubic.in' });
     sfx.summon(best);
     if (best === 'legend') this.time.delayedCall(600, () => this.cameras.main.flash(300, 255, 220, 120));
+    // 전설 용사는 카드보다 먼저 전체 화면 그림으로 (같은 용사가 두 번 나와도 한 번만)
+    const splash = [...new Set(results.filter((r) => r.rarity === 'legend').map((r) => r.id))].filter((id) => this.textures.exists(`bg_splash_${id}`));
+    this.time.delayedCall(650, () => this.showSplash(layer, splash, () => this.showCards(layer, results, outcomes)));
+  }
+
+  /** 전설 소환 그림을 차례로 보여 준다. 누르면 바로 넘어가고, 그냥 두면 3초 뒤 넘어간다 */
+  private showSplash(layer: Phaser.GameObjects.Container, ids: string[], next: () => void) {
+    const [id, ...rest] = ids;
+    if (!id) return next();
+    const art = this.add.container(0, 0).setAlpha(0);
+    layer.add(art);
+    const img = this.add.image(W / 2, H / 2, `bg_splash_${id}`).setDisplaySize(W, H).setInteractive();
+    const full = img.scale;
+    img.setScale(full * 1.15);
+    art.add(img);
+    for (let i = 0; i < 12; i++) art.add(this.add.rectangle(W / 2, H - 13 - i * 26, W, 26, 0x05030a, 0.85 * (1 - i / 12)));
+    const name = txt(this, W / 2, 1120, UNITS[id].name, 64, C.white, true).setScale(1.6).setAlpha(0);
+    art.add([txt(this, W / 2, 1050, '★ 전설 ★', 30, RARITY_COLOR.legend, true), name, txt(this, W / 2, 1206, '화면을 누르면 계속', 20, C.dim)]);
+    this.tweens.add({ targets: art, alpha: 1, duration: 200 });
+    this.tweens.add({ targets: img, scale: full, duration: 900, ease: 'Cubic.out' });
+    this.tweens.add({ targets: name, scale: 1, alpha: 1, delay: 250, duration: 260, ease: 'Back.out', onStart: () => this.cameras.main.shake(200, 0.008) });
+    let gone = false;
+    const go = () => {
+      if (gone) return;
+      gone = true;
+      this.tweens.add({
+        targets: art, alpha: 0, duration: 180,
+        onComplete: () => {
+          this.tweens.killTweensOf([img, name]);
+          art.destroy();
+          this.showSplash(layer, rest, next);
+        },
+      });
+    };
+    // 소환 버튼을 연달아 누르던 손가락에 바로 넘어가지 않게 잠깐 기다린다
+    this.time.delayedCall(450, () => img.active && img.on('pointerdown', go));
+    this.time.delayedCall(3000, go);
+  }
+
+  private showCards(layer: Phaser.GameObjects.Container, results: PullResult[], outcomes: SummonOutcome[]) {
 
     const cols = results.length === 1 ? 1 : 5;
     const cw = 130;
@@ -120,12 +160,12 @@ export class SummonScene extends Phaser.Scene {
       if (r.pityHit) card.add(txt(this, -cw / 2 + 26, -ch / 2 + 14, '천장', 14, RARITY_COLOR.legend, true));
       layer.add(card);
       this.tweens.add({
-        targets: card, scaleX: scale, scaleY: scale, delay: 650 + i * 140, duration: 180, ease: 'Back.out',
+        targets: card, scaleX: scale, scaleY: scale, delay: i * 140, duration: 180, ease: 'Back.out',
         onStart: () => r.rarity === 'legend' && this.cameras.main.shake(200, 0.008),
       });
     });
 
-    const done = 650 + results.length * 140 + 300;
+    const done = results.length * 140 + 300;
     this.time.delayedCall(done, () => {
       const legend = results.find((r) => r.rarity === 'legend');
       if (legend) layer.add(txt(this, W / 2, 230, `전설 「${UNITS[legend.id].name}」 획득!`, 34, RARITY_COLOR.legend, true));

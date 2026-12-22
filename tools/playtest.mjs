@@ -315,6 +315,23 @@ async function run(browser, part) {
     if (after.freeUsed !== 1) fail(`무료 소환 후 사용 횟수 ${after.freeUsed} (1이어야 함)`);
     else if (after.gems !== before && before !== undefined) fail('무료 소환이 보석을 썼음');
     else ok('무료 소환 1회 동작');
+    // 전설 소환: 전체 화면 그림 → 눌러서 넘기기 → 카드 → 확인. 희귀는 그림 없이 바로 카드
+    await ev(() => window.game.scene.getScene('Summon').reveal(
+      ['dragon', 'riftchild', 'dragon', 'guard'].map((id) => ({ id, rarity: id === 'guard' ? 'rare' : 'legend', pityHit: false })),
+      [0, 1, 2, 3].map(() => ({ kind: 'new' })),
+    ));
+    for (const name of ['용기사', '균열의 아이']) {
+      await sleep(1600);
+      if (!(await ev(() => window.__pt.find('화면을 누르면 계속')))) fail(`전설 소환 그림이 나오지 않음 (${name})`);
+      await layout(`전설 소환 그림 ${name}`);
+      await shot(`06_splash_${name}`);
+      await tapAt(360, 500);
+    }
+    await sleep(1800);
+    if (await ev(() => window.__pt.find('화면을 누르면 계속'))) fail('전설 소환 그림이 같은 용사로 두 번 나옴');
+    await shot('06_splash_cards');
+    if (await tap('확인')) ok('전설 소환: 그림 2장 → 카드 → 확인');
+    if (await ev(() => window.game.scene.getScene('Summon').busy)) fail('전설 소환 뒤 소환 버튼이 풀리지 않음');
     await tap('확률 정보');
     await layout('확률 정보 창');
     await tap('닫기');
@@ -715,6 +732,45 @@ async function run(browser, part) {
   if (rn !== 'win') fail(`새 몬스터: Lv25 가방인데 결과 ${rn}`);
   for (const id of [...NEW, 'slimelet', 'skeleton']) if (!kills[id]) fail(`새 몬스터: ${id} 처치 기록이 없음 (화면에 나옴: ${seen.has(id)})`);
   if (NEW.every((id) => kills[id]) && kills.slimelet && kills.skeleton) ok('새 몬스터 5종 등장·분열·소환·처치 기록');
+
+  // 2-2b) 나머지 용사·몬스터 공격 자세: 서로 마주 세워 놓고 한 번씩 나오는지 (체력을 크게 해 쓰러지지 않게)
+  await ev(() => {
+    const g = window.game;
+    g.scene.getScenes(true).forEach((x) => g.scene.stop(x.scene.key));
+    g.scene.start('Battle', { stageId: 3 });
+  });
+  for (let i = 0; i < 40 && (await ev(() => window.__pt.battle()?.phase)) !== 'place'; i++) await sleep(250);
+  const POSE_H = ['guard', 'twin', 'dragon', 'bomber', 'riftchild', 'bard', 'frost', 'sniper', 'oracle'];
+  const POSE_E = ['slime', 'goblin', 'skeleton', 'orc', 'golem', 'bat'];
+  await ev(([hs, es]) => {
+    const b = window.__pt.battle();
+    b.speed = 1;
+    hs.forEach((id, i) => b.dropUnit(i % 5, id));
+    b.startFight();
+    b.computePositions();
+    for (const u of b.units) u.hp = u.maxHp = 1e6;
+    es.forEach((id, i) => {
+      // 근접 용사 앞에 바로 세운다. 박쥐는 성벽을 칠 때 자세가 나온다
+      const p = b.pos.get(b.units[i % 5]);
+      b.spawnEnemy(id, p.x, id === 'bat' ? 700 : p.y - 60);
+      const e = b.enemies[b.enemies.length - 1];
+      e.hp = e.maxHp = 1e6;
+    });
+    window.__seen = {};
+    b.events.on('postupdate', () => {
+      for (const o of [...b.units, ...b.enemies]) if (o.img.active && o.img.texture.key.endsWith('_atk')) window.__seen[o.def.id] = 1;
+    });
+  }, [POSE_H, POSE_E]);
+  let missing = [];
+  for (let i = 0; i < 80; i++) {
+    await sleep(250);
+    const got = await ev(() => window.__seen);
+    missing = [...POSE_H, ...POSE_E].filter((id) => !got[id]);
+    if (i === 14) await shot('공격자세');
+    if (!missing.length && i > 14) break;
+  }
+  if (missing.length) fail(`공격 자세가 한 번도 안 나옴: ${missing.join(', ')}`);
+  else ok('나머지 용사 9명·몬스터 6종 공격 자세가 모두 나옴');
 
   // 2-3) 무한 균열: 끝까지 가서 기록이 남는지
   await save({ ...strong, levels: Object.fromEntries(units.map((k) => [k, 1])), stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 } });

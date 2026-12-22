@@ -1,5 +1,5 @@
 <!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.6.4)
+# 이미지 요청서 (v0.6.5)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
 11번부터는 예전 요청서와 번호가 다릅니다. 이 문서를 기준으로 해 주세요.
@@ -15,187 +15,14 @@
 
 | 번호 | 내용 | 장수 |
 |---|---|---|
-| 1~15 | 새 몬스터·보스·배경, 기본 용사 5명 공격 자세 | 완료 |
-| 16~24 | 용사 공격 자세 | 9 |
-| 25~34 | 몬스터 공격 자세 | 10 |
-| 35~36 | 소환 연출 | 2 |
-
----
-
-# 용사 공격 자세
-
-한 장씩 들어오는 대로 그 용사만 먼저 움직임이 좋아집니다. 자주 쓰는 용사부터 주셔도 됩니다.
-
-## 16. 폭탄병
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/bomber.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the bomber with goggles, holding the lit round bomb over his head, about to throw it. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> bomber_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 17. 음유시인
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/bard.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the bard with the orange cap, strumming his lute with energy, mouth open singing. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> bard_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 18. 빙결사
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/frost.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the ice mage in the blue hood, pointing the ice crystal staff forward, the crystal glowing. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> frost_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 19. 철벽 가드
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/guard.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the guardian in golden armor, slamming his huge lion shield forward. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> guard_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 20. 저격수
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/sniper.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the marksman in the black hood, aiming his crossbow, held level at eye height. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> sniper_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 21. 쌍둥이 검사
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/twin.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the black haired swordsman in the cyan tunic, slashing forward with his sword, scarf flying back. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> twin_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 22. 점성술사
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/oracle.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the astrologer with the star hat, raising the golden star staff high, the star glowing. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> oracle_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 23. 용기사
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/dragon.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the crimson dragon knight, thrusting the flaming lance forward, cape flying back. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> dragon_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 24. 균열의 아이
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/riftchild.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the lilac haired child in the violet star robe, both hands pushed forward, cyan rift energy gathered in the palms. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> riftchild_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
+| 1~30, 35~36 | 새 몬스터·보스·배경, 용사 14명과 몬스터 6종 공격 자세, 소환 연출 | 완료 |
+| 31~34 | 몬스터 공격 자세 | 4 |
 
 ---
 
 # 몬스터 공격 자세
 
 없어도 지금처럼 몸으로 부딪치는 동작이 나옵니다.
-
-## 25. 균열 슬라임
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/slime.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the green slime with the purple crystal, jumping up with its mouth wide open. Facing the viewer. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> slime_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 26. 고블린
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/goblin.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the goblin, leaping and stabbing with the rusty dagger. Facing the viewer. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> goblin_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 27. 해골 궁수
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/skeleton.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the hooded skeleton archer, bow fully drawn with an arrow on the string. Facing the viewer. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> skeleton_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 28. 공허 박쥐
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/bat.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the purple bat, diving down with wings swept up and fangs open. Facing the viewer. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> bat_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 29. 오크 전사
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/orc.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the orc warrior, swinging his axe down from above his head, roaring. Facing the viewer. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> orc_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 30. 균열 골렘
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/golem.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the black stone golem, both massive fists raised above its head, about to smash down. Facing the viewer. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> golem_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
 
 ## 31. 방패병
 
@@ -240,34 +67,6 @@ Redraw the one character from the reference image in a new action pose: the tiny
 ```
 
 <sub>적용(Claude용): `npm run sprite -- <그림> slimelet_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
----
-
-# 소환 연출
-
-아직 이 그림을 쓰는 화면이 없습니다. 그림이 오면 소환 화면에 넣습니다. 가장 나중에 주세요.
-
-## 35. 용기사
-
-- 비율: **9:16**
-- 참고 이미지: `art/refs/dragon.jpg`
-
-```
-One single character, alone in the picture: the crimson dragon knight from the reference image, same face, horned dragon helmet, red scale armor and flaming lance, with a huge fire dragon spirit behind him. Vertical 9:16 pixel art splash illustration, dynamic heroic pose, face clearly visible in the upper half, dramatic rim light, golden particles, dark purple rift background, highly detailed crisp pixel art, no text, no frame.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> splash_dragon`</sub>
-
-## 36. 균열의 아이
-
-- 비율: **9:16**
-- 참고 이미지: `art/refs/riftchild.jpg`
-
-```
-One single character, alone in the picture: the lilac haired child from the reference image, same face and violet star robe, floating, cyan rift energy and crystal shards swirling around, a giant broken rift ring behind. Vertical 9:16 pixel art splash illustration, dynamic heroic pose, face clearly visible in the upper half, dramatic rim light, golden particles, dark purple rift background, highly detailed crisp pixel art, no text, no frame.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> splash_riftchild`</sub>
 
 ---
 

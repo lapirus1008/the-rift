@@ -70,9 +70,9 @@ const ITEMS = [
   { g: '소환 연출', n: '균열의 아이', ref: 'riftchild', p: splash('the lilac haired child from the reference image, same face and violet star robe, floating, cyan rift energy and crystal shards swirling around, a giant broken rift ring behind'), cmd: 'bg splash_riftchild' },
 ].map((it, i) => ({ ...it, no: i + 2, ratio: /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
 
-/** 이 번호까지는 그림을 받아 게임에 넣었다 (요청서에서 뺀다) */
-const DONE = 15;
-const TODO = ITEMS.filter((i) => i.no > DONE);
+/** 아직 못 받은 번호. 나머지는 게임에 넣었다 (요청서에서 뺀다) */
+const LEFT = [31, 32, 33, 34];
+const TODO = ITEMS.filter((i) => LEFT.includes(i.no));
 const groups = [...new Set(TODO.map((i) => i.g))].map((g) => ({ g, list: TODO.filter((i) => i.g === g) }));
 const NOTE = {
   '보스': '지금은 기존 그림을 바꿔 만든 임시 그림이라 가장 먼저 필요합니다.',
@@ -90,7 +90,7 @@ const RULES = [
 
 const range = (l) => (l.length > 1 ? `${l[0].no}~${l.at(-1).no}` : `${l[0].no}`);
 let md = `<!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.6.4)
+# 이미지 요청서 (v0.6.5)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
 11번부터는 예전 요청서와 번호가 다릅니다. 이 문서를 기준으로 해 주세요.
@@ -103,7 +103,7 @@ ${RULES.map((r) => `- ${r}`).join('\n')}
 
 | 번호 | 내용 | 장수 |
 |---|---|---|
-| 1~${DONE} | 새 몬스터·보스·배경, 기본 용사 5명 공격 자세 | 완료 |
+| 1~30, 35~36 | 새 몬스터·보스·배경, 용사 14명과 몬스터 6종 공격 자세, 소환 연출 | 완료 |
 ${groups.map(({ g, list }) => `| ${range(list)} | ${g} | ${list.length} |`).join('\n')}
 
 `;
