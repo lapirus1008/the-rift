@@ -15,8 +15,8 @@
 
 | 번호 | 내용 | 장수 |
 |---|---|---|
-| 1~11 | 새 몬스터·보스·배경, 기사 공격 자세 | 완료 |
-| 12~24 | 용사 공격 자세 | 13 |
+| 1~15 | 새 몬스터·보스·배경, 기본 용사 5명 공격 자세 | 완료 |
+| 16~24 | 용사 공격 자세 | 9 |
 | 25~34 | 몬스터 공격 자세 | 10 |
 | 35~36 | 소환 연출 | 2 |
 
@@ -25,50 +25,6 @@
 # 용사 공격 자세
 
 한 장씩 들어오는 대로 그 용사만 먼저 움직임이 좋아집니다. 자주 쓰는 용사부터 주셔도 됩니다.
-
-## 12. 궁수
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/archer.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the green hooded archer, bow fully drawn with an arrow on the string. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> archer_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 13. 창병
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/spear.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the spearman in the red tunic, lunging and thrusting his spear forward. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> spear_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 14. 사제
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/priest.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the blonde priestess in white, lifting her golden cross staff high, eyes closed in prayer. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> priest_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 15. 마법사
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/mage.jpg`
-
-```
-Redraw the one character from the reference image in a new action pose: the white bearded wizard in the purple robe, thrusting his staff forward, the cyan orb shining brightly. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> mage_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
 
 ## 16. 폭탄병
 

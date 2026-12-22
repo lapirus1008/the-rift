@@ -1374,13 +1374,17 @@ export class BattleScene extends Phaser.Scene {
     if (!img.active || !this.textures.exists(atk)) return;
     const turn = ((img.getData('pose') as number) ?? 0) + 1;
     img.setData('pose', turn);
-    // 다음 공격이 먼저 시작됐으면 이전 공격의 예약은 무시
-    const later = (ms: number, tex: string) =>
-      this.time.delayedCall(ms / Math.max(1, this.speed), () => img.active && img.getData('pose') === turn && img.setTexture(tex));
-    const wind = this.textures.exists(ready) ? 80 : 0;
-    img.setTexture(wind ? ready : atk);
-    if (wind) later(wind, atk);
-    later(wind + 220, texKey(id));
+    // 다음 공격이 먼저 시작됐으면 이전 공격의 예약은 무시. 빠른 배속에서도 눈에 보이게 배속의 제곱근만큼만 줄인다
+    const later = (ms: number, fn: () => void) =>
+      this.time.delayedCall(ms / Math.sqrt(Math.max(1, this.speed)), () => img.active && img.getData('pose') === turn && fn());
+    // 되돌리기는 휘두르기가 나온 뒤에 예약한다 → 화면이 느려도 휘두르는 그림을 건너뛰지 않는다
+    const strike = () => {
+      img.setTexture(atk);
+      later(220, () => img.setTexture(texKey(id)));
+    };
+    if (!this.textures.exists(ready)) return strike();
+    img.setTexture(ready);
+    later(80, strike);
   }
 
   private enrage(dt: number) {
@@ -1548,6 +1552,7 @@ export class BattleScene extends Phaser.Scene {
         this.drawUnitBar(target);
         this.floatText(target.view.x, target.view.y - 40, `+${Math.round(heal)}`, C.good);
         u.cd = u.def.cd;
+        this.pose(u.img, u.def.id);
       }
       return;
     }

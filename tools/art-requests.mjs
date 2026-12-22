@@ -71,7 +71,7 @@ const ITEMS = [
 ].map((it, i) => ({ ...it, no: i + 2, ratio: /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
 
 /** 이 번호까지는 그림을 받아 게임에 넣었다 (요청서에서 뺀다) */
-const DONE = 11;
+const DONE = 15;
 const TODO = ITEMS.filter((i) => i.no > DONE);
 const groups = [...new Set(TODO.map((i) => i.g))].map((g) => ({ g, list: TODO.filter((i) => i.g === g) }));
 const NOTE = {
@@ -103,7 +103,7 @@ ${RULES.map((r) => `- ${r}`).join('\n')}
 
 | 번호 | 내용 | 장수 |
 |---|---|---|
-| 1~${DONE} | 새 몬스터·보스·배경, 기사 공격 자세 | 완료 |
+| 1~${DONE} | 새 몬스터·보스·배경, 기본 용사 5명 공격 자세 | 완료 |
 ${groups.map(({ g, list }) => `| ${range(list)} | ${g} | ${list.length} |`).join('\n')}
 
 `;

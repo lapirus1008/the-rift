@@ -13,6 +13,8 @@
  *   --crop x,y,w,h : 이미지의 이 부분만 사용 (워터마크나 필요 없는 캐릭터를 뺄 때)
  *   --px 27 --cx 859 : 공격 자세용. 원본 27픽셀 = 게임 1픽셀, 몸 중심은 원본 x=859.
  *       기본 그림(64)과 몸 크기를 맞추고 무기는 96칸 캔버스 밖으로 뻗게 둔다 (발끝 위치도 같음)
+ *   --clear 668,1045 : 몸에 갇힌 흰 배경을 원본의 이 점에서부터 지운다 (흰 옷·흰 수염 캐릭터용, 여러 곳은 ; 로)
+ *   --keep : 축소 뒤 밝은 가장자리 점 지우기를 하지 않는다 (창끝처럼 밝고 가는 무기)
  *   --bright 1.3 : 너무 어두워 전장에 묻히는 캐릭터를 밝게
  *
  * 1) 테두리에서 시작해 배경색과 비슷한 픽셀을 투명하게 (flood fill → 캐릭터 내부 색은 보존)
@@ -44,6 +46,10 @@ const hi = args.indexOf('--holes');
 const holes = hi < 0 ? [] : args.splice(hi, 2)[1].split(',');
 const ci = args.indexOf('--crop');
 const crop = ci < 0 ? null : args.splice(ci, 2)[1].split(',').map(Number);
+const li = args.indexOf('--clear');
+const clears = li < 0 ? [] : args.splice(li, 2)[1].split(';').map((t) => t.split(',').map(Number));
+const ki = args.indexOf('--keep');
+const keep = ki >= 0 && !!args.splice(ki, 1);
 const [input, idArg] = args;
 if (!input || !idArg) {
   console.error('사용법: npm run sprite -- <입력 이미지> <캐릭터 id> [--size 64] [--tol 48] [--colors 24]');
@@ -67,11 +73,12 @@ const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(([x, y]) =>
 const bg = [0, 1, 2].map((k) => corners.reduce((s, i) => s + data[i + k], 0) / 4);
 const isBg = (i) => data[i + 3] < 16 || Math.hypot(data[i] - bg[0], data[i + 1] - bg[1], data[i + 2] - bg[2]) < tol;
 
-// 테두리에서 flood fill
+// 테두리(와 --clear 로 찍은 점)에서 flood fill
 const seen = new Uint8Array(w * h);
 const stack = [];
 for (let x = 0; x < w; x++) stack.push([x, 0], [x, h - 1]);
 for (let y = 0; y < h; y++) stack.push([0, y], [w - 1, y]);
+for (const [x, y] of clears) stack.push([x - (crop ? crop[0] : 0), y - (crop ? crop[1] : 0)]);
 while (stack.length) {
   const [x, y] = stack.pop();
   if (x < 0 || y < 0 || x >= w || y >= h) continue;
@@ -206,6 +213,7 @@ async function saveAttack(id, cropped, minX, cw, ch) {
 
 /** 축소 뒤 윤곽선 바깥에 한 점씩 남은 밝은 회색(흰 배경 번짐)을 지운다 */
 function despeckle(d, w = size, h = size) {
+  if (keep) return;
   const alpha = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * 4 + 3]);
   const kill = [];
   for (let y = 0; y < h; y++)

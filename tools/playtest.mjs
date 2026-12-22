@@ -662,7 +662,7 @@ async function run(browser, part) {
   const NEW = ['shielder', 'shaman', 'splitter', 'boneking', 'voideye'];
   const seen = new Set();
   let called = 0;
-  let poked = false;
+  let poked = 0;
   // 공격 자세: 매 프레임 그림 이름과 몸 배율을 적어 둔다
   await ev(() => {
     const b = window.__pt.battle();
@@ -687,15 +687,18 @@ async function run(browser, part) {
         await shot(`새몬스터_w${st.wave + 1}`);
       }
       (await ev(() => window.__pt.battle().enemies.map((e) => e.def.id))).forEach((x) => seen.add(x));
-      // 강한 원거리 용사가 먼저 다 잡아 버리므로, 기사 바로 앞에 적을 한 번 세워 때리게 한다
-      if (st.phase === 'fight' && !poked)
-        poked = await ev(() => {
+      // 강한 원거리 용사가 먼저 다 잡아 버리므로, 근접 용사 바로 앞에 적을 세워 때리게 한다. 사제는 다친 아군이 있어야 움직인다
+      if (st.phase === 'fight' && poked < 2 && called > poked) {
+        poked = called;
+        await ev(() => {
           const b = window.__pt.battle();
-          const k = b.units.find((u) => u.def.id === 'knight' && !u.dead);
-          const p = k && b.pos.get(k);
-          if (p) b.spawnEnemy('orc', p.x, p.y - 60);
-          return !!p;
+          for (const u of b.units) {
+            u.hp = Math.min(u.hp, u.maxHp * 0.6);
+            const p = b.pos.get(u);
+            if (p && ['knight', 'spear'].includes(u.def.id)) b.spawnEnemy('orc', p.x, p.y - 60);
+          }
         });
+      }
     },
   });
   const pose = await ev(() => window.__pose);
@@ -703,6 +706,11 @@ async function run(browser, part) {
   if (flow.some((k) => !pose.keys[k])) fail(`기사 공격 자세가 나오지 않음 ${JSON.stringify(pose.keys)}`);
   else if (pose.bad.length) fail(`공격 자세에서 몸 크기가 바뀜: ${pose.bad[0]} (${pose.bad.length}번)`);
   else ok('기사 공격 자세: 기본 → 준비 → 휘두르기, 몸 크기 그대로');
+  const HERO = ['archer', 'spear', 'priest', 'mage'];
+  const still = HERO.filter((id) => pose.keys[`spr_${id}`] && !pose.keys[`spr_${id}_atk`]);
+  const moved = HERO.filter((id) => pose.keys[`spr_${id}_atk`]);
+  if (still.length) fail(`공격 자세가 한 번도 안 나온 용사: ${still.join(', ')}`);
+  else ok(`공격 자세가 나온 용사: ${moved.join(', ')}`);
   const kills = await ev(() => JSON.parse(localStorage.getItem('riftstack.save.v1')).kills);
   if (rn !== 'win') fail(`새 몬스터: Lv25 가방인데 결과 ${rn}`);
   for (const id of [...NEW, 'slimelet', 'skeleton']) if (!kills[id]) fail(`새 몬스터: ${id} 처치 기록이 없음 (화면에 나옴: ${seen.has(id)})`);
