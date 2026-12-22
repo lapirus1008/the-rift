@@ -52,7 +52,7 @@ const ITEMS = [
     ['oracle', '점성술사', 'the astrologer with the star hat', 'raising the golden star staff high, the star glowing'],
     ['dragon', '용기사', 'the crimson dragon knight', 'thrusting the flaming lance forward, cape flying back'],
     ['riftchild', '균열의 아이', 'the lilac haired child in the violet star robe', 'both hands pushed forward, cyan rift energy gathered in the palms'],
-  ].map(([id, n, who, pose]) => ({ g: '용사 공격 자세', n, ref: id, p: attack(who, pose, R), cmd: `sprite ${id}_atk` })),
+  ].map(([id, n, who, pose]) => ({ g: '용사 공격 자세', n, ref: id, p: attack(who, pose, R), cmd: `sprite ${id}_atk --px <원본px/게임px> --cx <몸 중심 x>` })),
   ...[
     ['slime', '균열 슬라임', 'the green slime with the purple crystal', 'jumping up with its mouth wide open'],
     ['goblin', '고블린', 'the goblin', 'leaping and stabbing with the rusty dagger'],
@@ -64,14 +64,14 @@ const ITEMS = [
     ['shaman', '치유 주술사', 'the goblin shaman with the bone mask', 'raising the skull staff high, the green skull shining brightly'],
     ['splitter', '분열 슬라임', 'the big cracked magenta slime', 'stretching upward to slam down, the crack opening wide'],
     ['slimelet', '새끼 슬라임', 'the tiny magenta slime', 'jumping and biting, mouth wide open'],
-  ].map(([id, n, who, pose]) => ({ g: '몬스터 공격 자세', n, ref: id, p: attack(who, pose, V), cmd: `sprite ${id}_atk` })),
+  ].map(([id, n, who, pose]) => ({ g: '몬스터 공격 자세', n, ref: id, p: attack(who, pose, V), cmd: `sprite ${id}_atk --px <원본px/게임px> --cx <몸 중심 x>` })),
 
   { g: '소환 연출', n: '용기사', ref: 'dragon', p: splash('the crimson dragon knight from the reference image, same face, horned dragon helmet, red scale armor and flaming lance, with a huge fire dragon spirit behind him'), cmd: 'bg splash_dragon' },
   { g: '소환 연출', n: '균열의 아이', ref: 'riftchild', p: splash('the lilac haired child from the reference image, same face and violet star robe, floating, cyan rift energy and crystal shards swirling around, a giant broken rift ring behind'), cmd: 'bg splash_riftchild' },
 ].map((it, i) => ({ ...it, no: i + 2, ratio: /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
 
 /** 이 번호까지는 그림을 받아 게임에 넣었다 (요청서에서 뺀다) */
-const DONE = 10;
+const DONE = 11;
 const TODO = ITEMS.filter((i) => i.no > DONE);
 const groups = [...new Set(TODO.map((i) => i.g))].map((g) => ({ g, list: TODO.filter((i) => i.g === g) }));
 const NOTE = {
@@ -83,14 +83,14 @@ const NOTE = {
 };
 const RULES = [
   '**한 번에 한 번호씩** 만들고, 그 번호의 **참고 이미지 한 장만** 첨부합니다. 예전 시트(여러 명이 든 그림)는 붙이지 마세요.',
-  '여러 장이 나오면 마음에 드는 **한 장만** 골라 번호와 함께 올려 주세요. 고르기 어려우면 다 올려 주셔도 됩니다.',
+  '한 번에 여러 장이 나오면 **나온 그대로 다 올려 주세요**. 공격 자세는 그중 두 장을 골라 "준비 → 공격" 2단 동작으로 이어 붙입니다. 무기를 덜 뻗은 그림도 쓸모가 있습니다.',
   '구석의 옅은 워터마크나 작은 "AI" 표시는 **그대로 두세요**. 캐릭터와 겹치지만 않으면 제가 잘라냅니다.',
   '다시 뽑을 그림: 두 명 이상 나옴 / 몸이나 무기가 잘림 / 흰 배경이 아님(캐릭터만) / 공격 자세인데 다른 사람처럼 보임 / 배경 한가운데에 물건이나 캐릭터가 있음',
 ];
 
 const range = (l) => (l.length > 1 ? `${l[0].no}~${l.at(-1).no}` : `${l[0].no}`);
 let md = `<!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.6.2)
+# 이미지 요청서 (v0.6.4)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
 11번부터는 예전 요청서와 번호가 다릅니다. 이 문서를 기준으로 해 주세요.
@@ -103,7 +103,7 @@ ${RULES.map((r) => `- ${r}`).join('\n')}
 
 | 번호 | 내용 | 장수 |
 |---|---|---|
-| 1~${DONE} | 새 몬스터·보스·배경 | 완료 |
+| 1~${DONE} | 새 몬스터·보스·배경, 기사 공격 자세 | 완료 |
 ${groups.map(({ g, list }) => `| ${range(list)} | ${g} | ${list.length} |`).join('\n')}
 
 `;

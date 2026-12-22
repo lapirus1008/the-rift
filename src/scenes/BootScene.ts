@@ -45,7 +45,7 @@ export class BootScene extends Phaser.Scene {
 
   preload() {
     for (const base of [...UNIT_IDS, ...Object.keys(ENEMIES)])
-      for (const id of [base, `${base}_atk`]) {
+      for (const id of [base, `${base}_atk0`, `${base}_atk`]) {
         const url = overrideUrl(id);
         if (url) this.load.image(texKey(id), url);
       }

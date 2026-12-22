@@ -662,6 +662,21 @@ async function run(browser, part) {
   const NEW = ['shielder', 'shaman', 'splitter', 'boneking', 'voideye'];
   const seen = new Set();
   let called = 0;
+  let poked = false;
+  // 공격 자세: 매 프레임 그림 이름과 몸 배율을 적어 둔다
+  await ev(() => {
+    const b = window.__pt.battle();
+    const p = (window.__pose = { keys: {}, bad: [] });
+    b.events.on('postupdate', () => {
+      for (const u of b.units) {
+        if (!window.game.textures.exists(`spr_${u.def.id}_atk`) || !u.img.active) continue;
+        const k = u.img.texture.key;
+        p.keys[k] = (p.keys[k] ?? 0) + 1;
+        const want = (92 + (u.star - 1) * 7) / 64;
+        if (b.phase === 'fight' && Math.abs(u.img.scaleX - want) > 0.02) p.bad.push(`${k} ${u.img.scaleX.toFixed(2)}≠${want.toFixed(2)}`);
+      }
+    });
+  });
   const rn = await playBattle('새몬스터', {
     checkBless: false,
     onTick: async (st) => {
@@ -672,8 +687,22 @@ async function run(browser, part) {
         await shot(`새몬스터_w${st.wave + 1}`);
       }
       (await ev(() => window.__pt.battle().enemies.map((e) => e.def.id))).forEach((x) => seen.add(x));
+      // 강한 원거리 용사가 먼저 다 잡아 버리므로, 기사 바로 앞에 적을 한 번 세워 때리게 한다
+      if (st.phase === 'fight' && !poked)
+        poked = await ev(() => {
+          const b = window.__pt.battle();
+          const k = b.units.find((u) => u.def.id === 'knight' && !u.dead);
+          const p = k && b.pos.get(k);
+          if (p) b.spawnEnemy('orc', p.x, p.y - 60);
+          return !!p;
+        });
     },
   });
+  const pose = await ev(() => window.__pose);
+  const flow = ['spr_knight', 'spr_knight_atk0', 'spr_knight_atk'];
+  if (flow.some((k) => !pose.keys[k])) fail(`기사 공격 자세가 나오지 않음 ${JSON.stringify(pose.keys)}`);
+  else if (pose.bad.length) fail(`공격 자세에서 몸 크기가 바뀜: ${pose.bad[0]} (${pose.bad.length}번)`);
+  else ok('기사 공격 자세: 기본 → 준비 → 휘두르기, 몸 크기 그대로');
   const kills = await ev(() => JSON.parse(localStorage.getItem('riftstack.save.v1')).kills);
   if (rn !== 'win') fail(`새 몬스터: Lv25 가방인데 결과 ${rn}`);
   for (const id of [...NEW, 'slimelet', 'skeleton']) if (!kills[id]) fail(`새 몬스터: ${id} 처치 기록이 없음 (화면에 나옴: ${seen.has(id)})`);

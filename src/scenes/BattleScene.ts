@@ -925,6 +925,8 @@ export class BattleScene extends Phaser.Scene {
     u.atk = u.def.atk * m * Math.pow(1 + FEED_ATK, u.fed);
     u.hp = full ? u.maxHp : Math.max(1, Math.round(u.maxHp * ratio));
     u.starTxt.setText(starMarks(u.star) + (u.fed ? ` +${u.fed}` : '')).setColor(hex(u.star >= 4 ? 0xff7ad9 : C.gold));
+    // 공격 자세(넓은 캔버스)인 채로 크기를 재면 몸이 작아진다 → 기본 그림으로 되돌린 뒤 맞춘다
+    u.img.setData('pose', ((u.img.getData('pose') as number) ?? 0) + 1).setTexture(texKey(u.def.id));
     u.img.setDisplaySize(UNIT_SIZE + (u.star - 1) * 7, UNIT_SIZE + (u.star - 1) * 7);
     this.drawUnitBar(u);
   }
@@ -1363,15 +1365,22 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** 공격 자세 그림이 있으면 잠깐 바꿔 보여 준다 (<id>_atk.png) */
+  /**
+   * 공격 자세 그림이 있으면 잠깐 바꿔 보여 준다: <id>_atk0(힘 모으기, 없어도 됨) → <id>_atk(휘두르기) → 기본.
+   * 공격 그림은 기본 그림과 도트 크기가 같고 캔버스만 넓다 → 배율을 건드리지 않아야 몸 크기가 그대로다
+   */
   private pose(img: Phaser.GameObjects.Image, id: string) {
-    const atk = texKey(`${id}_atk`);
+    const [ready, atk] = [texKey(`${id}_atk0`), texKey(`${id}_atk`)];
     if (!img.active || !this.textures.exists(atk)) return;
-    const { displayWidth: w, displayHeight: h } = img;
-    img.setTexture(atk).setDisplaySize(w, h);
-    this.time.delayedCall(220 / Math.max(1, this.speed), () => {
-      if (img.active) img.setTexture(texKey(id));
-    });
+    const turn = ((img.getData('pose') as number) ?? 0) + 1;
+    img.setData('pose', turn);
+    // 다음 공격이 먼저 시작됐으면 이전 공격의 예약은 무시
+    const later = (ms: number, tex: string) =>
+      this.time.delayedCall(ms / Math.max(1, this.speed), () => img.active && img.getData('pose') === turn && img.setTexture(tex));
+    const wind = this.textures.exists(ready) ? 80 : 0;
+    img.setTexture(wind ? ready : atk);
+    if (wind) later(wind, atk);
+    later(wind + 220, texKey(id));
   }
 
   private enrage(dt: number) {

@@ -11,6 +11,8 @@
  *   --holes archer,oracle : 지정한 캐릭터는 몸에 둘러싸인 흰 배경 구멍도 투명하게
  *       (흰 옷 캐릭터에는 쓰지 말 것)
  *   --crop x,y,w,h : 이미지의 이 부분만 사용 (워터마크나 필요 없는 캐릭터를 뺄 때)
+ *   --px 27 --cx 859 : 공격 자세용. 원본 27픽셀 = 게임 1픽셀, 몸 중심은 원본 x=859.
+ *       기본 그림(64)과 몸 크기를 맞추고 무기는 96칸 캔버스 밖으로 뻗게 둔다 (발끝 위치도 같음)
  *   --bright 1.3 : 너무 어두워 전장에 묻히는 캐릭터를 밝게
  *
  * 1) 테두리에서 시작해 배경색과 비슷한 픽셀을 투명하게 (flood fill → 캐릭터 내부 색은 보존)
@@ -35,6 +37,8 @@ const size = opt('size', 64);
 const tol = opt('tol', 48);
 const colors = opt('colors', 24);
 const bright = opt('bright', 1);
+const pxPer = opt('px', 0);
+const cx = opt('cx', -1);
 // --holes archer,oracle : 캐릭터 안에 갇힌 흰 배경(활 시위 안쪽 등)도 투명하게
 const hi = args.indexOf('--holes');
 const holes = hi < 0 ? [] : args.splice(hi, 2)[1].split(',');
@@ -158,6 +162,8 @@ async function saveRegion(id, r) {
     .png()
     .toBuffer();
 
+  if (pxPer) return saveAttack(id, cropped, minX, cw, ch);
+
   // 정사각형 캔버스에 하단 중앙 정렬
   const square = await sharp({
     create: { width: side, height: side, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
@@ -180,13 +186,31 @@ async function saveRegion(id, r) {
   console.log(`완료: ${path.relative(process.cwd(), out)} (${size}x${size}, 배경색 rgb(${bg.map(Math.round).join(',')}))`);
 }
 
+/** 공격 자세: 기본 그림과 같은 도트 크기로 줄여, 가운데가 기본 그림과 겹치는 큰 캔버스에 놓는다 */
+async function saveAttack(id, cropped, minX, cw, ch) {
+  const C = Math.round(size * 1.5);
+  const fw = Math.round(cw / pxPer), fh = Math.round(ch / pxPer);
+  const bodyX = cx < 0 ? cw / 2 : cx - (crop ? crop[0] : 0) - minX;
+  const left = Math.round(C / 2 - bodyX / pxPer);
+  const top = (C + size) / 2 - fh;
+  if (left < 0 || top < 0 || left + fw > C) throw new Error(`${id}: 캔버스를 벗어나요 (왼쪽 ${left}, 위 ${top}, 너비 ${fw}/${C}). --px 를 키우거나 --cx 를 옮기세요`);
+  const small = await sharp(cropped).resize(fw, fh, { kernel: 'nearest', fit: 'fill' }).modulate({ brightness: bright }).raw().toBuffer();
+  despeckle(small, fw, fh);
+  const fig = await sharp(small, { raw: { width: fw, height: fh, channels: 4 } }).png().toBuffer();
+  await sharp({ create: { width: C, height: C, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: fig, left, top }])
+    .png({ palette: true, colors, dither: 0 })
+    .toFile(path.join(outDir, `${id}.png`));
+  console.log(`완료: ${id}.png (${C}x${C}, 몸 ${fw}x${fh})`);
+}
+
 /** 축소 뒤 윤곽선 바깥에 한 점씩 남은 밝은 회색(흰 배경 번짐)을 지운다 */
-function despeckle(d) {
-  const alpha = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 0 : d[(y * size + x) * 4 + 3]);
+function despeckle(d, w = size, h = size) {
+  const alpha = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * 4 + 3]);
   const kill = [];
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
       if (d[i + 3] === 0 || (alpha(x + 1, y) && alpha(x - 1, y) && alpha(x, y + 1) && alpha(x, y - 1))) continue;
       const hi = Math.max(d[i], d[i + 1], d[i + 2]);
       const lo = Math.min(d[i], d[i + 1], d[i + 2]);
