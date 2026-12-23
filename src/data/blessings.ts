@@ -26,11 +26,11 @@ export const BLESSINGS: Blessing[] = [
   { id: 'tank', name: '철의 의지', desc: '탱커·근접 용사가\n받는 피해 -15%', color: 0xa8b5c8, weight: 8, max: 3 },
   { id: 'heal', name: '생명의 샘', desc: '웨이브 종료 회복\n40% → +30%p', color: 0x9fe8b0, weight: 6, max: 2 },
   { id: 'draw', name: '지원군', desc: '다음 웨이브부터\n배치 용사 +1명', color: 0xb48ae0, weight: 5, max: 2 },
-  { id: 'base', name: '방벽 수리', desc: '기지 내구도 +6', color: 0x5aa0ff, weight: 7, max: 9 },
+  { id: 'base', name: '방벽 수리', desc: '성벽 내구도 +12', color: 0x5aa0ff, weight: 7, max: 9 },
   { id: 'wild', name: '균열 조각', desc: '다음 웨이브 첫 용사가\n[균열의 아이]\n(1성 누구와도 합체)', color: 0xffc83a, weight: 5, max: 3 },
   { id: 'merge', name: '공명', desc: '합체할 때마다 그 용사\n공격력 +8% (이번 판)', color: 0xff7ad9, weight: 6, max: 3 },
   { id: 'gold', name: '탐욕', desc: '클리어 골드 +30%', color: 0xf0a83a, weight: 5, max: 2 },
-  { id: 'skill', name: '뇌운', desc: '균열 낙뢰 즉시 충전\n+ 낙뢰 피해 +40%', color: 0x6f9bff, weight: 6, max: 3 },
+  { id: 'skill', name: '뇌운', desc: '스킬 모두 즉시 충전\n+ 스킬 피해 +40%', color: 0x6f9bff, weight: 6, max: 3 },
 ];
 
 export const BLESS_BY_ID = Object.fromEntries(BLESSINGS.map((b) => [b.id, b])) as Record<BlessId, Blessing>;

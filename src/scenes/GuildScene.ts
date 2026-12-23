@@ -73,7 +73,7 @@ export class GuildScene extends Phaser.Scene {
     const { layer, top, bottom, close } = popup(this, '지난주 길드 레이드', 380, undefined, C.gold);
     layer.add(txt(this, W / 2, top + 130, g.rank ? `우리 길드 ${g.rank}위!` : '레이드에 참여해 줘서 고마워요!', 32, C.gold, true));
     layer.add(txt(this, W / 2, top + 200, `보석 +${g.gems}`, 30, C.white, true));
-    layer.add(button(this, W / 2, bottom - 70, 260, 76, '받기', close, 0x3d6b4a, 26).root);
+    layer.add(button(this, W / 2, bottom - 70, 260, 76, '받기', close, 0x3f9560, 26).root);
   }
 
   /** 서버에 뭔가 하는 버튼: 두 번 눌리지 않게, 끝나면 새로 받기 */
@@ -127,18 +127,18 @@ export class GuildScene extends Phaser.Scene {
     this.keep(txt(this, W / 2, 112, '길드', 34, C.white, true));
     this.bossCard(320);
     if (!onlineReady() || !myUid() || this.error || !this.home) {
-      this.keep(panel(this, W / 2, 700, 684, 280, 0x1b1430));
+      this.keep(panel(this, W / 2, 700, 684, 280, 0x26314c));
       const wait = !!myUid() && !this.error;
       this.keep(txt(this, W / 2, 630, wait ? '길드 정보를 받는 중...' : this.error ? '길드에 연결하지 못했어요' : '함께 싸울 길드를 찾아보세요', 26, C.white, true));
       this.keep(fit(txt(this, W / 2, 690, this.error || (wait ? '' : '온라인을 시작하면 길드를 만들거나 가입할 수 있어요'), 20, C.dim), 640));
-      if (!wait) this.keep(button(this, W / 2, 780, 320, 80, this.error ? '다시 연결' : '온라인 시작', () => (this.error ? ((this.error = ''), this.redraw(), void this.sync()) : void this.start()), 0x7a5a1a, 26).root);
-      this.keep(button(this, W / 2, 920, 420, 84, '레이드 연습', () => this.fight('practice'), 0x7a2a3a, 28).root);
+      if (!wait) this.keep(button(this, W / 2, 780, 320, 80, this.error ? '다시 연결' : '온라인 시작', () => (this.error ? ((this.error = ''), this.redraw(), void this.sync()) : void this.start()), 0xb98a2a, 26).root);
+      this.keep(button(this, W / 2, 920, 420, 84, '레이드 연습', () => this.fight('practice'), 0xc04a5a, 28).root);
       this.keep(txt(this, W / 2, 984, '연습은 몇 번이든 할 수 있어요 (보상·순위 없음)', 18, C.dim));
       return;
     }
     // ── 길드 없음: 만들기 · 코드 · 목록 ──
-    this.keep(button(this, 186, 566, 336, 80, '길드 만들기', () => this.found(), 0x7a5a1a, 26).root);
-    this.keep(button(this, 534, 566, 336, 80, '코드로 가입', () => this.byCode(), 0x3a4a8a, 26).root);
+    this.keep(button(this, 186, 566, 336, 80, '길드 만들기', () => this.found(), 0xb98a2a, 26).root);
+    this.keep(button(this, 534, 566, 336, 80, '코드로 가입', () => this.byCode(), 0x4a72c0, 26).root);
     this.keep(txt(this, 26, 640, '가입할 수 있는 길드', 22, C.accent, true).setOrigin(0, 0.5));
     if (!this.open.length) this.keep(txt(this, W / 2, 780, '아직 길드가 없어요. 첫 길드를 만들어 보세요!', 22, C.dim));
     const per = 5;
@@ -146,13 +146,13 @@ export class GuildScene extends Phaser.Scene {
     this.page %= pages;
     this.open.slice(this.page * per, this.page * per + per).forEach((o, i) => {
       const y = 708 + i * 88;
-      this.keep(panel(this, W / 2, y, 684, 80, 0x1b1430, C.line, 12));
+      this.keep(panel(this, W / 2, y, 684, 80, 0x26314c, C.line, 12));
       this.keep(fit(txt(this, 42, y, o.name, 24, C.white, true).setOrigin(0, 0.5), 270));
       this.keep(txt(this, 440, y, `${o.n}/${GUILD_MAX}명`, 20, C.dim).setOrigin(1, 0.5));
-      this.keep(button(this, 510, y, 96, 54, '신고', () => this.report(o.id), 0x3a3448, 17).root);
-      this.keep(button(this, 630, y, 124, 58, '가입', () => this.join(o.id), 0x3d6b4a, 21).root);
+      this.keep(button(this, 510, y, 96, 54, '신고', () => this.report(o.id), 0x474f63, 17).root);
+      this.keep(button(this, 630, y, 124, 58, '가입', () => this.join(o.id), 0x3f9560, 21).root);
     });
-    this.keep(button(this, pages > 1 ? 210 : W / 2, 1140, 300, 60, '레이드 연습', () => this.fight('practice'), 0x7a2a3a, 21).root);
+    this.keep(button(this, pages > 1 ? 210 : W / 2, 1140, 300, 60, '레이드 연습', () => this.fight('practice'), 0xc04a5a, 21).root);
     if (pages > 1) this.keep(button(this, 510, 1140, 260, 60, `다음 (${this.page + 1}/${pages})`, () => (this.page++, this.redraw()), C.panelLight, 20).root);
   }
 
@@ -178,14 +178,14 @@ export class GuildScene extends Phaser.Scene {
     const h = this.home!;
     this.keep(fit(txt(this, 24, 112, g.name, 32, C.gold, true).setOrigin(0, 0.5), 330));
     this.keep(txt(this, 24, 152, `길드원 ${g.n}/${GUILD_MAX} · 코드 ${g.id}`, 19, C.dim).setOrigin(0, 0.5));
-    this.keep(button(this, 610, 128, 184, 62, '초대하기', () => void this.invite(g), 0x3d6b4a, 22).root);
+    this.keep(button(this, 610, 128, 184, 62, '초대하기', () => void this.invite(g), 0x3f9560, 22).root);
     (['레이드', '길드원', '순위'] as Tab[]).forEach((t, i) =>
       this.keep(button(this, 132 + i * 228, 214, 216, 64, t, () => {
         this.tab = t;
         this.page = 0;
         this.redraw();
         if (t === '순위' && !this.rank) void this.loadRank();
-      }, this.tab === t ? 0x7a5a1a : C.panelLight, 24).root));
+      }, this.tab === t ? 0xb98a2a : C.panelLight, 24).root));
     if (this.tab === '레이드') this.drawRaid(g, h);
     else if (this.tab === '길드원') this.drawMembers(g, h.members);
     else this.drawRank(g);
@@ -195,7 +195,7 @@ export class GuildScene extends Phaser.Scene {
     const s = load();
     this.bossCard(434);
     const box = (x: number, label: string, v: string, color: number) => {
-      this.keep(panel(this, x, 682, 336, 120, 0x1b1430));
+      this.keep(panel(this, x, 682, 336, 120, 0x26314c));
       this.keep(txt(this, x, 650, label, 19, C.dim));
       this.keep(fit(txt(this, x, 696, v, 34, color, true), 310));
     };
@@ -208,7 +208,7 @@ export class GuildScene extends Phaser.Scene {
     if (!raidLeft(s)) go.label.setAlpha(0.5);
     this.keep(go.root);
     this.keep(button(this, W / 2, 968, 300, 62, '연습하기', () => this.fight('practice'), C.panelLight, 22).root);
-    this.keep(panel(this, W / 2, 1088, 684, 144, 0x1b1430, C.line, 12));
+    this.keep(panel(this, W / 2, 1088, 684, 144, 0x26314c, C.line, 12));
     this.keep(txt(this, W / 2, 1046, '주간 순위 보상 (보석)', 20, C.accent, true));
     let from = 1;
     const parts = RAID_REWARDS.map((r) => {
@@ -229,7 +229,7 @@ export class GuildScene extends Phaser.Scene {
     ms.slice(this.page * per, this.page * per + per).forEach((m, i) => {
       const y = 306 + i * 96;
       const mine = m.uid === uid;
-      this.keep(panel(this, W / 2, y, 684, 88, mine ? 0x33305e : 0x1b1430, m.uid === g.leader ? C.gold : C.line, 12));
+      this.keep(panel(this, W / 2, y, 684, 88, mine ? 0x3c4c74 : 0x26314c, m.uid === g.leader ? C.gold : C.line, 12));
       this.keep(this.add.image(70, y, texKey(m.hero)).setDisplaySize(70, 70));
       this.keep(fit(txt(this, 118, y - 18, m.name, 22, C.white, true).setOrigin(0, 0.5), 200));
       this.keep(txt(this, 118, y + 18, `${m.uid === g.leader ? '길드장 · ' : ''}전투력 ${n0(m.power)}`, 17, m.uid === g.leader ? C.gold : C.dim).setOrigin(0, 0.5));
@@ -239,12 +239,12 @@ export class GuildScene extends Phaser.Scene {
       if (kick)
         this.keep(button(this, 632, y, 112, 54, '내보내기', () => {
           if (window.confirm(`${m.name}을(를) 길드에서 내보낼까요?`)) void this.act(() => kickMember(g.id, m.uid), '내보냈어요');
-        }, 0x6b2a2a, 17).root);
+        }, 0xb04848, 17).root);
     });
     this.keep(button(this, pages > 1 ? 210 : W / 2, 1130, 300, 60, '길드 나가기', () => {
       const last = g.n <= 1;
       if (window.confirm(last ? '나가면 길드가 사라져요. 나갈까요?' : '길드에서 나갈까요?\n이번 주에 준 피해는 이 길드에 남아요.')) void this.act(leaveGuild, '길드에서 나왔어요');
-    }, 0x6b2a2a, 20).root);
+    }, 0xb04848, 20).root);
     if (pages > 1) this.keep(button(this, 510, 1130, 260, 60, `다음 (${this.page + 1}/${pages})`, () => (this.page++, this.redraw()), C.panelLight, 20).root);
   }
 
@@ -267,11 +267,11 @@ export class GuildScene extends Phaser.Scene {
       const y = 296 + i * 76;
       const at = this.page * per + i + 1;
       const mine = r.id === g.id;
-      this.keep(panel(this, W / 2, y, 684, 68, mine ? 0x4a3a10 : 0x1b1430, at <= 3 ? C.gold : C.line, 12));
+      this.keep(panel(this, W / 2, y, 684, 68, mine ? 0x4a3a10 : 0x26314c, at <= 3 ? C.gold : C.line, 12));
       this.keep(txt(this, 62, y, `${at}`, at <= 3 ? 30 : 23, at <= 3 ? C.gold : C.white, true));
       this.keep(fit(txt(this, 106, y, r.name, 23, C.white, true).setOrigin(0, 0.5), 240));
       this.keep(txt(this, mine ? 680 : 590, y, n0(r.total), 23, C.gold, true).setOrigin(1, 0.5));
-      if (!mine) this.keep(button(this, 650, y, 84, 48, '신고', () => this.report(r.id), 0x3a3448, 16).root);
+      if (!mine) this.keep(button(this, 650, y, 84, 48, '신고', () => this.report(r.id), 0x474f63, 16).root);
     });
     const my = rows.findIndex((r) => r.id === g.id);
     this.keep(txt(this, pages > 1 ? 210 : W / 2, 1100, my >= 0 ? `우리 길드 ${my + 1}위` : this.home!.total ? '우리 길드 20위 밖' : '우리 길드는 아직 기록이 없어요', 24, C.good, true));

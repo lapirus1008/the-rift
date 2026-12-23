@@ -35,7 +35,7 @@ export class UpgradeScene extends Phaser.Scene {
     txt(this, 24, 112, '용사 강화', 34, C.white, true).setOrigin(0, 0.5);
     txt(this, 24, 158, '레벨이 1 오를 때마다 체력과 공격이 15%씩 올라요', 18, C.dim).setOrigin(0, 0.5);
     button(this, 170, 1220, 300, 74, '로비로', () => this.scene.start('Menu'), C.panelLight, 26);
-    button(this, 526, 1220, 340, 74, '가방 편성', () => this.scene.start('BagEdit'), 0x3d6b4a, 26);
+    button(this, 526, 1220, 340, 74, '가방 편성', () => this.scene.start('BagEdit'), 0x3f9560, 26);
     this.redraw();
   }
 
@@ -55,7 +55,7 @@ export class UpgradeScene extends Phaser.Scene {
       const cost = upgradeCost(lv);
       const can = !max && s.gold >= cost;
       const inBag = s.bag.includes(id);
-      keep(panel(this, W / 2, y, 692, 110, inBag ? 0x33305e : C.panel, RARITY_COLOR[d.rarity], 12));
+      keep(panel(this, W / 2, y, 692, 110, inBag ? 0x3c4c74 : C.panel, RARITY_COLOR[d.rarity], 12));
       keep(this.add.image(74, y, texKey(id)).setDisplaySize(84, 84));
       keep(fit(txt(this, 128, y - 30, d.name, 22, C.white, true).setOrigin(0, 0.5), 150));
       if (inBag) keep(txt(this, 408, y - 30, '가방', 16, C.good, true).setOrigin(1, 0.5));
@@ -70,7 +70,7 @@ export class UpgradeScene extends Phaser.Scene {
       const b = button(this, 556, y, 268, 88, max ? '최대 레벨' : `▲ 강화\n${cost.toLocaleString()} 골드`, () => {
         if (!can) return toast(this, max ? '이미 최대 레벨이에요' : `골드가 ${(cost - load().gold).toLocaleString()} 모자라요`, 640, C.bad);
         if (upgradeTo(load(), id, lv + 1)) this.done(id, y);
-      }, can ? 0x8a6a1a : 0x3a3448, 24);
+      }, can ? 0xd09a2a : 0x474f63, 24);
       if (!can) b.label.setAlpha(0.6);
       keep(b.root);
     });
@@ -84,7 +84,7 @@ export class UpgradeScene extends Phaser.Scene {
       this.cameras.main.flash(160, 255, 214, 110);
       this.redraw();
       toast(this, `모두 ${n}레벨 올렸어요!`, 640, C.good);
-    }, 0x7a4a1a, 26);
+    }, 0xc97a2a, 26);
     all.setEnabled(upgradable(s) > 0);
     keep(all.root);
   }
@@ -115,7 +115,7 @@ export class UpgradeScene extends Phaser.Scene {
       close();
       this.redraw();
       toast(this, `${d.name} Lv.${plan.to}!`, 640, C.good);
-    }, 0x8a6a1a, 25);
+    }, 0xd09a2a, 25);
     up.setEnabled(plan.to > lv);
     add(up.root);
     const back = spentGold(lv);
@@ -126,7 +126,7 @@ export class UpgradeScene extends Phaser.Scene {
       close();
       this.redraw();
       toast(this, `골드 ${back.toLocaleString()}을 돌려받았어요`, 640, C.good);
-    }, 0x3a4a8a, 19);
+    }, 0x4a72c0, 19);
     undo.setEnabled(back > 0);
     add(undo.root);
     add(button(this, W / 2 + 145, bottom - 104, 270, 76, '닫기', close, C.panelLight, 24).root);

@@ -3,7 +3,7 @@
  *   npm run balance -- 31:8 31:11 31:14 --runs 8      # 스테이지:가방레벨
  *   npm run balance -- endless:8 endless:15           # 무한 균열 도달 웨이브
  *   npm run balance -- raid:5 raid:30 raid:30+         # 길드 레이드 피해 (+ = 전설·영웅 최대 각성 가방)
- * 봇: 합체 가능하면 합체, 아니면 낮은 열. 축복은 전투력 위주, 낙뢰는 3마리 이상 뭉친 곳.
+ * 봇: 합체 가능하면 합체, 아니면 낮은 열. 축복은 전투력 위주, 스킬은 적이 뭉쳤거나 보스가 있을 때.
  */
 import { spawn, execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -15,7 +15,7 @@ const RUNS = ri >= 0 ? Number(args.splice(ri, 2)[1]) : 6;
 const noBuild = args.includes('--no-build');
 const cases = args.filter((a) => a.includes(':'));
 if (!noBuild) execSync('npx vite build --mode playtest --outDir dist-playtest --logLevel error', { stdio: 'inherit' });
-const PORT = 4320;
+const PORT = Number(process.env.PORT) || 4320;
 const server = spawn('npx', ['vite', 'preview', '--outDir', 'dist-playtest', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true });
 const URL = `http://localhost:${PORT}/`;
 for (let i = 0; i < 60; i++) {
@@ -79,13 +79,20 @@ async function runCase(stage, lvRaw) {
           const m = cols.find((c) => s.board.preview(c, s.current).kind === 'merge');
           cols.sort((a, b) => s.board.columns[a].length - s.board.columns[b].length);
           s.dropAt(m ?? cols[0]);
-        } else if (s.phase === 'fight' && s.skillCharge >= 10) {
-          let best = null;
-          for (const e of s.enemies) {
-            const n = s.enemies.filter((o) => Math.hypot(o.x - e.x, o.y - e.y) < 140).length;
-            if (!best || n > best.n) best = { n, e };
-          }
-          if (best && (best.n >= 3 || best.e.def.boss)) s.castAt(best.e.x, best.e.y);
+        } else if (s.phase === 'fight') {
+          // 스킬: 사람처럼 쓸모 있을 때만 (뭉쳤을 때 광역, 큰 적에게 창, 아군이 다쳤을 때 치유)
+          const live = s.enemies.filter((e) => !e.dead && e.y > 200);
+          s.skills.forEach((k, idx) => {
+            if (k.charge < k.def.need || !live.length) return;
+            const near = (e, r) => live.filter((o) => Math.hypot(o.x - e.x, o.y - e.y) < r).length;
+            const lane = (e) => live.filter((o) => Math.abs(o.x - e.x) < 110).length;
+            const boss = live.find((e) => e.def.boss);
+            const top = (f) => live.reduce((a, b) => (f(b) > f(a) ? b : a));
+            if (k.def.id === 'bolt') { const e = top((x) => near(x, 140) + (x.def.boss ? 5 : 0)); if (near(e, 140) >= 4 || boss) s.castSkill(idx, e.x, e.y); }
+            else if (k.def.id === 'log') { const e = top(lane); if (lane(e) >= 4 || (boss && boss.y > 600)) s.castSkill(idx, e.x, e.y); }
+            else if (k.def.id === 'heal') { if (s.units.filter((u) => u.hp < u.maxHp * 0.6).length >= 3) s.castSkill(idx); }
+            else if (k.def.id === 'lance' || live.length >= 5 || boss) s.castSkill(idx);
+          });
         }
       }
       return { win: false, hp: -1, wave: -1, sec: -1, stuck: true };

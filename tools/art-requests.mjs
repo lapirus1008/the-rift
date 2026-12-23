@@ -93,7 +93,7 @@ const RULES = [
 
 const range = (l) => (l.length > 1 ? `${l[0].no}~${l.at(-1).no}` : `${l[0].no}`);
 let md = `<!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.7.0)
+# 이미지 요청서 (v0.8.0)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
 11번부터는 예전 요청서와 번호가 다릅니다. 이 문서를 기준으로 해 주세요.

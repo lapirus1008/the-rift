@@ -1,3 +1,4 @@
+import { SkillId, DEFAULT_SKILLS, cleanSkills } from '../data/skills';
 import { Preferences } from '@capacitor/preferences';
 import { UNITS, UNIT_IDS, SPECIAL_IDS, RARITY_COPIES, MAX_AWAKEN, MAX_LEVEL, upgradeCost, oldUpgradeCost, spentGold } from '../data/units';
 import { ALL_PRODUCTS } from '../data/shop';
@@ -71,6 +72,8 @@ export interface SaveData {
   econ: 2;
   /** 길드 레이드 */
   raid: RaidSave;
+  /** 전투에 들고 가는 스킬 3개 */
+  skills: SkillId[];
 }
 export interface RaidSave {
   /** 마지막으로 도전한 날 (한국 시간 기준 날 번호) / 그날 쓴 횟수 */
@@ -194,6 +197,7 @@ export function defaults(): SaveData {
     supportUsed: [],
     econ: 2,
     raid: { day: 0, used: 0, best: 0, claimed: 0 },
+    skills: [...DEFAULT_SKILLS],
   };
 }
 
@@ -286,6 +290,7 @@ export function sanitize(raw: Record<string, unknown>): SaveData {
   d.supportDay = str(raw.supportDay, 16);
   d.supportUsed = arr(raw.supportUsed).filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 16)).slice(0, 10);
   if (raw.econ !== 2) for (const id of UNIT_IDS) d.gold = Math.min(MAX_CURRENCY, d.gold + spentGold(d.levels[id], oldUpgradeCost) - spentGold(d.levels[id]));
+  d.skills = cleanSkills(raw.skills, clearedStage(d));
   const rd = rec(raw.raid);
   d.raid = { day: num(rd.day, 0, 1e6, 0), used: num(rd.used, 0, RAID_TRIES, 0), best: num(rd.best, 0, RAID_RUN_CAP, 0), claimed: num(rd.claimed, 0, 1e6, 0) };
   const pd = rec(rd.pend);
@@ -396,7 +401,7 @@ export interface Mission {
 export const MISSIONS: Mission[] = [
   { id: 'clear', name: '스테이지 클리어', goal: 3, gems: 20 },
   { id: 'merge', name: '용사 합체', goal: 10, gems: 20 },
-  { id: 'skill', name: '균열 낙뢰 사용', goal: 5, gems: 20 },
+  { id: 'skill', name: '전투 스킬 사용', goal: 15, gems: 20 },
 ];
 export const ALL_DONE = { id: 'all', name: '임무 모두 완료', gems: 40 };
 

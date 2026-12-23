@@ -69,8 +69,8 @@ export function openSettings(scene: Phaser.Scene, onReload: () => void) {
   const status = txt(scene, W / 2, 482, 'Google Play 게임즈 확인 중…', 16, C.dim).setAlign('center');
   layer.add(status);
   // 핸들러는 아래에서 정의 (클릭 시점에 호출되므로 순서 무관)
-  const pgsBtn = button(scene, W / 2 - 150, 550, 270, 64, '로그인', () => onSignIn(), 0x3d6b4a, 20);
-  const upBtn = button(scene, W / 2 + 150, 550, 270, 64, '클라우드에 저장', () => onUpload(), 0x3a4a8a, 20);
+  const pgsBtn = button(scene, W / 2 - 150, 550, 270, 64, '로그인', () => onSignIn(), 0x3f9560, 20);
+  const upBtn = button(scene, W / 2 + 150, 550, 270, 64, '클라우드에 저장', () => onUpload(), 0x4a72c0, 20);
   const downBtn = button(scene, W / 2, 626, 560, 60, '클라우드에서 불러오기', () => onDownload(), C.panelLight, 20);
   layer.add([pgsBtn.root, upBtn.root, downBtn.root]);
   let busy = false;
@@ -168,5 +168,5 @@ export function openSettings(scene: Phaser.Scene, onReload: () => void) {
     layer.add(button(scene, x, y, 280, 60, label, fn, C.panelLight, 20).root);
   });
   layer.add(txt(scene, W / 2, 1060, `버전 ${APP_VERSION} · 문의 ${MAIL}`, 16, C.dim));
-  layer.add(button(scene, W / 2, 1140, 260, 70, '닫기', close, 0x3d6b4a, 26).root);
+  layer.add(button(scene, W / 2, 1140, 260, 70, '닫기', close, 0x3f9560, 26).root);
 }

@@ -119,15 +119,15 @@ export class FriendsScene extends Phaser.Scene {
     const code = myCode();
 
     // ── 내 명함 ──
-    this.keep(panel(this, W / 2, 248, 684, 200, 0x241a3a, C.gold));
+    this.keep(panel(this, W / 2, 248, 684, 200, 0x2e3b5a, C.gold));
     this.keep(this.add.image(94, 214, texKey(myHero(s))).setDisplaySize(100, 100));
     this.keep(fit(txt(this, 164, 184, s.name || '이름 없는 용사', 25, C.white, true).setOrigin(0, 0.5), 260));
     this.keep(txt(this, 164, 222, `전투력 ${bagPower(s).toLocaleString()} · ${clearedStage(s)}단계`, 19, C.gold).setOrigin(0, 0.5));
     this.keep(txt(this, 164, 256, code ? `친구 코드 ${code}` : onlineReady() ? '온라인 친구를 시작해 보세요' : '명함을 보내 친구를 맺어요', 19, code ? C.good : C.dim, !!code).setOrigin(0, 0.5));
     this.keep(button(this, 608, 200, 144, 56, '별명', () => askName(this) && this.redraw(), C.panelLight, 19).root);
     const b: [string, () => void, number][] = [];
-    if (onlineReady() && !code) b.push(['온라인 친구 시작', () => void this.start(), 0x7a5a1a]);
-    b.push([code ? '내 코드 보내기' : '내 명함 보내기', () => this.share(), 0x3d6b4a], ['친구 추가', () => void this.invite(), 0x3a4a8a]);
+    if (onlineReady() && !code) b.push(['온라인 친구 시작', () => void this.start(), 0xb98a2a]);
+    b.push([code ? '내 코드 보내기' : '내 명함 보내기', () => this.share(), 0x3f9560], ['친구 추가', () => void this.invite(), 0x4a72c0]);
     const bw = (652 - (b.length - 1) * 10) / b.length;
     b.forEach(([l, fn, c], i) => {
       const btn = button(this, 34 + bw / 2 + i * (bw + 10), 312, bw, 60, l, fn, c, 20);
@@ -138,19 +138,19 @@ export class FriendsScene extends Phaser.Scene {
     let y = 386;
     // ── 받은 신청 ──
     for (const f of this.reqs.slice(0, 2)) {
-      this.keep(panel(this, W / 2, y + 20, 684, 72, 0x1f3a2a, C.good, 12));
+      this.keep(panel(this, W / 2, y + 20, 684, 72, 0x2f5f48, C.good, 12));
       this.keep(fit(txt(this, 36, y + 20, `${f.name} (전투력 ${f.power.toLocaleString()})의 친구 신청`, 18).setOrigin(0, 0.5), 400));
       this.keep(button(this, 520, y + 20, 116, 54, '수락', async () => {
         const err = await acceptRequest(load(), f);
         this.reqs = this.reqs.filter((x) => x !== f);
         if (err) toast(this, err, 640, C.bad);
         this.redraw();
-      }, 0x3d6b4a, 19).root);
+      }, 0x3f9560, 19).root);
       this.keep(button(this, 640, y + 20, 104, 54, '거절', () => {
         void dropRequest(f.code);
         this.reqs = this.reqs.filter((x) => x !== f);
         this.redraw();
-      }, 0x6b2a2a, 19).root);
+      }, 0xb04848, 19).root);
       y += 80;
     }
 
@@ -159,7 +159,7 @@ export class FriendsScene extends Phaser.Scene {
     if (code) this.keep(button(this, 622, y + 4, 152, 50, '새로 고침', () => void this.sync(true), C.panelLight, 18).root);
     y += 44;
     if (!s.friends.length) {
-      this.keep(panel(this, W / 2, y + 130, 684, 240, 0x1b1430));
+      this.keep(panel(this, W / 2, y + 130, 684, 240, 0x26314c));
       this.keep(txt(this, W / 2, y + 90, '아직 친구가 없어요', 26, C.white, true));
       this.keep(txt(this, W / 2, y + 158, '친구를 맺으면 서로의 스테이지와 전투력을 보고\n친구의 대표 용사를 전투에 부를 수 있어요', 19, C.dim));
     }
@@ -169,7 +169,7 @@ export class FriendsScene extends Phaser.Scene {
     this.page = Math.min(this.page, pages - 1);
     list.slice(this.page * per, this.page * per + per).forEach((f, i) => {
       const cy = y + 46 + i * 104;
-      this.keep(panel(this, W / 2, cy, 684, 96, 0x1b1430, C.line, 12));
+      this.keep(panel(this, W / 2, cy, 684, 96, 0x26314c, C.line, 12));
       this.keep(this.add.image(76, cy, texKey(f.hero)).setDisplaySize(76, 76));
       this.keep(fit(txt(this, 130, cy - 20, f.name, 22, C.white, true).setOrigin(0, 0.5), 230));
       this.keep(txt(this, 130, cy + 18, `${f.stage}단계 · 무한 ${f.endless}`, 18, C.dim).setOrigin(0, 0.5));
@@ -178,7 +178,7 @@ export class FriendsScene extends Phaser.Scene {
       this.keep(button(this, 634, cy, 116, 60, '보기', () => this.show(f), C.panelLight, 19).root);
     });
     if (pages > 1) this.keep(button(this, W / 2, 1130, 260, 54, `다음 (${this.page + 1}/${pages})`, () => ((this.page = (this.page + 1) % pages), this.redraw()), C.panelLight, 19).root);
-    else if (code) this.keep(button(this, W / 2, 1130, 340, 54, '온라인 정보 삭제', () => void this.wipe(), 0x6b2a2a, 18).root);
+    else if (code) this.keep(button(this, W / 2, 1130, 340, 54, '온라인 정보 삭제', () => void this.wipe(), 0xb04848, 18).root);
   }
 
   private async wipe() {
@@ -217,7 +217,7 @@ export class FriendsScene extends Phaser.Scene {
       removeFriend(load(), f.code);
       close();
       this.redraw();
-    }, 0x6b2a2a, 22).root);
-    add(button(this, W / 2 + 150, bottom - 66, 270, 76, '닫기', close, 0x3d6b4a, 24).root);
+    }, 0xb04848, 22).root);
+    add(button(this, W / 2 + 150, bottom - 66, 270, 76, '닫기', close, 0x3f9560, 24).root);
   }
 }

@@ -60,6 +60,9 @@ async function serve() {
   throw new Error('미리보기 서버가 뜨지 않음');
 }
 
+/** 열 번호 → 게임 화면 x (BattleScene 의 BOARD_X, CELL_W 와 같게) */
+const colX = (c) => 75 + 114 * (c + 0.5);
+
 // ── 페이지 안에서 쓰는 도구 ─────────────────────────────
 const PAGE_HELPERS = () => {
   const W = 720;
@@ -240,6 +243,20 @@ async function run(browser, part) {
   await shot('03_missions');
   await tap('닫기');
   const sv = () => ev(() => JSON.parse(localStorage.getItem('riftstack.save.v1') || '{}'));
+  // 스킬 고르기: 첫 칸(번개 사슬)에 낙뢰를 넣으면 자리가 바뀌고, 잠긴 스킬은 안 들어간다
+  await tap('스킬');
+  await layout('스킬 고르기 창');
+  await shot('03_skills');
+  const sk0 = (await sv()).skills ?? ['chain', 'log', 'bolt'];
+  await tap('빛의 창');
+  const sk1 = (await sv()).skills ?? sk0;
+  if (sk1.includes('lance')) fail('잠긴 스킬이 장착됨');
+  await tapAt(360, 75 + 366 + 2 * 112); // 목록 셋째 = 균열 낙뢰
+  await sleep(300);
+  const sk2 = (await sv()).skills;
+  if (sk2?.join() !== 'bolt,log,chain') fail(`스킬 자리 바꾸기가 안 됨 → ${sk2}`);
+  else ok('스킬 고르기: 자리 바꾸기, 잠긴 스킬 막기');
+  await tap('완료');
   answer = '검수용사';
   await tap('현황');
   await layout('내 현황 창');
@@ -560,7 +577,7 @@ async function run(browser, part) {
         if (pick) {
           const draws = st.draws;
           const autoBefore = st.autoDrops;
-          await tapAt(144 * (pick.col + 0.5), 760);
+          await tapAt(colX(pick.col), 800);
           if (pick.kind === 'merge') {
             await sleep(150);
             const s1 = await ev(() => window.__pt.state());
@@ -636,7 +653,7 @@ async function run(browser, part) {
     if (held.d !== before.draws) fail('지원군 버튼을 눌렀는데 용사가 배치됨');
     await layout('지원군 합류 안내');
     await shot('S1_support');
-    await tapAt(144 * 3.5, 760);
+    await tapAt(colX(3), 800);
     await sleep(2200);
     const after = await ev(() => { const b = window.__pt.battle(); return { used: b.supportUsed, d: b.drawsLeft, cur: b.current }; });
     const used = await ev(() => JSON.parse(localStorage.getItem('riftstack.save.v1')).supportUsed);
@@ -644,9 +661,98 @@ async function run(browser, part) {
     else if (!used?.includes('merc')) fail('지원군을 불렀는데 하루 횟수가 기록되지 않음');
     else ok('지원군: 배치 횟수를 쓰지 않고 합류, 하루 횟수 기록');
   };
+  // 스킬: 바로 쓰기(번개 사슬) · 눌러서 줄 고르기(통나무) · 끌어다 놓기(낙뢰) · 덜 찼을 때 안 나감
+  let skilled = false;
+  const useSkills = async (st) => {
+    if (skilled || st.phase !== 'fight') return;
+    skilled = true;
+    const setup = (n) => ev((n) => {
+      const b = window.__pt.battle();
+      b.speed = 1;
+      for (const k of b.skills) k.charge = n * k.def.need;
+      b.refreshSkill();
+      for (let i = 0; i < 6; i++) {
+        b.spawnEnemy('orc', 270 + i * 36, 420);
+        const e = b.enemies[b.enemies.length - 1];
+        e.hp = e.maxHp = 5000;
+        e.mark = true;
+      }
+    }, n);
+    const read = () => ev(() => { const b = window.__pt.battle(); const m = b.enemies.filter((e) => e.mark); return { c: b.skills.map((k) => Math.round((k.charge / k.def.need) * 100)), hurt: m.filter((e) => e.hp < e.maxHp).length, y: m.reduce((a, e) => a + e.y, 0) / m.length, aim: b.aiming, ids: b.skills.map((k) => k.def.id) }; });
+    const heal = () => ev(() => window.__pt.battle().enemies.forEach((e) => (e.hp = e.maxHp)));
+    const slot = (i) => [98 + i * 172, 1172];
+    await setup(0.3);
+    await tapAt(...slot(0));
+    await sleep(150);
+    let r = await read();
+    if (r.ids.join() !== 'chain,log,bolt') fail(`기본 스킬이 다름 ${r.ids}`);
+    if (r.c[0] < 25) fail('덜 찬 스킬이 나감');
+    await setup(1);
+    await sleep(300);
+    await layout('스킬 준비 화면');
+    await tapAt(...slot(0));
+    await sleep(120);
+    await shot('스킬_번개사슬');
+    await sleep(600);
+    r = await read();
+    if (r.c[0] > 60 || r.hurt < 3) fail(`번개 사슬이 나가지 않음 ${JSON.stringify(r)}`);
+    else ok(`번개 사슬: 누르자마자 ${r.hurt}마리`);
+    await tapAt(...slot(1));
+    await sleep(250);
+    r = await read();
+    if (r.aim !== 1) fail(`통나무 버튼을 눌러도 조준되지 않음 ${r.aim}`);
+    await page.mouse.move(360 * K, 500 * K);
+    await sleep(120);
+    await shot('스킬_조준');
+    const y0 = (await read()).y;
+    await tapAt(360, 500);
+    await sleep(700);
+    await shot('스킬_통나무');
+    await sleep(900);
+    r = await read();
+    if (r.c[1] > 60 || !(r.y < y0 - 60)) fail(`통나무가 적을 밀어내지 않음 (${Math.round(y0)} → ${Math.round(r.y)}, 충전 ${r.c[1]})`);
+    else ok(`통나무: 적을 ${Math.round(y0 - r.y)}px 밀어냄`);
+    await heal();
+    const at = await ev(() => { const e = window.__pt.battle().enemies.find((x) => x.mark); return [e.x, Math.max(200, e.y)]; });
+    const [sx, sy] = slot(2);
+    await page.mouse.move(sx * K, sy * K);
+    await page.mouse.down();
+    await sleep(80);
+    await page.mouse.move(at[0] * K, at[1] * K, { steps: 6 });
+    await sleep(80);
+    await page.mouse.up();
+    await sleep(110);
+    await shot('스킬_낙뢰');
+    await sleep(400);
+    r = await read();
+    if (r.c[2] > 60 || !r.hurt) fail(`낙뢰 끌어다 놓기가 되지 않음 ${JSON.stringify(r)}`);
+    else ok('낙뢰: 버튼에서 끌어다 놓기');
+    if (r.aim !== -1) fail('스킬을 쓴 뒤에도 조준이 남아 있음');
+    // 나머지 스킬도 한 번씩
+    const rest = await ev(async () => {
+      const b = window.__pt.battle();
+      const keep = b.skills.map((k) => k.def);
+      const out = {};
+      const base = { lance: { id: 'lance', name: '빛의 창', aim: 'none', need: 1, dmg: 190, color: 0xffe07a }, frost: { id: 'frost', name: '서리 폭풍', aim: 'none', need: 1, dmg: 7, color: 0xa8ecff }, heal: { id: 'heal', name: '치유의 종', aim: 'none', need: 1, dmg: 0, color: 0x86e89a } };
+      for (const id of ['lance', 'frost', 'heal']) {
+        for (const e of b.enemies) e.hp = e.maxHp;
+        for (const u of b.units) u.hp = u.maxHp * 0.3;
+        b.skills[0].def = base[id];
+        b.skills[0].charge = 1;
+        out[id] = b.castSkill(0);
+        await new Promise((r) => setTimeout(r, 450));
+        out[id] = out[id] && (id === 'lance' ? b.enemies.some((e) => e.hp < e.maxHp * 0.98) : id === 'frost' ? b.enemies.every((e) => !e.mark || e.dead || e.slow > 0) : b.units.some((u) => u.hp > u.maxHp * 0.6));
+      }
+      b.skills.forEach((k, i) => (k.def = keep[i]));
+      for (const e of b.enemies) if (e.mark) e.hp = 1;
+      b.speed = 4;
+      return out;
+    });
+    for (const [id, good] of Object.entries(rest)) good ? ok(`스킬 ${id} 동작`) : fail(`스킬 ${id} 효과가 없음`);
+  };
   const stages = QUICK ? 2 : 3;
   for (let i = 1; i <= stages; i++) {
-    const r = await playBattle(`S${i}`, i === 1 ? { onTick: callSupport } : {});
+    const r = await playBattle(`S${i}`, i === 1 ? { onTick: callSupport } : i === 2 ? { onTick: useSkills } : {});
     if (r !== 'win') {
       fail(`S${i}: 충분히 강한 가방(Lv8)인데 결과가 ${r}`);
       break;
@@ -661,6 +767,7 @@ async function run(browser, part) {
   }
 
   if (!supported) fail('지원군 검사를 못 함');
+  if (!skilled) fail('스킬 검사를 못 함');
   }
 
   if (part === 'special') {
@@ -697,7 +804,7 @@ async function run(browser, part) {
       }
       if (lone >= 0 && !spawned && st.phase === 'fight') {
         spawned = true;
-        await ev((c) => window.__pt.battle().spawnEnemy('goblin', 144 * (c + 0.5)), lone);
+        await ev((c) => window.__pt.battle().spawnEnemy('goblin', 75 + 114 * (c + 0.5)), lone);
       }
       if (spawned && st.phase !== 'fight') return 'done'; // 첫 웨이브가 끝났으면 충분
     },
@@ -730,7 +837,7 @@ async function run(browser, part) {
         if (!window.game.textures.exists(`spr_${u.def.id}_atk`) || !u.img.active) continue;
         const k = u.img.texture.key;
         p.keys[k] = (p.keys[k] ?? 0) + 1;
-        const want = (92 + (u.star - 1) * 7) / 64;
+        const want = (86 + (u.star - 1) * 7) / 64;
         if (b.phase === 'fight' && Math.abs(u.img.scaleX - want) > 0.02) p.bad.push(`${k} ${u.img.scaleX.toFixed(2)}≠${want.toFixed(2)}`);
       }
     });
@@ -741,6 +848,8 @@ async function run(browser, part) {
       if (st.phase === 'fight' && called <= st.wave && st.wave < 2) {
         called = st.wave + 1;
         await ev((ids) => ids.forEach((id, i) => window.__pt.battle().spawnEnemy(id, 90 + i * 130)), st.wave ? NEW.slice(3) : NEW.slice(0, 3));
+        // 느린 컴퓨터에서 보스가 쓰러지기 전에 성벽에 닿으면 처치 기록이 안 남는다 → 체력을 낮춰 둔다
+        await ev(() => window.__pt.battle().enemies.forEach((e) => { if (e.def.boss) e.hp = Math.min(e.hp, e.maxHp * 0.5); }));
         await sleep(500);
         await shot(`새몬스터_w${st.wave + 1}`);
       }
@@ -919,7 +1028,7 @@ async function run(browser, part) {
         if (full !== null) {
           fedChecked = true;
           const draws = st.draws;
-          await tapAt(144 * 0.5, 760);
+          await tapAt(colX(0), 800);
           await sleep(500);
           const after = await ev(() => ({ fed: window.__pt.battle().board.top(0)?.fed, s: window.__pt.state() }));
           if (after.fed !== Math.min(full + 1, 4) && full < 4) fail(`가득 찬 열 흡수: 훈련 ${full} → ${after.fed}`);

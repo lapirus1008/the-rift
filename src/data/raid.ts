@@ -33,7 +33,7 @@ export function raidClock(ms: number) {
 /** 가방 전투력(8명 × 100 × 배율) → 적 배율 */
 export function raidStage(power: number): StageDef {
   return {
-    id: 0, chapter: 0, name: '길드 레이드', power: Math.round(Math.max(1, power / 800) * 1.35 * 100) / 100, placeTime: 15, baseHp: 20, reward: 0, gems: 0, boss: true,
+    id: 0, chapter: 0, name: '길드 레이드', power: Math.round(Math.max(1, power / 800) * 1.35 * 100) / 100, placeTime: 15, baseHp: 40, reward: 0, gems: 0, boss: true,
     waves: [
       { spawns: [['slime', 6], ['goblin', 5]], interval: 1.1, draw: 6 },
       { spawns: [['orc', 3], ['skeleton', 4], ['goblin', 4]], interval: 1, draw: 4 },

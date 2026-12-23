@@ -30,7 +30,7 @@ export class SummonScene extends Phaser.Scene {
     txt(this, W / 2, 160, `전설 ${(RATES.legend * 100).toFixed(0)}%  ·  영웅 ${(RATES.epic * 100).toFixed(0)}%  ·  희귀 ${(RATES.rare * 100).toFixed(0)}%`, 20, C.gold, true);
 
     // 픽업 배너: 전설 용사를 크게 보여줘서 "갖고 싶게"
-    panel(this, W / 2, 390, 660, 400, 0x1d1236, RARITY_COLOR.legend);
+    panel(this, W / 2, 390, 660, 400, 0x2a3654, RARITY_COLOR.legend);
     const legends = SPECIAL_IDS.filter((id) => UNITS[id].rarity === 'legend');
     legends.forEach((id, i) => {
       const x = W / 2 + (i - (legends.length - 1) / 2) * 320;
@@ -43,8 +43,8 @@ export class SummonScene extends Phaser.Scene {
     });
     this.pityTxt = txt(this, W / 2, 616, '', 22, C.accent, true);
 
-    button(this, W / 2 - 165, 710, 290, 100, `1회 소환\n보석 ${SUMMON_COST_1}`, () => this.doPull(1, 'gems'), 0x3a4a8a, 24);
-    button(this, W / 2 + 165, 710, 290, 100, `10회 소환\n보석 ${SUMMON_COST_10}`, () => this.doPull(10, 'gems'), 0x7a4a1a, 24);
+    button(this, W / 2 - 165, 710, 290, 100, `1회 소환\n보석 ${SUMMON_COST_1}`, () => this.doPull(1, 'gems'), 0x4a72c0, 24);
+    button(this, W / 2 + 165, 710, 290, 100, `10회 소환\n보석 ${SUMMON_COST_10}`, () => this.doPull(10, 'gems'), 0xc97a2a, 24);
     txt(this, W / 2 + 165, 774, '영웅 이상 1명 확정', 16, C.gold);
 
     // 매일 무료 1회 + 골드 소환 (확률 동일) → 보석이 없어도 매일 기대할 거리
@@ -89,7 +89,7 @@ export class SummonScene extends Phaser.Scene {
   private reveal(results: PullResult[], outcomes: SummonOutcome[]) {
     this.busy = true;
     const layer = this.add.container(0, 0).setDepth(1000);
-    layer.add(this.add.rectangle(W / 2, H / 2, W, H, 0x05030a, 0.92).setInteractive());
+    layer.add(this.add.rectangle(W / 2, H / 2, W, H, 0x0c1220, 0.92).setInteractive());
     const best = results.some((r) => r.rarity === 'legend') ? 'legend' : results.some((r) => r.rarity === 'epic') ? 'epic' : 'rare';
     // 균열이 열리는 연출 (최고 등급 색으로 예고)
     const crack = this.add.image(W / 2, H / 2 - 60, 'orb').setTint(RARITY_COLOR[best]).setScale(0.5);
@@ -112,7 +112,7 @@ export class SummonScene extends Phaser.Scene {
     const full = img.scale;
     img.setScale(full * 1.15);
     art.add(img);
-    for (let i = 0; i < 12; i++) art.add(this.add.rectangle(W / 2, H - 13 - i * 26, W, 26, 0x05030a, 0.85 * (1 - i / 12)));
+    for (let i = 0; i < 12; i++) art.add(this.add.rectangle(W / 2, H - 13 - i * 26, W, 26, 0x0c1220, 0.85 * (1 - i / 12)));
     const name = txt(this, W / 2, 1120, UNITS[id].name, 64, C.white, true).setScale(1.6).setAlpha(0);
     art.add([txt(this, W / 2, 1050, '★ 전설 ★', 30, RARITY_COLOR.legend, true), name, txt(this, W / 2, 1206, '화면을 누르면 계속', 20, C.dim)]);
     this.tweens.add({ targets: art, alpha: 1, duration: 200 });
@@ -147,7 +147,7 @@ export class SummonScene extends Phaser.Scene {
       const card = this.add.container(x, y).setScale(0, 1);
       const scale = results.length === 1 ? 1.8 : 1;
       card.setData('scale', scale);
-      const g = panel(this, 0, 0, cw, ch, 0x1b1430, RARITY_COLOR[r.rarity], 12);
+      const g = panel(this, 0, 0, cw, ch, 0x26314c, RARITY_COLOR[r.rarity], 12);
       const glow = this.add.image(0, -20, 'orb').setTint(RARITY_COLOR[r.rarity]).setScale(5).setAlpha(r.rarity === 'rare' ? 0.25 : 0.55);
       const img = this.add.image(0, -20, texKey(r.id)).setDisplaySize(96, 96);
       const nm = txt(this, 0, 50, UNITS[r.id].name, 18, C.white, true);

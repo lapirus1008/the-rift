@@ -36,6 +36,8 @@ export interface StageDef {
   waves: WaveDef[];
 }
 
+/** 성벽 내구도 (몬스터 1마리 = 1) */
+export const WALL_HP = 40;
 export const STAGES_PER_CHAPTER = 10;
 /** 여기까지는 무료로 쉽게 */
 export const EASY_UNTIL = 30;
@@ -103,7 +105,7 @@ function makeStage(id: number): StageDef {
     name: `${chapter.name} ${idx}`,
     power: Math.round(stagePower(id) * 100) / 100,
     placeTime: Math.max(10, 15 - Math.floor(id / 12)),
-    baseHp: 20,
+    baseHp: WALL_HP,
     reward: stageReward(id),
     gems: boss ? 100 : elite ? 60 : 40,
     boss,
@@ -160,7 +162,7 @@ export function endlessWave(n: number): WaveDef {
 
 export function endlessStage(): StageDef {
   return {
-    id: 0, chapter: 0, name: '무한 균열', power: endlessPower(1), placeTime: 13, baseHp: 20, reward: 0, gems: 0, boss: false,
+    id: 0, chapter: 0, name: '무한 균열', power: endlessPower(1), placeTime: 13, baseHp: WALL_HP, reward: 0, gems: 0, boss: false,
     waves: Array.from({ length: ENDLESS_MAX }, (_, i) => endlessWave(i + 1)),
   };
 }

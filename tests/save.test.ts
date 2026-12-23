@@ -139,3 +139,14 @@ describe('일일 임무', () => {
     vi.useRealTimers();
   });
 });
+
+describe('전투 스킬 장착', () => {
+  const st = (n: number) => Object.fromEntries([...Array(n)].map((_, i) => [i + 1, 1]));
+  it('예전 세이브는 기본 스킬 3개', () => expect(sanitize({}).skills).toEqual(['chain', 'log', 'bolt']));
+  it('모르는 것·중복·아직 안 열린 것은 빼고 채운다', () => {
+    expect(sanitize({ skills: ['lance', 'x', 'bolt', 'bolt'] }).skills).toEqual(['bolt', 'chain', 'log']);
+    expect(sanitize({ stars: st(3), skills: ['lance', 'x', 'bolt'] }).skills).toEqual(['lance', 'bolt', 'chain']);
+    expect(sanitize({ stars: st(12), skills: ['heal', 'frost', 'lance', 'bolt'] }).skills).toEqual(['heal', 'frost', 'lance']);
+    expect(sanitize({ skills: 'chain' }).skills).toHaveLength(3);
+  });
+});

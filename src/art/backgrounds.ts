@@ -15,7 +15,7 @@ interface Theme {
   b: string;
 }
 const T: Record<BgId, Theme> = {
-  lobby: { top: '#2a1446', mid: '#1d1533', low: '#151022', glow: '192,138,255', mote: '255,200,240', decor: 'none', a: '', b: '' },
+  lobby: { top: '#4a6292', mid: '#34466c', low: '#26324e', glow: '170,205,255', mote: '220,235,255', decor: 'none', a: '', b: '' },
   ch1: { top: '#35195a', mid: '#251a44', low: '#181128', glow: '192,138,255', mote: '230,200,255', decor: 'pillar', a: '#54457e', b: '#2f2550' },
   ch2: { top: '#1f3a30', mid: '#1c2c2a', low: '#111b1a', glow: '140,240,180', mote: '190,255,210', decor: 'bone', a: '#c9ceb8', b: '#6f7a68' },
   ch3: { top: '#12305c', mid: '#12233f', low: '#0b1526', glow: '110,220,255', mote: '150,240,255', decor: 'mushroom', a: '#58d8f0', b: '#2b5f86' },

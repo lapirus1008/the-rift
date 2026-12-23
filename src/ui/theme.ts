@@ -8,16 +8,16 @@ export const FONT = 'Galmuri11';
 export const FONT_BOLD = 'Galmuri11Bold';
 
 export const C = {
-  bg: 0x140f22,
-  panel: 0x241a3a,
-  panelLight: 0x35285a,
-  line: 0x5a4790,
-  accent: 0xb48ae0,
+  bg: 0x1a2236,
+  panel: 0x2e3b5a,
+  panelLight: 0x4a5d88,
+  line: 0x7d92c0,
+  accent: 0x9fc4ff,
   gold: 0xf0cf4a,
   good: 0x5fd47a,
-  bad: 0xe85a5a,
-  white: 0xf4f0ff,
-  dim: 0xbdb3da,
+  bad: 0xf06a62,
+  white: 0xffffff,
+  dim: 0xc6d0e6,
 };
 
 export const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
@@ -37,7 +37,7 @@ export function txt(
       fontFamily: bold ? FONT_BOLD : FONT,
       fontSize: `${size}px`,
       color: hex(color),
-      stroke: '#0d0916',
+      stroke: '#141b2c',
       strokeThickness: Math.max(2, Math.round(size / 7)),
       align: 'center',
     })
@@ -71,7 +71,7 @@ export function drawBox(c: CanvasRenderingContext2D, x: number, y: number, w: nu
     roundRectPath(c, x + 3, y + 6, w, h, r);
     c.fill();
   }
-  c.fillStyle = '#0d0916';
+  c.fillStyle = '#141b2c';
   roundRectPath(c, x - 1.5, y - 1.5, w + 3, h + 3, r + 1.5);
   c.fill();
   const bg = c.createLinearGradient(0, y, 0, y + h);
@@ -100,7 +100,7 @@ export function drawBox(c: CanvasRenderingContext2D, x: number, y: number, w: nu
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const n = Math.floor((iw * ih) / 90);
   for (let i = 0; i < n; i++) {
-    c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.09)';
+    c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.035)';
     c.fillRect(ix + Math.floor(rnd() * iw / 3) * 3, iy + Math.floor(rnd() * ih / 3) * 3, 3, 3);
   }
   // 위쪽 광택
@@ -145,7 +145,7 @@ function boxImage(scene: Phaser.Scene, x: number, y: number, w: number, h: numbe
 }
 
 export function panel(
-  scene: Phaser.Scene, x: number, y: number, w: number, h: number, fill = C.panel, border = C.line, r = 14,
+  scene: Phaser.Scene, x: number, y: number, w: number, h: number, fill = C.panel, border = C.line, r = 18,
 ): Phaser.GameObjects.Image {
   return boxImage(scene, x, y, w, h, fill, border, r);
 }
@@ -157,15 +157,15 @@ export interface Button {
   setText(s: string): void;
 }
 
-const DISABLED = 0x3a3448;
+const DISABLED = 0x474f63;
 
 export function button(
   scene: Phaser.Scene, x: number, y: number, w: number, h: number, label: string,
   onClick: () => void, fill = C.panelLight, size = 26,
 ): Button {
   const root = scene.add.container(x, y);
-  const on = boxImage(scene, 0, 0, w, h, fill, shadeNum(fill, 0.35), 12);
-  const off = boxImage(scene, 0, 0, w, h, DISABLED, 0x4a4458, 12).setVisible(false);
+  const on = boxImage(scene, 0, 0, w, h, fill, shadeNum(fill, 0.45), 18);
+  const off = boxImage(scene, 0, 0, w, h, DISABLED, 0x5b647a, 18).setVisible(false);
   const t = txt(scene, 0, 0, label, size, C.white, true);
   const zone = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
   root.add([on, off, t, zone]);
@@ -206,8 +206,8 @@ export function button(
 
 /** 그라데이션 막대 (체력·진행도·타이머) */
 export function drawBar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, ratio: number, color: number) {
-  g.fillStyle(0x07040d, 0.85).fillRect(x - 2, y - 2, w + 4, h + 4);
-  g.fillGradientStyle(0x120c20, 0x120c20, 0x231a38, 0x231a38, 1).fillRect(x, y, w, h);
+  g.fillStyle(0x101828, 0.85).fillRect(x - 2, y - 2, w + 4, h + 4);
+  g.fillGradientStyle(0x1a2338, 0x1a2338, 0x2b3856, 0x2b3856, 1).fillRect(x, y, w, h);
   const fw = Math.max(0, Math.min(1, ratio)) * w;
   if (fw < 1) return;
   const top = shadeNum(color, 0.4);
@@ -272,18 +272,18 @@ export interface TopBar {
 export function topBar(scene: Phaser.Scene, gold: number, gems: number, onSettings: () => void, onShop?: () => void): TopBar {
   const d = 900;
   const pill = (x: number, icon: string, color: number) => {
-    panel(scene, x, 46, 236, 52, 0x1d1533, C.line, 26).setDepth(d);
+    panel(scene, x, 46, 236, 52, 0x26314c, C.line, 26).setDepth(d);
     scene.add.image(x - 90, 46, icon).setDisplaySize(36, icon === 'ic_gem' ? 30 : 36).setDepth(d + 1);
     return txt(scene, x + 22, 46, '', 26, color, true).setDepth(d + 1);
   };
   const goldT = pill(150, 'ic_gold', C.gold);
   const gemT = pill(410, 'ic_gem', 0x8fc4ff);
   if (onShop) {
-    const plus = button(scene, 506, 46, 44, 44, '+', onShop, 0x3d6b4a, 22);
+    const plus = button(scene, 506, 46, 44, 44, '+', onShop, 0x3f9560, 22);
     plus.root.setDepth(d + 2);
   }
   const gear = scene.add.container(664, 46).setDepth(d + 2);
-  const gb = panel(scene, 0, 0, 68, 56, 0x2a1f48, C.line, 14);
+  const gb = panel(scene, 0, 0, 68, 56, 0x35446a, C.line, 14);
   const gi = scene.add.image(0, 0, 'ic_gear').setDisplaySize(40, 40);
   const z = scene.add.zone(0, 0, 68, 56).setInteractive({ useHandCursor: true });
   z.on('pointerup', () => {

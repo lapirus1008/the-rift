@@ -7,6 +7,7 @@ import { bagPower, verdict } from '../core/power';
 import { mercenary, toSupport, Support } from '../core/friends';
 import { sfx } from '../core/sfx';
 import { W, C, txt, button, panel, popup, toast, starsText, fit } from './theme';
+import { openSkills } from './skillPicker';
 import { texKey } from '../scenes/BootScene';
 
 const TONE = { good: C.good, mid: C.gold, bad: C.bad };
@@ -32,7 +33,7 @@ export function openStageInfo(scene: Phaser.Scene, stage: StageDef | null) {
   ids.forEach((id, i) => {
     const x = cx + (i - (ids.length - 1) / 2) * step;
     const e = ENEMIES[id];
-    add(panel(scene, x, top + 272, step - 10, 104, 0x1b1430, e.boss ? C.bad : C.line, 12));
+    add(panel(scene, x, top + 272, step - 10, 104, 0x26314c, e.boss ? C.bad : C.line, 12));
     add(scene.add.image(x, top + 260, texKey(id)).setDisplaySize(62, 62));
     add(fit(txt(scene, x, top + 306, e.name, 15, e.boss ? 0xff9a9a : C.white), step - 16));
     const z = add(scene.add.zone(x, top + 272, step - 10, 104).setInteractive({ useHandCursor: true }));
@@ -41,7 +42,7 @@ export function openStageInfo(scene: Phaser.Scene, stage: StageDef | null) {
 
   // ── 전투력 비교 ──
   const mine = bagPower(s);
-  add(panel(scene, cx, top + 436, 600, 104, 0x1b1430));
+  add(panel(scene, cx, top + 436, 600, 104, 0x26314c));
   add(txt(scene, cx - 150, top + 412, '내 전투력', 18, C.dim));
   add(txt(scene, cx - 150, top + 450, mine.toLocaleString(), 32, C.white, true));
   if (stage) {
@@ -78,7 +79,7 @@ export function openStageInfo(scene: Phaser.Scene, stage: StageDef | null) {
     list.slice(page * PER, page * PER + PER).forEach((p, i) => {
       const x = 144 + i * 144;
       const on = sel?.code === p.code;
-      row.add(panel(scene, x, top + 728, 132, 138, on ? 0x2f5a3c : 0x1b1430, on ? C.good : C.line, 12));
+      row.add(panel(scene, x, top + 728, 132, 138, on ? 0x2f6f50 : 0x26314c, on ? C.good : C.line, 12));
       row.add(scene.add.image(x, top + 704, texKey(p.id)).setDisplaySize(62, 62));
       row.add(fit(txt(scene, x, top + 750, p.name, 15), 122));
       row.add(txt(scene, x, top + 777, `${on ? '선택 ' : ''}Lv.${p.lv}`, 15, on ? C.good : C.gold, true));
@@ -96,10 +97,11 @@ export function openStageInfo(scene: Phaser.Scene, stage: StageDef | null) {
   };
   draw();
 
-  add(button(scene, cx - 165, bottom - 66, 270, 84, '가방 편성', () => scene.scene.start('BagEdit'), C.panelLight, 24).root);
-  add(button(scene, cx + 145, bottom - 66, 310, 84, '출격', () => {
+  add(button(scene, cx - 220, bottom - 66, 160, 84, '가방', () => scene.scene.start('BagEdit'), C.panelLight, 24).root);
+  add(button(scene, cx - 48, bottom - 66, 160, 84, '스킬', () => openSkills(scene), 0x5c6fb0, 24).root);
+  add(button(scene, cx + 176, bottom - 66, 260, 84, '출격', () => {
     if (!bagValid(load())) return toast(scene, '가방 8칸을 먼저 채우세요', 600, C.bad);
     close();
     scene.scene.start('Battle', stage ? { stageId: stage.id, support: sel } : { mode: 'endless', support: sel });
-  }, 0x3d6b4a, 32).root);
+  }, 0x3f9560, 32).root);
 }

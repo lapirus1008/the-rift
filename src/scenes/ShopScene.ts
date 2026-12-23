@@ -61,13 +61,13 @@ export class ShopScene extends Phaser.Scene {
     pk.forEach((p, i) => {
       const y = 225 + i * 104;
       const bought = p.once && s.oneTime.includes(p.id);
-      this.keep(panel(this, W / 2, y, 660, 92, 0x2a1f48, p.badge ? RARITY_COLOR.legend : C.line, 12));
+      this.keep(panel(this, W / 2, y, 660, 92, 0x35446a, p.badge ? RARITY_COLOR.legend : C.line, 12));
       this.keep(txt(this, 60, y - 18, p.name, 24, C.white, true).setOrigin(0, 0.5));
       let desc = p.desc;
       if (p.id === 'monthly_pass' && monthlyDaysLeft(s) > 0) desc = `이용 중 · ${monthlyDaysLeft(s)}일 남음 (매일 로비에서 자동 수령)`;
       this.keep(txt(this, 60, y + 18, desc, 17, C.dim).setOrigin(0, 0.5));
       if (p.badge && !bought) this.keep(txt(this, 300, y - 18, p.badge, 16, RARITY_COLOR.legend, true).setOrigin(0, 0.5));
-      const b = button(this, 600, y, 150, 64, bought ? '구매 완료' : priceOf(p.id) ?? won(p.krw), () => this.purchase(p), 0x3d6b4a, 22);
+      const b = button(this, 600, y, 150, 64, bought ? '구매 완료' : priceOf(p.id) ?? won(p.krw), () => this.purchase(p), 0x3f9560, 22);
       b.setEnabled(!bought);
       this.keep(b.root);
     });
@@ -78,12 +78,12 @@ export class ShopScene extends Phaser.Scene {
     GEM_PACKS.forEach((p, i) => {
       const x = 130 + (i % 3) * 230;
       const y = gy + 100 + Math.floor(i / 3) * 170;
-      this.keep(panel(this, x, y, 210, 156, 0x1b1430, C.line, 12));
+      this.keep(panel(this, x, y, 210, 156, 0x26314c, C.line, 12));
       const glow = this.keep(this.add.image(x, y - 46, 'orb').setTint(RARITY_COLOR.rare).setScale(2 + i * 0.5).setAlpha(0.7));
       this.tweens.add({ targets: glow, alpha: 0.35, yoyo: true, repeat: -1, duration: 900 + i * 100 });
       this.keep(txt(this, x, y - 30, p.name, 22, C.white, true));
       if (p.desc) this.keep(txt(this, x, y + 6, p.desc, 15, C.good));
-      this.keep(button(this, x, y + 50, 170, 44, priceOf(p.id) ?? won(p.krw), () => this.purchase(p), 0x3a4a8a, 20).root);
+      this.keep(button(this, x, y + 50, 170, 44, priceOf(p.id) ?? won(p.krw), () => this.purchase(p), 0x4a72c0, 20).root);
     });
 
     // ── 보석 → 골드
@@ -103,7 +103,7 @@ export class ShopScene extends Phaser.Scene {
         sfx.coin();
         toast(this, `+${amount.toLocaleString()} 골드`, 600, C.gold);
         this.redraw();
-      }, 0x7a5a1a, 20);
+      }, 0xb98a2a, 20);
       this.keep(b.root);
     });
 

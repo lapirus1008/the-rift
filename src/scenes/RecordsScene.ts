@@ -53,7 +53,7 @@ export class RecordsScene extends Phaser.Scene {
     const ready = claimables(s);
     TABS.forEach((t, i) => {
       const n = ready.filter((c) => (i === 0 ? !c.key.startsWith('m:') : i === 1 && c.key.startsWith('m:'))).length;
-      this.keep(button(this, 126 + i * 234, 184, 222, 64, n ? `${t} (${n})` : t, () => ((this.tab = i), (this.page = 0), this.redraw()), this.tab === i ? 0x7a5a1a : C.panelLight, 24).root);
+      this.keep(button(this, 126 + i * 234, 184, 222, 64, n ? `${t} (${n})` : t, () => ((this.tab = i), (this.page = 0), this.redraw()), this.tab === i ? 0xb98a2a : C.panelLight, 24).root);
     });
     if (this.tab === 0) this.drawAch(ready.map((c) => c.key));
     else if (this.tab === 1) this.drawMonsters(ready.map((c) => c.key));
@@ -63,7 +63,7 @@ export class RecordsScene extends Phaser.Scene {
   private drawAch(ready: string[]) {
     const s = load();
     const mine = ready.filter((k) => !k.startsWith('m:'));
-    const all = this.keep(button(this, W / 2, 256, 684, 56, mine.length ? `모두 받기 (${mine.length})` : '받을 보상이 없어요', () => this.claim(mine), 0x3d6b4a, 22).root);
+    const all = this.keep(button(this, W / 2, 256, 684, 56, mine.length ? `모두 받기 (${mine.length})` : '받을 보상이 없어요', () => this.claim(mine), 0x3f9560, 22).root);
     all.setAlpha(mine.length ? 1 : 0.55);
     ACHIEVEMENTS.forEach((a, i) => {
       const y = 332 + i * 86;
@@ -73,13 +73,13 @@ export class RecordsScene extends Phaser.Scene {
       const goal = a.goals[k];
       const p = achProgress(s, a.id);
       const can = !done && p >= goal;
-      this.keep(panel(this, W / 2, y, 684, 80, 0x1b1430, can ? C.gold : C.line, 12));
+      this.keep(panel(this, W / 2, y, 684, 80, 0x26314c, can ? C.gold : C.line, 12));
       this.keep(txt(this, 36, y - 18, a.name, 20, done ? C.good : C.white, true).setOrigin(0, 0.5));
       this.keep(txt(this, 536, y - 18, `${done ? a.goals.length : t}/${a.goals.length}단계`, 16, C.dim).setOrigin(1, 0.5));
       this.keep(fit(txt(this, 36, y + 16, a.desc.replace('{n}', goal.toLocaleString()), 17, C.dim).setOrigin(0, 0.5), 290));
       const g = this.keep(this.add.graphics());
       drawBar(g, 340, y + 8, 196, 14, Math.min(1, p / goal), can || done ? C.good : C.accent);
-      const b = button(this, 624, y, 146, 60, done ? '완료' : `보석 ${a.gems[k]}`, () => this.claim([`${a.id}:${k}`]), 0x3d6b4a, 19);
+      const b = button(this, 624, y, 146, 60, done ? '완료' : `보석 ${a.gems[k]}`, () => this.claim([`${a.id}:${k}`]), 0x3f9560, 19);
       b.setEnabled(can);
       this.keep(b.root);
     });
@@ -94,7 +94,7 @@ export class RecordsScene extends Phaser.Scene {
       const e = ENEMIES[id];
       const n = s.kills[id] ?? 0;
       const can = ready.includes(`m:${id}`);
-      this.keep(panel(this, x, y, 222, 194, 0x1b1430, can ? C.gold : e.boss ? C.bad : C.line));
+      this.keep(panel(this, x, y, 222, 194, 0x26314c, can ? C.gold : e.boss ? C.bad : C.line));
       const img = this.keep(this.add.image(x, y - 34, texKey(id)).setDisplaySize(96, 96));
       if (!n) img.setTint(0x000000).setAlpha(0.6);
       this.keep(fit(txt(this, x, y + 32, n ? e.name : '???', 20, C.white, true), 206));
@@ -122,7 +122,7 @@ export class RecordsScene extends Phaser.Scene {
       const y = 376 + Math.floor(i / 4) * 206;
       const d = UNITS[id];
       const has = isUnlocked(s, id);
-      this.keep(panel(this, x, y, 166, 194, 0x1b1430, RARITY_COLOR[d.rarity]));
+      this.keep(panel(this, x, y, 166, 194, 0x26314c, RARITY_COLOR[d.rarity]));
       const img = this.keep(this.add.image(x, y - 34, texKey(id)).setDisplaySize(96, 96));
       if (!has) img.setTint(0x000000).setAlpha(0.6);
       this.keep(fit(txt(this, x, y + 34, d.name, 18, has ? C.white : C.dim, true), 152));
@@ -132,7 +132,7 @@ export class RecordsScene extends Phaser.Scene {
         sfx.click();
         const { layer, top } = popup(this, d.name, 500, undefined, RARITY_COLOR[d.rarity]);
         const im = this.add.image(W / 2, top + 190, texKey(id)).setDisplaySize(190, 190);
-        if (!has) im.setTint(0x2a2240);
+        if (!has) im.setTint(0x35415f);
         layer.add(im);
         layer.add(txt(this, W / 2, top + 310, `${d.role} · ${RARITY_NAME[d.rarity]}`, 20, C.dim));
         layer.add(txt(this, W / 2, top + 370, d.trait, 21, C.gold).setWordWrapWidth(590));

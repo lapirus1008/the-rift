@@ -44,14 +44,14 @@ export class BagScene extends Phaser.Scene {
       persist();
       toast(this, '강한 용사로 균형 있게 채웠어요', 560, C.good);
       this.redraw();
-    }, 0x3a4a8a, 22);
+    }, 0x4a72c0, 22);
     button(this, 258, 1236, 120, 68, '비우기', () => {
       load().bag = [];
       persist();
       this.redraw();
-    }, 0x6b2a2a, 22);
-    button(this, 413, 1236, 174, 68, '용사 강화', () => this.leave('Upgrade'), 0x8a6a1a, 22);
-    button(this, 606, 1236, 192, 68, '완료', () => this.leave(), 0x3d6b4a, 28);
+    }, 0xb04848, 22);
+    button(this, 413, 1236, 174, 68, '용사 강화', () => this.leave('Upgrade'), 0xd09a2a, 22);
+    button(this, 606, 1236, 192, 68, '완료', () => this.leave(), 0x3f9560, 28);
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onMove(p));
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onUp(p));
     this.redraw();
@@ -77,7 +77,7 @@ export class BagScene extends Phaser.Scene {
     // ── 프리셋 + 전투력 ──
     for (let i = 0; i < BAG_PRESETS; i++) {
       const on = i === save.bagIdx;
-      this.keep(button(this, 76 + i * 108, 120, 100, 60, `가방${i + 1}`, () => (switchBag(load(), i), this.redraw()), on ? 0x7a5a1a : C.panelLight, 20).root);
+      this.keep(button(this, 76 + i * 108, 120, 100, 60, `가방${i + 1}`, () => (switchBag(load(), i), this.redraw()), on ? 0xb98a2a : C.panelLight, 20).root);
     }
     this.keep(txt(this, W - 24, 104, `전투력 ${bagPower(save).toLocaleString()}`, 24, C.gold, true).setOrigin(1, 0.5));
     this.keep(txt(this, W - 24, 140, `${save.bag.length}/${BAG_SIZE}칸`, 20, save.bag.length === BAG_SIZE ? C.good : C.bad, true).setOrigin(1, 0.5));
@@ -87,7 +87,7 @@ export class BagScene extends Phaser.Scene {
     for (let i = 0; i < BAG_SIZE; i++) {
       const { x, y } = slotXY(i);
       const id = save.bag[i];
-      this.keep(panel(this, x, y, 164, 112, id ? 0x32265a : 0x120c20, id ? RARITY_COLOR[UNITS[id].rarity] : C.line, 12));
+      this.keep(panel(this, x, y, 164, 112, id ? 0x32265a : 0x1a2338, id ? RARITY_COLOR[UNITS[id].rarity] : C.line, 12));
       if (!id) {
         this.keep(txt(this, x, y, '+', 38, C.dim));
         continue;
@@ -102,10 +102,10 @@ export class BagScene extends Phaser.Scene {
 
     // ── 역할 거르기 / 정렬 ──
     ROLES.forEach((r, i) => {
-      const b = button(this, 58 + i * 94, 494, 88, 54, r, () => ((this.role = r), this.redraw()), this.role === r ? 0x7a5a1a : C.panelLight, 18);
+      const b = button(this, 58 + i * 94, 494, 88, 54, r, () => ((this.role = r), this.redraw()), this.role === r ? 0xb98a2a : C.panelLight, 18);
       this.keep(b.root);
     });
-    this.keep(button(this, 646, 494, 124, 54, SORTS[this.sort], () => ((this.sort = (this.sort + 1) % SORTS.length), this.redraw()), 0x3a4a8a, 18).root);
+    this.keep(button(this, 646, 494, 124, 54, SORTS[this.sort], () => ((this.sort = (this.sort + 1) % SORTS.length), this.redraw()), 0x4a72c0, 18).root);
 
     // ── 용사 목록 (4열) ──
     let ids = UNIT_IDS.filter((id) => this.role === '전체' || UNITS[id].role === this.role);
@@ -118,16 +118,16 @@ export class BagScene extends Phaser.Scene {
       const own = isUnlocked(save, id);
       const n = save.bag.filter((b) => b === id).length;
       const full = n >= maxCopies(id);
-      this.keep(panel(this, x, y, 166, 134, n ? 0x33305e : C.panel, own ? RARITY_COLOR[d.rarity] : C.line, 12));
+      this.keep(panel(this, x, y, 166, 134, n ? 0x3c4c74 : C.panel, own ? RARITY_COLOR[d.rarity] : C.line, 12));
       const img = this.keep(this.add.image(x - 30, y - 30, texKey(id)).setDisplaySize(70, 70));
-      if (!own) img.setTint(0x2a2240);
+      if (!own) img.setTint(0x35415f);
       this.keep(fit(txt(this, x, y + 19, d.name, 17, own ? C.white : C.dim, true), 152));
       const aw = awakenOf(save, id);
       const sub = !own ? (d.rarity === 'common' ? `${d.unlockStage}단계 해금` : '소환 필요') : `Lv.${save.levels[id]}${aw ? ` 각성${aw}` : ''}`;
       this.keep(txt(this, x, y + 48, sub, 15, own ? C.gold : C.dim));
       if (own) this.keep(txt(this, x + 44, y - 12, `${n}/${maxCopies(id)}`, 20, full ? C.good : n ? C.white : C.dim, true));
       this.hit(x, y, 166, 134, id, -1);
-      this.keep(button(this, x + 60, y - 46, 40, 38, 'i', () => this.detail(id), 0x3a4a8a, 16).root);
+      this.keep(button(this, x + 60, y - 46, 40, 38, 'i', () => this.detail(id), 0x4a72c0, 16).root);
     });
   }
 
@@ -211,7 +211,7 @@ export class BagScene extends Phaser.Scene {
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => (layer.add(o), o);
     add(this.add.image(W / 2, top + 180, 'orb').setTint(RARITY_COLOR[d.rarity]).setScale(10).setAlpha(0.35));
     const img = add(this.add.image(W / 2, top + 176, texKey(id)).setDisplaySize(170, 170));
-    if (!own) img.setTint(0x2a2240);
+    if (!own) img.setTint(0x35415f);
     add(txt(this, W / 2, top + 290, `${d.role} · ${RARITY_NAME[d.rarity]}`, 20, d.rarity === 'common' ? C.dim : RARITY_COLOR[d.rarity], true));
     const mul = (l: number) => levelMul(l) * awakenMul(awakenOf(save, id));
     const row = (y: number, label: string, base: number) => {
@@ -225,12 +225,12 @@ export class BagScene extends Phaser.Scene {
     add(txt(this, W / 2, top + 482, d.trait, 20, C.accent).setWordWrapWidth(590));
     if (!own) {
       if (d.rarity === 'common') add(txt(this, W / 2, bottom - 80, `스테이지 ${d.unlockStage}을 클리어하면 얻어요`, 22, C.gold, true));
-      else add(button(this, W / 2, bottom - 80, 320, 84, '소환하러 가기', () => this.scene.start('Summon'), 0x7a4a1a, 26).root);
+      else add(button(this, W / 2, bottom - 80, 320, 84, '소환하러 가기', () => this.scene.start('Summon'), 0xc97a2a, 26).root);
       return;
     }
     const cost = upgradeCost(lv);
     add(txt(this, W / 2, bottom - 158, lv >= MAX_LEVEL ? `Lv.${lv} 최대` : `Lv.${lv} → Lv.${lv + 1}`, 24, C.gold, true));
-    const put = add(button(this, W / 2 - 180, bottom - 80, 230, 84, '가방에 넣기', () => (close(), this.add1(id)), 0x3d6b4a, 24).root);
+    const put = add(button(this, W / 2 - 180, bottom - 80, 230, 84, '가방에 넣기', () => (close(), this.add1(id)), 0x3f9560, 24).root);
     put.setName('put');
     const up = button(this, W / 2 + 120, bottom - 80, 340, 104, lv >= MAX_LEVEL ? '최대 레벨' : `▲ 강화  ${cost.toLocaleString()}G`, () => {
       const s = load();
@@ -239,7 +239,7 @@ export class BagScene extends Phaser.Scene {
       layer.destroy();
       this.redraw();
       this.detail(id);
-    }, 0x8a6a1a, 28);
+    }, 0xd09a2a, 28);
     up.setEnabled(lv < MAX_LEVEL && save.gold >= cost);
     add(up.root);
   }

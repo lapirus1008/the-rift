@@ -23,17 +23,17 @@ export interface UnitDef {
 }
 
 const u = (d: Omit<UnitDef, 'block' | 'unlockStage'> & Partial<Pick<UnitDef, 'block' | 'unlockStage'>>): UnitDef => ({
-  block: 2, unlockStage: 0, ...d,
+  block: 4, unlockStage: 0, ...d,
 });
 
 export const UNITS: Record<string, UnitDef> = {
   // ── 기본 용사 ───────────────────────────────────────
   knight: u({
-    id: 'knight', name: '기사', role: '탱커', rarity: 'common', hp: 260, atk: 12, cd: 0.9, range: 0.6, block: 4,
-    trait: '적 4명까지 붙잡음. 열 맨 앞이면 받는 피해 35% 감소', color: 0xa8b5c8,
+    id: 'knight', name: '기사', role: '탱커', rarity: 'common', hp: 260, atk: 12, cd: 0.9, range: 0.6, block: 8,
+    trait: '적 8명까지 붙잡음. 열 맨 앞이면 받는 피해 35% 감소', color: 0xa8b5c8,
   }),
   archer: u({
-    id: 'archer', name: '궁수', role: '원거리', rarity: 'common', hp: 70, atk: 13, cd: 0.8, range: 3.5, block: 1,
+    id: 'archer', name: '궁수', role: '원거리', rarity: 'common', hp: 70, atk: 13, cd: 0.8, range: 3.5, block: 2,
     trait: '열의 맨 뒤(첫 번째로 놓인 칸)에 있으면 공격속도 +50%', color: 0x4a9a4a,
   }),
   spear: u({
@@ -41,11 +41,11 @@ export const UNITS: Record<string, UnitDef> = {
     trait: '주변 적 2명을 동시에 찌름. 탱커 바로 뒤가 명당', color: 0xc8423b,
   }),
   priest: u({
-    id: 'priest', name: '사제', role: '지원', rarity: 'common', hp: 80, atk: 0, cd: 1.0, range: 0, block: 1,
+    id: 'priest', name: '사제', role: '지원', rarity: 'common', hp: 80, atk: 0, cd: 1.0, range: 0, block: 2,
     trait: '바로 앞 칸 아군을 치유. 앞이 비어 있으면 자신만 절반 효율로 치유', color: 0xf4f4f4,
   }),
   mage: u({
-    id: 'mage', name: '마법사', role: '마법', rarity: 'common', hp: 60, atk: 22, cd: 1.6, range: 3, block: 1,
+    id: 'mage', name: '마법사', role: '마법', rarity: 'common', hp: 60, atk: 22, cd: 1.6, range: 3, block: 2,
     trait: '적이 뭉친 곳에 범위 폭발', color: 0x7b4bb3,
   }),
   bomber: u({
@@ -53,21 +53,21 @@ export const UNITS: Record<string, UnitDef> = {
     trait: '쓰러지면 대폭발(공격력×12). 맨 앞에 두면 위험하지만 강력', color: 0x6c7a91,
   }),
   bard: u({
-    id: 'bard', name: '음유시인', role: '지원', rarity: 'common', hp: 85, atk: 6, cd: 1.0, range: 2.5, block: 1,
+    id: 'bard', name: '음유시인', role: '지원', rarity: 'common', hp: 85, atk: 6, cd: 1.0, range: 2.5, block: 2,
     trait: '같은 높이(가로) 좌우 아군 공격력 +35%, 공속 +20%', unlockStage: 1, color: 0xe8803a,
   }),
   frost: u({
-    id: 'frost', name: '빙결사', role: '마법', rarity: 'common', hp: 65, atk: 8, cd: 1.1, range: 3.2, block: 1,
+    id: 'frost', name: '빙결사', role: '마법', rarity: 'common', hp: 65, atk: 8, cd: 1.1, range: 3.2, block: 2,
     trait: '맞은 적 이동/공격속도 45% 감소 (2초)', unlockStage: 2, color: 0x7fe3f0,
   }),
 
   // ── 특별 용사 (소환) ─ 배치 규칙 자체를 비트는 특성으로 "갖고 싶게" ─────────
   guard: u({
-    id: 'guard', name: '철벽 가드', role: '탱커', rarity: 'rare', hp: 380, atk: 10, cd: 1.0, range: 0.6, block: 6,
-    trait: '적 6명까지 붙잡음. 같은 높이 좌우 아군이 받는 피해 25% 감소', color: 0xf0cf4a,
+    id: 'guard', name: '철벽 가드', role: '탱커', rarity: 'rare', hp: 380, atk: 10, cd: 1.0, range: 0.6, block: 12,
+    trait: '적 12명까지 붙잡음. 같은 높이 좌우 아군이 받는 피해 25% 감소', color: 0xf0cf4a,
   }),
   sniper: u({
-    id: 'sniper', name: '저격수', role: '원거리', rarity: 'rare', hp: 70, atk: 34, cd: 1.8, range: 99, block: 1,
+    id: 'sniper', name: '저격수', role: '원거리', rarity: 'rare', hp: 70, atk: 34, cd: 1.8, range: 99, block: 2,
     trait: '맵 전체에서 체력이 가장 높은 적을 저격. 맨 뒤 칸이면 피해 2배', color: 0x6c7a91,
   }),
   twin: u({
@@ -75,15 +75,15 @@ export const UNITS: Record<string, UnitDef> = {
     trait: '떨어뜨리면 옆 열에도 쌍둥이가 함께 떨어짐 (배치 1번에 2명!)', color: 0x7fe3f0,
   }),
   oracle: u({
-    id: 'oracle', name: '점성술사', role: '마법', rarity: 'epic', hp: 90, atk: 18, cd: 1.2, range: 3.2, block: 1,
+    id: 'oracle', name: '점성술사', role: '마법', rarity: 'epic', hp: 90, atk: 18, cd: 1.2, range: 3.2, block: 2,
     trait: '보드에 있으면 NEXT 5개까지 보이고 배치 시간 +4초', color: 0x3f6fc6,
   }),
   riftchild: u({
-    id: 'riftchild', name: '균열의 아이', role: '마법', rarity: 'legend', hp: 120, atk: 30, cd: 1.0, range: 3.5, block: 1,
+    id: 'riftchild', name: '균열의 아이', role: '마법', rarity: 'legend', hp: 120, atk: 30, cd: 1.0, range: 3.5, block: 2,
     trait: '만능 합체: 1성 용사라면 누구와도 합쳐져 2성으로 만든다', color: 0xb48ae0,
   }),
   dragon: u({
-    id: 'dragon', name: '용기사', role: '탱커', rarity: 'legend', hp: 420, atk: 26, cd: 1.0, range: 0.8, block: 5,
+    id: 'dragon', name: '용기사', role: '탱커', rarity: 'legend', hp: 420, atk: 26, cd: 1.0, range: 0.8, block: 10,
     trait: '열 맨 앞에 서면 화염 브레스로 앞쪽 넓은 범위를 불태움', color: 0xc8423b,
   }),
 };

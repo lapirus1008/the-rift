@@ -4,6 +4,7 @@ import { UNIT_IDS } from '../data/units';
 import { ENEMIES } from '../data/enemies';
 import { W, H, drawBox, roundRectPath } from '../ui/theme';
 import { drawBackground, BgId } from '../art/backgrounds';
+import { makeFx } from '../art/fx';
 import { makeStandIns } from '../art/standins';
 
 /**
@@ -72,6 +73,7 @@ export class BootScene extends Phaser.Scene {
     canvasTex(this, 'bg', W, H, (c) => drawBackground(c, 'lobby'));
     drawIcons(this);
     drawBattleUi(this);
+    makeFx(this);
 
     this.scene.start('Menu');
   }
@@ -79,85 +81,115 @@ export class BootScene extends Phaser.Scene {
 
 /** 전투 화면 질감 (단색 대신) */
 function drawBattleUi(scene: Phaser.Scene) {
-  // 상단 HUD 띠: 어두운 금속판 + 아래쪽 금테
-  canvasTex(scene, 'hud_band', W, 104, (c) => {
-    const g = c.createLinearGradient(0, 0, 0, 96);
-    g.addColorStop(0, '#0a0614');
-    g.addColorStop(1, '#22163a');
+  // 상단 HUD 띠: 반투명 남색 → 아래로 갈수록 사라져 전장이 답답하지 않게
+  canvasTex(scene, 'hud_band', W, 124, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 124);
+    g.addColorStop(0, 'rgba(22,30,50,0.95)');
+    g.addColorStop(0.72, 'rgba(26,36,60,0.86)');
+    g.addColorStop(1, 'rgba(26,36,60,0)');
     c.fillStyle = g;
-    c.fillRect(0, 0, W, 96);
-    for (let x = 0; x < W; x += 48) {
-      c.fillStyle = 'rgba(255,255,255,0.03)';
-      c.fillRect(x, 0, 24, 96);
-    }
-    c.fillStyle = '#6a4fa8';
-    c.fillRect(0, 92, W, 4);
-    c.fillStyle = '#c9a8ff';
-    c.fillRect(0, 92, W, 1);
-    const sh = c.createLinearGradient(0, 96, 0, 104);
-    sh.addColorStop(0, 'rgba(0,0,0,0.55)');
-    sh.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = sh;
-    c.fillRect(0, 96, W, 8);
-    for (let x = 12; x < W; x += 120) {
-      c.fillStyle = '#d9b8ff';
-      c.fillRect(x, 90, 6, 6);
-    }
+    c.fillRect(0, 0, W, 124);
   });
   // 하단 조작판
   canvasTex(scene, 'panel_bottom', W, H - 1062, (c) => {
     const h = H - 1062;
     const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#2a1d46');
-    g.addColorStop(0.3, '#160f26');
-    g.addColorStop(1, '#0b0714');
+    g.addColorStop(0, '#3a4a6c');
+    g.addColorStop(0.12, '#2b3856');
+    g.addColorStop(1, '#1a2338');
     c.fillStyle = g;
     c.fillRect(0, 0, W, h);
-    let seed = 11;
-    const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 500; i++) {
-      c.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.15)';
-      c.fillRect(Math.floor(r() * W / 4) * 4, Math.floor(r() * h / 4) * 4, 4, 4);
-    }
-    c.fillStyle = '#0d0916';
-    c.fillRect(0, 0, W, 5);
-    c.fillStyle = '#7a5cc0';
-    c.fillRect(0, 1, W, 3);
-    c.fillStyle = '#d9b8ff';
-    c.fillRect(0, 1, W, 1);
+    c.fillStyle = '#141b2c';
+    c.fillRect(0, 0, W, 4);
+    c.fillStyle = '#8fa6d0';
+    c.fillRect(0, 4, W, 2);
   });
-  // 보드 칸: 움푹 들어간 돌 받침
-  canvasTex(scene, 'cell', 128, 92, (c) => {
-    roundRectPath(c, 0, 0, 128, 92, 10);
-    const g = c.createLinearGradient(0, 0, 0, 92);
-    g.addColorStop(0, 'rgba(8,5,16,0.55)');
-    g.addColorStop(1, 'rgba(60,45,100,0.28)');
-    c.fillStyle = g;
+  // 용사 진형이 서는 돌 발판
+  canvasTex(scene, 'deck', 604, 366, (c) => {
+    c.fillStyle = 'rgba(16,24,40,0.3)';
+    roundRectPath(c, 4, 10, 596, 354, 26);
     c.fill();
-    c.save();
-    roundRectPath(c, 0, 0, 128, 92, 10);
-    c.clip();
-    const sh = c.createLinearGradient(0, 0, 0, 14);
-    sh.addColorStop(0, 'rgba(0,0,0,0.45)');
-    sh.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = sh;
-    c.fillRect(0, 0, 128, 14);
-    c.fillStyle = 'rgba(200,170,255,0.18)';
-    c.fillRect(6, 89, 116, 2);
-    c.restore();
-    c.strokeStyle = 'rgba(120,95,190,0.55)';
-    c.lineWidth = 2;
-    roundRectPath(c, 1, 1, 126, 90, 9);
+    const g = c.createLinearGradient(0, 0, 0, 360);
+    g.addColorStop(0, '#8c9bb8');
+    g.addColorStop(1, '#5d6c8c');
+    c.fillStyle = g;
+    roundRectPath(c, 6, 4, 592, 354, 24);
+    c.fill();
+    c.fillStyle = '#4a5876';
+    roundRectPath(c, 13, 13, 578, 338, 18);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.35)';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(30, 7);
+    c.lineTo(574, 7);
     c.stroke();
-    // 모서리 장식
-    c.fillStyle = 'rgba(217,184,255,0.45)';
-    for (const [x, y] of [[6, 6], [118, 6], [6, 82], [118, 82]]) c.fillRect(x, y, 4, 4);
+  });
+  // 옆 성탑
+  canvasTex(scene, 'tower', 84, 206, (c) => {
+    const body = c.createLinearGradient(0, 0, 84, 0);
+    body.addColorStop(0, '#6d7d9e');
+    body.addColorStop(0.5, '#93a3c2');
+    body.addColorStop(1, '#55637f');
+    c.fillStyle = '#26304a';
+    c.fillRect(8, 54, 68, 152);
+    c.fillStyle = body;
+    c.fillRect(11, 57, 62, 149);
+    c.fillStyle = 'rgba(38,48,74,0.45)';
+    for (let y = 74, k = 0; y < 206; y += 18, k++) {
+      c.fillRect(11, y, 62, 2);
+      for (let x = 11 + (k % 2) * 12; x < 73; x += 24) c.fillRect(x, y, 2, 18);
+    }
+    c.fillStyle = '#26304a';
+    c.fillRect(1, 34, 82, 30);
+    c.fillStyle = body;
+    c.fillRect(4, 40, 76, 21);
+    for (const x of [1, 31, 61]) {
+      c.fillStyle = '#26304a';
+      c.fillRect(x, 20, 22, 24);
+      c.fillStyle = '#a9b8d4';
+      c.fillRect(x + 3, 23, 16, 20);
+    }
+    // 깃발
+    c.fillStyle = '#7a5230';
+    c.fillRect(40, 0, 4, 34);
+    c.fillStyle = '#e8944a';
+    c.beginPath();
+    c.moveTo(44, 1);
+    c.lineTo(72, 9);
+    c.lineTo(44, 18);
+    c.fill();
+    // 창문 불빛
+    c.fillStyle = '#26304a';
+    roundRectPath(c, 32, 92, 20, 34, 10);
+    c.fill();
+    c.fillStyle = '#ffd27a';
+    roundRectPath(c, 36, 97, 12, 26, 6);
+    c.fill();
+  });
+  // 보드 칸: 밝은 돌판
+  canvasTex(scene, 'cell', 128, 92, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 92);
+    g.addColorStop(0, '#6b7a99');
+    g.addColorStop(1, '#7f8fae');
+    c.fillStyle = '#3b4762';
+    roundRectPath(c, 0, 0, 128, 92, 14);
+    c.fill();
+    c.fillStyle = g;
+    roundRectPath(c, 2, 4, 124, 86, 12);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.22)';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(16, 88);
+    c.lineTo(112, 88);
+    c.stroke();
   });
   // 선택한 열 강조 (위로 갈수록 옅어지는 빛 기둥)
   canvasTex(scene, 'col_hl', 136, 460, (c) => {
     const g = c.createLinearGradient(0, 0, 0, 460);
-    g.addColorStop(0, 'rgba(200,160,255,0)');
-    g.addColorStop(0.25, 'rgba(200,160,255,0.16)');
+    g.addColorStop(0, 'rgba(255,236,170,0)');
+    g.addColorStop(0.25, 'rgba(255,236,170,0.16)');
     g.addColorStop(1, 'rgba(240,210,120,0.3)');
     c.fillStyle = g;
     c.fillRect(0, 0, 136, 460);
@@ -197,7 +229,7 @@ function drawBattleUi(scene: Phaser.Scene) {
     }
   });
   // 숫자 배지
-  canvasTex(scene, 'badge', 70, 44, (c) => drawBox(c, 4, 3, 60, 34, 17, 0x2a0f1e, 0xe85a5a, false));
+  canvasTex(scene, 'badge', 70, 44, (c) => drawBox(c, 4, 3, 60, 34, 17, 0x2a0f1e, 0xf06a62, false));
 }
 
 /** 도트 그리드 → 캔버스 ("."=빈칸, 나머지는 팔레트 문자) */
@@ -339,24 +371,24 @@ function drawMagicCircle(c: CanvasRenderingContext2D) {
 function drawWall(c: CanvasRenderingContext2D) {
   const h = 64;
   // 몸통 돌벽
-  c.fillStyle = '#4a3f66';
+  c.fillStyle = '#6f7f9f';
   c.fillRect(0, 14, W, h - 14);
   // 성가퀴(위쪽 요철)
   for (let x = 0; x < W; x += 48) {
-    c.fillStyle = '#5c5080';
+    c.fillStyle = '#8494b4';
     c.fillRect(x + 4, 0, 28, 18);
-    c.fillStyle = '#6e6296';
+    c.fillStyle = '#a9b8d4';
     c.fillRect(x + 4, 0, 28, 4);
   }
   // 벽돌 줄눈
-  c.fillStyle = '#2e2645';
+  c.fillStyle = '#4a5876';
   for (let row = 0; row < 4; row++) {
     const y = 18 + row * 12;
     c.fillRect(0, y, W, 2);
     for (let x = (row % 2) * 24; x < W; x += 48) c.fillRect(x, y, 2, 12);
   }
   // 윗면 하이라이트
-  c.fillStyle = '#7a6ea6';
+  c.fillStyle = '#b8c6e0';
   c.fillRect(0, 14, W, 3);
   // 가운데 성문
   const gx = W / 2;

@@ -31,7 +31,7 @@ export function openProfile(scene: Phaser.Scene, onClose: () => void) {
   const again = () => (layer.destroy(), openProfile(scene, onClose));
   const hero = myHero(s);
 
-  add(panel(scene, 138, top + 178, 156, 156, 0x1b1430, C.gold));
+  add(panel(scene, 138, top + 178, 156, 156, 0x26314c, C.gold));
   add(scene.add.image(138, top + 176, texKey(hero)).setDisplaySize(124, 124));
   add(fit(txt(scene, 240, top + 122, s.name || '이름 없는 용사', 28, C.white, true).setOrigin(0, 0.5), 260));
   add(button(scene, 590, top + 122, 120, 54, '별명', () => askName(scene) && again(), C.panelLight, 18).root);
@@ -53,7 +53,7 @@ export function openProfile(scene: Phaser.Scene, onClose: () => void) {
   rows.forEach(([k, v], i) => {
     const x = i % 2 ? cx + 152 : cx - 152;
     const y = top + 318 + Math.floor(i / 2) * 84;
-    add(panel(scene, x, y, 292, 74, 0x1b1430, C.line, 12));
+    add(panel(scene, x, y, 292, 74, 0x26314c, C.line, 12));
     add(txt(scene, x, y - 17, k, 17, C.dim));
     add(txt(scene, x, y + 14, v, 24, C.white, true));
   });
@@ -64,7 +64,7 @@ export function openProfile(scene: Phaser.Scene, onClose: () => void) {
   own.forEach((id, i) => {
     const x = 96 + (i % 7) * 88;
     const y = top + 722 + Math.floor(i / 7) * 88;
-    add(panel(scene, x, y, 80, 80, id === hero ? 0x4a3a10 : 0x1b1430, id === hero ? C.gold : C.line, 10));
+    add(panel(scene, x, y, 80, 80, id === hero ? 0x4a3a10 : 0x26314c, id === hero ? C.gold : C.line, 10));
     add(scene.add.image(x, y, texKey(id)).setDisplaySize(60, 60));
     const z = add(scene.add.zone(x, y, 80, 80).setInteractive({ useHandCursor: true }));
     z.on('pointerup', () => {
@@ -74,5 +74,5 @@ export function openProfile(scene: Phaser.Scene, onClose: () => void) {
       again();
     });
   });
-  add(button(scene, cx, bottom - 58, 260, 72, '닫기', close, 0x3d6b4a, 26).root);
+  add(button(scene, cx, bottom - 58, 260, 72, '닫기', close, 0x3f9560, 26).root);
 }

@@ -7,6 +7,7 @@ import { myHero, publish } from '../core/friends';
 import { sfx, setMusicMode } from '../core/sfx';
 import { openSettings } from '../ui/settings';
 import { openStageInfo } from '../ui/stageInfo';
+import { openSkills } from '../ui/skillPicker';
 import { openProfile } from '../ui/profile';
 import { cloudAvailable, cloudState, cloudLoad, progressOf } from '../core/cloud';
 import { adsAvailable, adsLeft, showRewarded, AD_GEMS } from '../core/ads';
@@ -66,7 +67,7 @@ export class MenuScene extends Phaser.Scene {
     if (got) this.time.delayedCall(300, () => toast(this, `월정액 보석 +${got}`, 600, RARITY_COLOR.rare));
 
     // ── 내 정보 (누르면 내 현황) ──
-    panel(this, W / 2, 140, 684, 108, 0x241a3a, C.gold);
+    panel(this, W / 2, 140, 684, 108, 0x2e3b5a, C.gold);
     const hero = this.add.image(82, 138, texKey(myHero(save))).setDisplaySize(84, 84);
     this.tweens.add({ targets: hero, scaleY: hero.scaleY * 1.04, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.inOut' });
     fit(txt(this, 144, 116, save.name || '이름 없는 용사', 24, C.white, true).setOrigin(0, 0.5), 250);
@@ -74,18 +75,19 @@ export class MenuScene extends Phaser.Scene {
     const stars = Object.values(save.stars).reduce((a, b) => a + b, 0);
     txt(this, 560, 116, `★ ${stars}/${STAGES.length * 3}`, 22, C.gold).setOrigin(1, 0.5);
     txt(this, 560, 160, `무한 ${save.endlessBest}웨이브`, 19, C.dim).setOrigin(1, 0.5);
-    button(this, 632, 140, 104, 72, '현황', () => openProfile(this, () => this.scene.restart({ chapter: this.chapter })), 0x5a3a7a, 22);
+    button(this, 632, 140, 104, 72, '현황', () => openProfile(this, () => this.scene.restart({ chapter: this.chapter })), 0x5c6fb0, 22);
 
     // ── 바로가기 한 줄 ──
     const daily = claimableMissions(save);
     const rec = claimables(save).length;
     const quick: [string, () => void, number, number][] = [
-      ['일일 임무', () => this.showMissions(), 0x5a3a7a, daily],
-      ['기록실', () => this.scene.start('Records'), 0x5a3a7a, rec],
-      ['친구', () => this.scene.start('Friends'), 0x3a4a8a, 0],
-      ['길드', () => this.scene.start('Guild'), 0x7a2a3a, 0],
+      ['일일 임무', () => this.showMissions(), 0x5c6fb0, daily],
+      ['스킬', () => openSkills(this), 0x5c6fb0, 0],
+      ['기록실', () => this.scene.start('Records'), 0x5c6fb0, rec],
+      ['친구', () => this.scene.start('Friends'), 0x4a72c0, 0],
+      ['길드', () => this.scene.start('Guild'), 0xc04a5a, 0],
     ];
-    if (adsAvailable()) quick.push([adsLeft('gems') ? `광고 보석 +${AD_GEMS}` : '광고 내일', () => void this.adGems(), 0x3d6b4a, 0]);
+    if (adsAvailable()) quick.push([adsLeft('gems') ? `광고 보석 +${AD_GEMS}` : '광고 내일', () => void this.adGems(), 0x3f9560, 0]);
     const qw = (684 - (quick.length - 1) * 12) / quick.length;
     quick.forEach(([label, fn, color, n], i) => {
       const x = 18 + qw / 2 + i * (qw + 12);
@@ -101,38 +103,38 @@ export class MenuScene extends Phaser.Scene {
     // ── 이어서 도전 / 무한 균열 / 길드 레이드 ──
     const cleared = clearedStage(save);
     const next = STAGES[Math.min(cleared, STAGES.length - 1)];
-    const go = button(this, 180, 1062, 324, 92, cleared >= STAGES.length ? '다시 도전' : `이어서 도전  ${next.id}`, () => openStageInfo(this, next), 0x2f7a48, 30);
+    const go = button(this, 180, 1062, 324, 92, cleared >= STAGES.length ? '다시 도전' : `이어서 도전  ${next.id}`, () => openStageInfo(this, next), 0xe0952f, 30);
     this.tweens.add({ targets: go.root, scale: 1.025, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.inOut' });
     const open = cleared >= ENDLESS_UNLOCK;
     button(this, 438, 1062, 168, 92, open ? '무한 균열' : `무한 균열\n${ENDLESS_UNLOCK}단계 해금`, () => {
       if (!open) return toast(this, `스테이지 ${ENDLESS_UNLOCK}을 클리어하면 열려요`, 960, C.gold);
       openStageInfo(this, null);
-    }, open ? 0x7a5a1a : 0x3a3448, open ? 24 : 19);
+    }, open ? 0xb98a2a : 0x474f63, open ? 24 : 19);
     const raidOpen = cleared >= RAID_UNLOCK;
     const rb = button(this, 618, 1062, 168, 92, raidOpen ? '길드 레이드' : `길드 레이드\n${RAID_UNLOCK}단계 해금`, () => {
       if (!raidOpen) return toast(this, `스테이지 ${RAID_UNLOCK}을 클리어하면 열려요`, 960, C.gold);
       this.scene.start('Guild');
-    }, raidOpen ? 0x7a2a3a : 0x3a3448, raidOpen ? 24 : 19);
+    }, raidOpen ? 0xc04a5a : 0x474f63, raidOpen ? 24 : 19);
     fit(rb.label, 140);
     if (raidOpen && raidLeft(save)) this.dot(686, 1022, raidLeft(save));
 
     // ── 하단 메뉴 ──
-    button(this, 98, 1190, 160, 92, '가방 편성', () => this.scene.start('BagEdit'), 0x3d6b4a, 24);
+    button(this, 98, 1190, 160, 92, '가방 편성', () => this.scene.start('BagEdit'), 0x3f9560, 24);
     const ups = upgradable(save);
-    button(this, 273, 1190, 166, 92, '용사 강화', () => this.scene.start('Upgrade'), 0x8a6a1a, 24);
+    button(this, 273, 1190, 166, 92, '용사 강화', () => this.scene.start('Upgrade'), 0xd09a2a, 24);
     if (ups) this.dot(344, 1150, '▲');
     const glow = this.add.image(448, 1190, 'orb').setTint(RARITY_COLOR.legend).setScale(5.6, 4.5).setAlpha(0.5);
     this.tweens.add({ targets: glow, alpha: 0.15, yoyo: true, repeat: -1, duration: 800 });
-    button(this, 448, 1190, 166, 92, '용사 소환', () => this.scene.start('Summon'), 0x7a4a1a, 24);
+    button(this, 448, 1190, 166, 92, '용사 소환', () => this.scene.start('Summon'), 0xc97a2a, 24);
     const freeLeft = summonDaily(save).free;
     if (freeLeft > 0 || save.gems >= SUMMON_COST_1) this.dot(516, 1150, freeLeft > 0 ? '무료' : '!');
-    button(this, 622, 1190, 160, 92, '상점', () => this.scene.start('Shop'), 0x3a4a8a, 24);
+    button(this, 622, 1190, 160, 92, '상점', () => this.scene.start('Shop'), 0x4a72c0, 24);
   }
 
   /** 빨간 알림 점 */
   private dot(x: number, y: number, n: number | string) {
     const t = txt(this, 0, 0, `${n}`, 15, C.white, true);
-    const c = this.add.container(x, y, [this.add.rectangle(0, 0, Math.max(34, t.width + 14), 32, C.bad).setStrokeStyle(3, 0x0d0916), t]).setDepth(20);
+    const c = this.add.container(x, y, [this.add.rectangle(0, 0, Math.max(34, t.width + 14), 32, C.bad).setStrokeStyle(3, 0x141b2c), t]).setDepth(20);
     this.tweens.add({ targets: c, scale: 1.12, yoyo: true, repeat: -1, duration: 450 });
   }
 
@@ -165,7 +167,7 @@ export class MenuScene extends Phaser.Scene {
       const prog = all ? MISSIONS.filter((x) => missionDone(s, x.id)).length : d.prog[m.id] ?? 0;
       const claimed = d.claimed.includes(m.id);
       const done = missionDone(s, m.id);
-      layer.add(panel(this, W / 2, y, 600, 98, all ? 0x2a2410 : 0x1b1430, done && !claimed ? C.gold : C.line, 12));
+      layer.add(panel(this, W / 2, y, 600, 98, all ? 0x2a2410 : 0x26314c, done && !claimed ? C.gold : C.line, 12));
       layer.add(txt(this, 82, y - 20, m.name, 22, all ? C.gold : C.white, true).setOrigin(0, 0.5));
       const g = this.add.graphics();
       drawBar(g, 82, y + 14, 260, 16, Math.min(prog, m.goal) / m.goal, done ? C.good : C.accent);
@@ -178,11 +180,11 @@ export class MenuScene extends Phaser.Scene {
         toast(this, `보석 +${got}`, 300, RARITY_COLOR.rare);
         layer.destroy();
         this.time.delayedCall(250, () => this.scene.restart({ chapter: this.chapter }));
-      }, done && !claimed ? 0x3d6b4a : C.panelLight, 20);
+      }, done && !claimed ? 0x3f9560 : C.panelLight, 20);
       b.setEnabled(done && !claimed);
       layer.add(b.root);
     });
-    layer.add(txt(this, W / 2, bottom - 128, '균열 낙뢰는 전투 중 적을 처치하면 충전돼요', 17, C.dim));
+    layer.add(txt(this, W / 2, bottom - 128, '스킬은 전투 중 적을 처치하면 충전돼요', 17, C.dim));
     layer.add(button(this, W / 2, bottom - 62, 240, 68, '닫기', close, C.panelLight, 24).root);
   }
 
@@ -197,7 +199,7 @@ export class MenuScene extends Phaser.Scene {
     this.bgImg.setTexture(ensureBg(this, `ch${ch + 1}`));
 
     // 챕터 이름 + 이동
-    keep(panel(this, W / 2, 344, 684, 84, 0x1b1430, C.line));
+    keep(panel(this, W / 2, 344, 684, 84, 0x26314c, C.line));
     keep(txt(this, W / 2, 330, `챕터 ${ch + 1}. ${CHAPTERS[ch].name}`, 27, C.white, true));
     const chStars = STAGES.slice(ch * STAGES_PER_CHAPTER, (ch + 1) * STAGES_PER_CHAPTER).reduce((a, st) => a + (save.stars[st.id] ?? 0), 0);
     keep(txt(this, W / 2, 366, `★ ${chStars}/${STAGES_PER_CHAPTER * 3}`, 18, C.gold));
@@ -220,7 +222,7 @@ export class MenuScene extends Phaser.Scene {
       for (let k = 1; k < n; k++) {
         const x = x0 + ((x1 - x0) * k) / n;
         const y = y0 + ((y1 - y0) * k) / n + Math.sin((k / n) * Math.PI) * 8;
-        g.fillStyle(0x0d0916, 0.9).fillRect(x - 6, y - 5, 12, 12);
+        g.fillStyle(0x141b2c, 0.9).fillRect(x - 6, y - 5, 12, 12);
         g.fillStyle(open ? C.gold : 0x5a5470, 1).fillRect(x - 4, y - 4, 8, 8);
       }
     }
@@ -234,7 +236,7 @@ export class MenuScene extends Phaser.Scene {
         const glow = keep(this.add.image(x, y, 'orb').setTint(C.gold).setScale(8).setAlpha(0.7));
         this.tweens.add({ targets: glow, scale: 9.5, alpha: 0.3, yoyo: true, repeat: -1, duration: 650 });
       }
-      const fill = locked ? 0x2c2840 : st.boss ? 0x7a2a3a : cur ? 0x8a6a1a : 0x4a3a78;
+      const fill = locked ? 0x414b63 : st.boss ? 0xc04a5a : cur ? 0xd09a2a : 0x5c6fb0;
       const b = button(this, x, y, sz, sz, st.boss ? '' : `${st.id}`, () => {
         if (locked) return toast(this, `스테이지 ${st.id - 1}을 먼저 클리어하세요`, 700, C.gold);
         openStageInfo(this, st);
