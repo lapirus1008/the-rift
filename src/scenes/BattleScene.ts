@@ -913,14 +913,16 @@ export class BattleScene extends Phaser.Scene {
     const x = laneX(cols[0]);
     const top = this.board.top(cols[0])!;
     const y = cellY(this.board.rowOf(top)?.row ?? 0);
-    const c = this.add.container(0, 0).setDepth(960);
+    this.tipDrop?.destroy();
+    // 용사를 놓거나 전투가 시작되면 사라진다
+    const c = (this.tipDrop = this.add.container(0, 0).setDepth(960));
     c.add(panel(this, W / 2, BOARD_TOP - 54, 600, 88, 0x26314c, C.gold));
     c.add(txt(this, W / 2, BOARD_TOP - 70, '같은 용사 위에 떨어뜨리면 합체!', 24, C.gold, true));
     c.add(txt(this, W / 2, BOARD_TOP - 36, '같은 성급끼리 합체 → 별이 붙고 훨씬 강해져요', 18, C.white));
     const arrow = txt(this, x, y - 80, '▼', 54, C.gold, true);
     c.add(arrow);
     this.tweens.add({ targets: arrow, y: y - 56, yoyo: true, repeat: -1, duration: 420, ease: 'Sine.inOut' });
-    this.time.delayedCall(4500, () => c.destroy());
+    this.time.delayedCall(4500, () => c.active && c.destroy());
   }
 
   private refreshPlaceUi() {

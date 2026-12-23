@@ -499,6 +499,7 @@ async function run(browser, part) {
     let minFps = Infinity;
     let prevPhase = '';
     let busySince = 0;
+    let tipSeen = false;
     let shotPlace = false;
     let shotFight = false;
     let blessChecked = !checkBless;
@@ -516,6 +517,10 @@ async function run(browser, part) {
         return 'error';
       }
       st.violations.forEach((v) => fail(`${label}: ${v}`));
+      if (st.phase === 'fight' && !tipSeen && (await ev(() => window.__pt.battle()?.phase === 'fight' && !!window.__pt.find('위에 떨어뜨리면', false)))) {
+        tipSeen = true;
+        fail(`${label}: 배치 안내가 전투 중에도 남아 있음`);
+      }
       if (st.phase !== prevPhase) {
         prevPhase = st.phase;
         phaseSince = eff;
