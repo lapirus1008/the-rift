@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { readdirSync } from 'node:fs';
 const dir = 'src/assets/sprites/';
 for (const id of process.argv.slice(2))
-  for (const f of readdirSync(dir).filter((n) => new RegExp(`^${id}(_atk0?)?\\.png$`).test(n))) {
+  for (const f of readdirSync(dir).filter((n) => new RegExp(`^${id}(_\\w+)?\\.png$`).test(n))) {
     const { data, info } = await sharp(dir + f).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     for (let i = 0; i < data.length; i += 4) {
       const l = Math.max(data[i], data[i + 1], data[i + 2]);

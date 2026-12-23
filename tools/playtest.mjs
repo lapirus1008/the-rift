@@ -962,19 +962,32 @@ async function run(browser, part) {
   await expectScene('Battle', '레이드 연습 출격');
   let boss = 0;
   let maxDmg = 0;
-  let posed = false;
+  const poses = new Set();
   const rr = await playBattle('레이드', {
     checkBless: false,
     onTick: async (st) => {
-      const r = await ev(() => { const b = window.__pt.battle(); return { n: b.enemies.filter((e) => e.def.id === 'riftlord').length, d: b.raidDmg, pose: b.enemies.some((e) => e.def.id === 'riftlord' && e.body.list.some((o) => o.getData?.('pose') > 0)) }; });
-      posed ||= r.pose;
+      const r = await ev(() => { const b = window.__pt.battle(); return { n: b.enemies.filter((e) => e.def.id === 'riftlord').length, d: b.raidDmg, wall: b.baseHp }; });
+      if (r.n && !boss)
+        await ev(() => {
+          const b = window.__pt.battle();
+          b.events.on('postupdate', () => b.enemies.forEach((e) => e.def.id === 'riftlord' && e.img.active && ((window.__raid ??= {})[e.img.texture.key.replace('spr_riftlord', '') || 'base'] = 1)));
+        });
+      Object.keys(await ev(() => window.__raid ?? {})).forEach((k) => poses.add(k));
+      if (r.n && !poses.has('_hurt') && boss % 6 === 3) {
+        await ev(() => window.__pt.battle().skills.forEach((k) => (k.charge = k.def.need)));
+        await tapAt(98, 1172);
+      }
+      // 자세를 다 봤으면 시간을 끝까지 돌려, 시간 종료 때 무릎 꿇는 장면까지 확인
+      if (['_atk0', '_atk', '_atk2', '_hurt'].every((k) => poses.has(k)) && r.wall > 0) await ev(() => ((b) => (b.raidT = Math.max(b.raidT, 88)))(window.__pt.battle()));
       if (r.n && st.wave !== 2) fail(`레이드 보스가 ${st.wave + 1}웨이브에 나옴`);
       if (r.n && !boss++) await shot('레이드_보스_등장');
       if (boss === 25) (boss++, await shot('레이드_보스전'));
       maxDmg = Math.max(maxDmg, r.d);
     },
   });
-  await sleep(500);
+  await sleep(300);
+  await shot('레이드_무릎');
+  await sleep(1500);
   await shot('레이드_결과');
   await layout('레이드 결과');
   const rs = await ev(() => ({ d: window.__pt.battle().raidDmg, t: window.__pt.battle().raidT, s: JSON.parse(localStorage.getItem('riftstack.save.v1')) }));
@@ -983,10 +996,10 @@ async function run(browser, part) {
   else if (rs.t > 92) fail(`레이드: 제한 시간을 넘김 (${rs.t}초)`);
   else if (rs.s.raid?.pend || rs.s.raid?.used) fail('레이드 연습이 도전 횟수나 기록을 씀');
   else ok(`길드 레이드 연습: 피해 ${Math.round(rs.d)}, ${Math.round(rs.t)}초`);
-  const art = await ev(() => ['riftlord', 'riftlord_atk0', 'riftlord_atk'].filter((k) => !window.game.textures.getTextureKeys().some((t) => t === k || t.endsWith(`_${k}`) || t.endsWith(`:${k}`))));
-  if (art.length) fail(`레이드 보스 그림 없음: ${art}`);
-  else if (!posed) fail('레이드 보스 공격 자세가 한 번도 안 나옴');
-  else ok('레이드 보스 공격 자세');
+  Object.keys(await ev(() => window.__raid ?? {})).forEach((k) => poses.add(k));
+  const noPose = ['_atk0', '_atk', '_atk2', '_hurt', ...(rs.t >= 88 ? ['_down'] : [])].filter((k) => !poses.has(k));
+  if (noPose.length) fail(`레이드 보스 자세가 안 나옴: ${noPose}`);
+  else ok(`레이드 보스 자세: ${[...poses].join(' ')}`);
   await tap('길드');
   await expectScene('Guild', '레이드 결과 → 길드');
   }

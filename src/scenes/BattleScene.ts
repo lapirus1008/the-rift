@@ -706,6 +706,7 @@ export class BattleScene extends Phaser.Scene {
     for (const e of this.enemies) {
       if (e.dead || Phaser.Math.Distance.Between(e.x, e.y, x, y) > SKILL_R + e.def.size * 0.3) continue;
       this.damageEnemy(e, dmg);
+      this.flinch(e);
       e.slow = Math.max(e.slow, 1.5);
     }
   }
@@ -724,6 +725,7 @@ export class BattleScene extends Phaser.Scene {
         this.flash(t.x, t.y, 0x6fd0ff, 46);
         this.shards(t.x, t.y, 0xbfeaff, 5);
         this.damageEnemy(t, d);
+        this.flinch(t);
         t.stun = Math.max(t.stun, 0.35);
       });
       [px, py] = [t.x, t.y];
@@ -762,6 +764,7 @@ export class BattleScene extends Phaser.Scene {
         l.hit.add(e);
         this.shards(e.x, e.y, 0xe8b87e, 6);
         this.damageEnemy(e, l.dmg);
+        this.flinch(e);
         if (e.def.id === RAID_BOSS) continue;
         // 밀어내기: 보스는 조금만
         e.push = e.def.boss ? 60 : 230;
@@ -800,6 +803,7 @@ export class BattleScene extends Phaser.Scene {
         this.cameras.main.shake(220, 0.012);
         sfx.boom();
         this.damageEnemy(t, dmg, false, true);
+        this.flinch(t);
         this.tweens.add({ targets: [spear, tail], alpha: 0, delay: 180, duration: 260, onComplete: () => (spear.destroy(), tail.destroy()) });
       },
     });
@@ -1679,25 +1683,38 @@ export class BattleScene extends Phaser.Scene {
 
   /**
    * 공격 자세 그림이 있으면 잠깐 바꿔 보여 준다: <id>_atk0(힘 모으기, 없어도 됨) → <id>_atk(휘두르기) → 기본.
-   * 공격 그림은 기본 그림과 도트 크기가 같고 캔버스만 넓다 → 배율을 건드리지 않아야 몸 크기가 그대로다
+   * <id>_atk2 가 있으면 번갈아 쓴다. 자세 그림은 모두 기본 그림과 도트 크기가 같고 캔버스만 넓다
+   * → 배율을 건드리지 않아야 몸 크기가 그대로다
    */
   private pose(img: Phaser.GameObjects.Image, id: string) {
-    const [ready, atk] = [texKey(`${id}_atk0`), texKey(`${id}_atk`)];
-    if (!img.active || !this.textures.exists(atk)) return;
-    const turn = ((img.getData('pose') as number) ?? 0) + 1;
-    img.setData('pose', turn);
-    // 다음 공격이 먼저 시작됐으면 이전 공격의 예약은 무시. 빠른 배속에서도 눈에 보이게 배속의 제곱근만큼만 줄인다
-    const later = (ms: number, fn: () => void) =>
-      this.time.delayedCall(ms / Math.sqrt(Math.max(1, this.speed)), () => img.active && img.getData('pose') === turn && fn());
-    // 되돌리기는 휘두르기가 나온 뒤에 예약한다 → 화면이 느려도 휘두르는 그림을 건너뛰지 않는다
-    const strike = () => {
-      img.setTexture(atk);
-      later(220, () => img.setTexture(texKey(id)));
-    };
-    if (!this.textures.exists(ready)) return strike();
-    img.setTexture(ready);
+    if (!img.active || !this.textures.exists(texKey(`${id}_atk`))) return;
+    const n = ((img.getData('swing') as number) ?? 0) + 1;
+    img.setData('swing', n);
+    if (n % 2 === 0 && this.textures.exists(texKey(`${id}_atk2`))) return this.playPose(img, id, [['atk2', 320]]);
     // 레이드 보스는 팔을 크게 들어 올리는 게 보이도록 조금 더 머문다
-    later(id === RAID_BOSS ? 240 : 80, strike);
+    this.playPose(img, id, [['atk0', id === RAID_BOSS ? 240 : 80], ['atk', 220]]);
+  }
+
+  /** 세게 맞으면 움찔한다. 공격하는 중에는 끊지 않는다 */
+  private flinch(e: EnemyRt) {
+    if (e.dead || e.img.getData('busy') || !this.textures.exists(texKey(`${e.def.id}_hurt`))) return;
+    this.playPose(e.img, e.def.id, [['hurt', e.def.boss ? 380 : 180]]);
+  }
+
+  /** 자세 그림을 차례로 보여 주고 기본으로 돌아온다 (없는 그림은 건너뛴다) */
+  private playPose(img: Phaser.GameObjects.Image, id: string, steps: [string, number][]) {
+    const turn = ((img.getData('pose') as number) ?? 0) + 1;
+    img.setData('pose', turn).setData('busy', true);
+    const list = steps.filter(([k]) => this.textures.exists(texKey(`${id}_${k}`)));
+    const next = (i: number) => {
+      // 다음 자세가 먼저 시작됐으면 이전 예약은 무시
+      if (!img.active || img.getData('pose') !== turn) return;
+      if (i >= list.length) return void img.setTexture(texKey(id)).setData('busy', false);
+      img.setTexture(texKey(`${id}_${list[i][0]}`));
+      // 다음 그림은 이 그림이 나온 뒤에 예약한다 → 화면이 느려도 건너뛰지 않는다. 빠른 배속에서도 보이게 제곱근만큼만 줄인다
+      this.time.delayedCall(list[i][1] / Math.sqrt(Math.max(1, this.speed)), () => next(i + 1));
+    };
+    next(0);
   }
 
   private enrage(dt: number) {
@@ -1791,6 +1808,12 @@ export class BattleScene extends Phaser.Scene {
         squash = Math.sin(now * 3 + e.seed) * 0.035;
       }
       e.view.setPosition(e.x, e.y - e.kick);
+      // 걷기 그림이 있으면 발걸음에 맞춰 번갈아 보여 준다
+      if (!e.img.getData('busy') && this.textures.exists(texKey(`${e.def.id}_walk1`))) {
+        const step = e.def.flying ? Math.sin(now * 8 + e.seed) : moved > 0.05 ? Math.sin(e.walk) : 0;
+        const key = texKey(step ? `${e.def.id}_walk${step > 0 ? 1 : 2}` : e.def.id);
+        if (e.img.texture.key !== key && this.textures.exists(key)) e.img.setTexture(key);
+      }
       if (e.windup <= 0) e.body.y = bob;
       e.img.setScale(e.baseSX * (1 - squash * 0.6), e.baseSY * (1 + squash));
       e.shadow.setScale((e.affix === 'giant' ? 1.35 : 1) * (1 + bob / 40));
@@ -1971,6 +1994,7 @@ export class BattleScene extends Phaser.Scene {
     if (blocked && Math.random() < 0.3) this.floatText(e.x, e.y - 44, '막음', 0x8fb4d8, 18);
     this.hitNumber(e.x + Phaser.Math.Between(-16, 16), e.y - 20, dmg, big ? C.gold : blocked ? 0x9fc4e8 : dmg > e.maxHp * 0.6 ? 0xffd27a : C.white, big ? 1.7 : dmg > e.maxHp * 0.6 ? 0.95 : 0.72);
     if (e.hp <= 0) e.dead = true;
+    else if (dmg > e.maxHp * 0.3 && e.def.id !== RAID_BOSS) this.flinch(e);
   }
 
   private cleanup() {
@@ -2279,6 +2303,15 @@ export class BattleScene extends Phaser.Scene {
     }
     dmg > 0 ? sfx.win() : sfx.lose();
     const c = this.add.container(0, 0).setDepth(3000);
+    // 끝까지 버텼으면 보스가 지쳐 무릎 꿇는 모습을 보여 준 뒤 결과를 띄운다
+    const boss = this.enemies.find((e) => e.def.id === RAID_BOSS && !e.dead);
+    if (boss && this.baseHp > 0 && this.textures.exists(texKey(`${RAID_BOSS}_down`))) {
+      boss.img.setData('pose', -1).setData('busy', true).setTexture(texKey(`${RAID_BOSS}_down`)).clearTint();
+      this.dust(boss.x, boss.y + 60, 14);
+      this.cameras.main.shake(260, 0.01);
+      c.setVisible(false);
+      this.time.delayedCall(1100, () => c.setVisible(true));
+    }
     c.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.65).setInteractive());
     c.add(panel(this, W / 2, 640, 600, 580, C.panel, C.gold));
     c.add(txt(this, W / 2, 410, real ? '길드 레이드' : '레이드 연습', 36, C.accent, true));
@@ -2397,7 +2430,9 @@ export class BattleScene extends Phaser.Scene {
   private killFx(e: EnemyRt) {
     const boss = !!e.def.boss;
     const color = GORE[e.def.id] ?? 0xff8a7a;
-    e.img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    const down = texKey(`${e.def.id}_down`);
+    e.img.setData('pose', -1).setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    if (this.textures.exists(down)) e.img.setTexture(down);
     e.bar.clear();
     this.tweens.killTweensOf(e.body);
     this.tweens.add({ targets: e.view, scale: 1.3, duration: 70, ease: 'Quad.out', onComplete: () => this.tweens.add({ targets: e.view, scaleX: 1.6, scaleY: 0.1, alpha: 0, duration: 110, onComplete: () => e.view.destroy() }) });
