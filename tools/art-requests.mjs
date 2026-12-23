@@ -108,7 +108,7 @@ const ITEMS = [
 ].map((it, i) => ({ ...it, no: i + 2, ratio: /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
 
 /** 아직 못 받은 번호. 나머지는 게임에 넣었다 (요청서에서 뺀다) */
-const LEFT = Array.from({ length: 19 }, (_, i) => 40 + i);
+const LEFT = Array.from({ length: 18 }, (_, i) => 41 + i);
 const TODO = ITEMS.filter((i) => LEFT.includes(i.no));
 const groups = [...new Set(TODO.map((i) => i.g))].map((g) => ({ g, list: TODO.filter((i) => i.g === g) }));
 const NOTE = {
@@ -134,7 +134,7 @@ let md = `<!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파�
 # 이미지 요청서 (v0.8.1)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
-1~39번은 끝났고, 40번부터가 남은 요청입니다. 없어도 게임은 정상으로 돌아갑니다.
+1~40번은 끝났고, 41번부터가 남은 요청입니다. 없어도 게임은 정상으로 돌아갑니다.
 
 ## 만드는 법
 
@@ -144,7 +144,7 @@ ${RULES.map((r) => `- ${r}`).join('\n')}
 
 | 번호 | 내용 | 만드는 횟수 (한 번에 4장) |
 |---|---|---|
-| 1~39 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
+| 1~40 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
 ${groups.map(({ g, list }) => `| ${range(list)} | ${g} | ${list.length} |`).join('\n')}
 
 `;

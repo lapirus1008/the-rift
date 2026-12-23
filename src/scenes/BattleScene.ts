@@ -1691,8 +1691,8 @@ export class BattleScene extends Phaser.Scene {
     const n = ((img.getData('swing') as number) ?? 0) + 1;
     img.setData('swing', n);
     if (n % 2 === 0 && this.textures.exists(texKey(`${id}_atk2`))) return this.playPose(img, id, [['atk2', 320]]);
-    // 레이드 보스는 팔을 크게 들어 올리는 게 보이도록 조금 더 머문다
-    this.playPose(img, id, [['atk0', id === RAID_BOSS ? 240 : 80], ['atk', 220]]);
+    // 보스는 팔을 크게 들어 올리는 게 보이도록 조금 더 머문다
+    this.playPose(img, id, [['atk0', ENEMIES[id]?.boss ? 240 : 80], ['atk', 220]]);
   }
 
   /** 세게 맞으면 움찔한다. 공격하는 중에는 끊지 않는다 */

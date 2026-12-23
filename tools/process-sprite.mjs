@@ -13,6 +13,7 @@
  *   --crop x,y,w,h : 이미지의 이 부분만 사용 (워터마크나 필요 없는 캐릭터를 뺄 때)
  *   --px 27 --cx 859 : 공격 자세용. 원본 27픽셀 = 게임 1픽셀, 몸 중심은 원본 x=859.
  *       기본 그림(64)과 몸 크기를 맞추고 무기는 96칸 캔버스 밖으로 뻗게 둔다 (발끝 위치도 같음)
+ *   --canvas 240 : 자세 그림 캔버스를 더 넓게 (무기를 높이 들어 기본 1.5배를 넘을 때). --foot 1718 : 무기가 발보다 내려갈 때 발끝의 원본 y
  *   --clear 668,1045 : 몸에 갇힌 흰 배경을 원본의 이 점에서부터 지운다 (흰 옷·흰 수염 캐릭터용, 여러 곳은 ; 로)
  *   --keep : 축소 뒤 밝은 가장자리 점 지우기를 하지 않는다 (창끝처럼 밝고 가는 무기)
  *   --flop : 좌우를 먼저 뒤집는다. 공격 자세는 모두 오른쪽을 봐야 한다 (--crop·--cx·--clear 는 뒤집은 뒤 좌표)
@@ -42,6 +43,8 @@ const colors = opt('colors', 24);
 const bright = opt('bright', 1);
 const pxPer = opt('px', 0);
 const cx = opt('cx', -1);
+const canvas = opt('canvas', 0);
+const foot = opt('foot', 0);
 // --holes archer,oracle : 캐릭터 안에 갇힌 흰 배경(활 시위 안쪽 등)도 투명하게
 const hi = args.indexOf('--holes');
 const holes = hi < 0 ? [] : args.splice(hi, 2)[1].split(',');
@@ -173,7 +176,7 @@ async function saveRegion(id, r) {
     .png()
     .toBuffer();
 
-  if (pxPer) return saveAttack(id, cropped, minX, cw, ch);
+  if (pxPer) return saveAttack(id, cropped, minX, minY, cw, ch);
 
   // 정사각형 캔버스에 하단 중앙 정렬
   const square = await sharp({
@@ -198,13 +201,14 @@ async function saveRegion(id, r) {
 }
 
 /** 공격 자세: 기본 그림과 같은 도트 크기로 줄여, 가운데가 기본 그림과 겹치는 큰 캔버스에 놓는다 */
-async function saveAttack(id, cropped, minX, cw, ch) {
-  const C = Math.round(size * 1.5);
+async function saveAttack(id, cropped, minX, minY, cw, ch) {
+  const C = canvas || Math.round(size * 1.5);
   const fw = Math.round(cw / pxPer), fh = Math.round(ch / pxPer);
   const bodyX = cx < 0 ? cw / 2 : cx - (crop ? crop[0] : 0) - minX;
   const left = Math.round(C / 2 - bodyX / pxPer);
-  const top = (C + size) / 2 - fh;
-  if (left < 0 || top < 0 || left + fw > C) throw new Error(`${id}: 캔버스를 벗어나요 (왼쪽 ${left}, 위 ${top}, 너비 ${fw}/${C}). --px 를 키우거나 --cx 를 옮기세요`);
+  const footH = foot ? Math.round((foot - (crop ? crop[1] : 0) - minY) / pxPer) : fh;
+  const top = (C + size) / 2 - footH;
+  if (left < 0 || top < 0 || top + fh > C || left + fw > C) throw new Error(`${id}: 캔버스를 벗어나요 (왼쪽 ${left}, 위 ${top}, 너비 ${fw}/${C}). --px 를 키우거나 --cx 를 옮기세요`);
   const small = await sharp(cropped).resize(fw, fh, { kernel: 'nearest', fit: 'fill' }).modulate({ brightness: bright }).raw().toBuffer();
   despeckle(small, fw, fh);
   const fig = await sharp(small, { raw: { width: fw, height: fh, channels: 4 } }).png().toBuffer();

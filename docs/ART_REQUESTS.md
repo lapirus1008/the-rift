@@ -2,7 +2,7 @@
 # 이미지 요청서 (v0.8.1)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
-1~39번은 끝났고, 40번부터가 남은 요청입니다. 없어도 게임은 정상으로 돌아갑니다.
+1~40번은 끝났고, 41번부터가 남은 요청입니다. 없어도 게임은 정상으로 돌아갑니다.
 
 ## 만드는 법
 
@@ -16,8 +16,8 @@
 
 | 번호 | 내용 | 만드는 횟수 (한 번에 4장) |
 |---|---|---|
-| 1~39 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
-| 40~41 | 보스 움직임 | 2 |
+| 1~40 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
+| 41 | 보스 움직임 | 1 |
 | 42~48 | 밝은 전장 배경 | 7 |
 | 49~58 | 몬스터 걷기와 피격 | 10 |
 
@@ -26,17 +26,6 @@
 # 보스 움직임
 
 내려치기·피격·쓰러짐 그림이 생기면 보스전이 가장 크게 달라집니다. 가장 먼저 부탁드려요.
-
-## 40. 해골왕
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/boneking.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the undead skeleton king with the golden crown, with a different pose in each picture. Picture 1: raising the bone greatsword high above his head. Picture 2: the bone greatsword swung all the way down in front of him. Picture 3: flinching backward in pain, crown tilted. Picture 4: collapsing onto his knees, leaning on the sword. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Facing the viewer. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> boneking_<atk|atk2|hurt|down|walk1|walk2> --size 128 --px <원본px/게임px> --cx <몸 중심 x>`</sub>
 
 ## 41. 심연의 눈
 
