@@ -548,8 +548,8 @@ async function run(browser, part) {
         return 'error';
       }
       if (st.busy) {
-        busySince ||= Date.now();
-        if (Date.now() - busySince > 3000) fail(`${label}: 합체 연출이 3초 넘게 끝나지 않음`);
+        busySince ||= eff || 1;
+        if (eff - busySince > 3000) fail(`${label}: 합체 연출이 3초 넘게 끝나지 않음`);
       } else busySince = 0;
       // 성벽이 처음 깎이면 1.5초 뒤에도 게임이 흐르는지 직접 확인 (v0.5.1 멈춤 버그)
       if (!wallChecked && st.hp < startHp && st.phase === 'fight') {
@@ -1064,9 +1064,11 @@ try {
   const exe = process.env.PLAYTEST_CHROMIUM || (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   const only = process.argv.find((a) => a.startsWith('--part='))?.slice(7).split(',');
-  await Promise.all(
-    ['ui', 'win', 'special', 'lose'].filter((x) => !only || only.includes(x)).map((x) => run(browser, x).catch((e) => failAll(`[${x}] 검수 스크립트 오류: ${e.stack || e}`))),
-  );
+  // CI 는 그래픽 카드 없이 화면을 그려 네 개를 한꺼번에 돌리면 초당 4장까지 떨어진다 → 두 개씩
+  const queue = ['special', 'win', 'lose', 'ui'].filter((x) => !only || only.includes(x));
+  await Promise.all([...Array(process.env.CI ? 2 : 4)].map(async () => {
+    for (let x; (x = queue.shift()); ) await run(browser, x).catch((e) => failAll(`[${x}] 검수 스크립트 오류: ${e.stack || e}`));
+  }));
   await browser.close();
 } catch (e) {
   failAll(`검수 스크립트 오류: ${e.stack || e}`);

@@ -241,8 +241,6 @@ export class BattleScene extends Phaser.Scene {
   private placeTimer = 0;
   private placeTimeMax = 0;
   private hoverCol = -1;
-  private cellsBuilt = false;
-  private cells: Phaser.GameObjects.Image[] = [];
   private colHl!: Phaser.GameObjects.Image;
   private portals?: Phaser.GameObjects.Container;
   /** 누름이 배치 단계에서 시작됐을 때만 놓기 (축복 고르기·배너 탭이 그대로 배치되는 것 방지) */
@@ -331,8 +329,7 @@ export class BattleScene extends Phaser.Scene {
     this.speed = (this.registry.get('speed') as number) ?? 1;
     this.nextImgs = [];
     this.hearts = [];
-    this.cellsBuilt = false;
-    this.cells = [];
+    this.colHl = undefined!;
     this.portals = undefined;
     this.pressArmed = false;
     this.autoDropPending = false;
@@ -362,7 +359,7 @@ export class BattleScene extends Phaser.Scene {
 
   create() {
     setMusicMode('battle');
-    this.add.image(W / 2, H / 2, ensureBg(this, this.endless || this.raid ? 'endless' : `ch${this.stage.chapter}`));
+    this.add.image(W / 2, H / 2, this.bakeField(ensureBg(this, this.endless || this.raid ? 'endless' : `ch${this.stage.chapter}`)));
     this.gBoard = this.add.graphics().setDepth(1);
     this.drawBoard();
     this.buildWall();
@@ -396,16 +393,37 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // ── 보드/HUD 그리기 ─────────────────────────────────────
+  /** 배경·발판·칸·성탑은 움직이지 않으므로 그림 한 장으로 합친다 → 매 프레임 겹쳐 그리지 않아 가볍다 */
+  private bakeField(bg: string): string {
+    const key = `field_${bg}`;
+    if (this.textures.exists(key)) return key;
+    for (const k of this.textures.getTextureKeys()) if (k.startsWith('field_')) this.textures.remove(k);
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const c = cv.getContext('2d')!;
+    const img = (k: string) => this.textures.get(k).getSourceImage() as HTMLCanvasElement;
+    c.drawImage(img(bg), 0, 0, W, H);
+    const deck = img('deck');
+    c.drawImage(deck, (W - deck.width) / 2, BOARD_BOTTOM + 8 - deck.height);
+    c.globalAlpha = 0.75;
+    for (let col = 0; col < COLS; col++)
+      for (let row = 0; row < ROWS; row++) c.drawImage(img('cell'), laneX(col) - (CELL_W - 6) / 2, cellY(row) - (CELL_H - 6) / 2, CELL_W - 6, CELL_H - 6);
+    c.globalAlpha = 1;
+    const tower = img('tower');
+    const ty = WALL_Y + WALL_H - tower.height;
+    c.drawImage(tower, 36 - tower.width / 2, ty);
+    c.save();
+    c.translate(W, 0);
+    c.scale(-1, 1);
+    c.drawImage(tower, 36 - tower.width / 2, ty);
+    c.restore();
+    this.textures.addCanvas(key, cv);
+    return key;
+  }
+
   private drawBoard() {
-    // 칸은 한 번만 만든다 (돌 받침 텍스처), 선택한 열은 빛 기둥
-    if (!this.cellsBuilt) {
-      this.cellsBuilt = true;
-      this.add.image(W / 2, BOARD_BOTTOM + 8, 'deck').setOrigin(0.5, 1).setDepth(1);
-      for (let c = 0; c < COLS; c++)
-        for (let r = 0; r < ROWS; r++)
-          this.cells.push(this.add.image(laneX(c), cellY(r), 'cell').setDisplaySize(CELL_W - 6, CELL_H - 6).setDepth(2));
-      this.colHl = this.add.image(0, BOARD_TOP - 40, 'col_hl').setOrigin(0.5, 0).setDisplaySize(CELL_W - 4, ROWS * CELL_H + 40).setDepth(3).setVisible(false);
-    }
+    if (!this.colHl) this.colHl = this.add.image(0, BOARD_TOP - 40, 'col_hl').setOrigin(0.5, 0).setDisplaySize(CELL_W - 4, ROWS * CELL_H + 40).setDepth(3).setVisible(false);
     const hl = this.phase === 'place' && this.hoverCol >= 0;
     this.colHl.setVisible(hl);
     if (hl) this.colHl.setX(laneX(this.hoverCol));
@@ -413,9 +431,8 @@ export class BattleScene extends Phaser.Scene {
 
   /** 성벽 (하트가 줄수록 금이 간다) */
   private buildWall() {
-    this.wallImg = this.add.image(W / 2, WALL_Y + WALL_H / 2, 'wall').setDisplaySize(W, WALL_H).setDepth(150);
+    this.wallImg = this.add.image(W / 2, WALL_Y + WALL_H / 2, 'wall').setCrop(78, 0, W - 156, 64).setDisplaySize(W, WALL_H).setDepth(150);
     this.wallCracks = this.add.graphics().setDepth(151);
-    for (const x of [36, W - 36]) this.add.image(x, WALL_Y + WALL_H, 'tower').setOrigin(0.5, 1).setFlipX(x > W / 2).setDepth(152);
   }
 
   private drawWallDamage() {
@@ -834,7 +851,6 @@ export class BattleScene extends Phaser.Scene {
   private startPlacement() {
     const wave = this.stage.waves[this.waveIdx];
     this.phase = 'place';
-    this.tweens.add({ targets: this.cells, alpha: 1, duration: 250 });
     this.drawsLeft = wave.draw + this.b('draw');
     this.placeTimeMax = this.stage.placeTime + (this.hasOnBoard('oracle') ? 4 : 0);
     this.placeTimer = this.placeTimeMax;
@@ -1375,7 +1391,6 @@ export class BattleScene extends Phaser.Scene {
     this.tipDrop?.destroy();
     this.tipDrop = undefined;
     this.lingerT = 0;
-    this.tweens.add({ targets: this.cells, alpha: 0.35, duration: 250 });
     this.fightUi.setVisible(true);
     this.wavePreview?.destroy();
     this.spawnTimer = 0.3;
