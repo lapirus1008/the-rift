@@ -22,7 +22,7 @@ function overrideUrl(id: string): string | undefined {
 export const texKey = (id: string) => `spr_${id}`;
 
 /** 자세 그림: src/assets/sprites/<id>_<자세>.png. 있는 것만 쓴다 */
-const POSES = ['atk0', 'atk', 'atk2', 'hurt', 'down', 'walk1', 'walk2'];
+const POSES = ['atk0', 'atk1', 'atk', 'atk20', 'atk2', 'hurt', 'down', 'walk1', 'walk2'];
 
 /** 배경 그림: src/assets/bg/<ch1~ch6|endless>.webp, 없으면 코드로 그린 배경 */
 const bgFiles = import.meta.glob('../assets/bg/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;

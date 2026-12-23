@@ -896,7 +896,7 @@ async function run(browser, part) {
   });
   for (let i = 0; i < 40 && (await ev(() => window.__pt.battle()?.phase)) !== 'place'; i++) await sleep(250);
   const POSE_H = ['guard', 'twin', 'dragon', 'bomber', 'riftchild', 'bard', 'frost', 'sniper', 'oracle'];
-  const POSE_E = ['slime', 'goblin', 'skeleton', 'orc', 'golem', 'bat', 'shielder', 'shaman', 'splitter', 'slimelet', 'boneking'];
+  const POSE_E = ['slime', 'goblin', 'skeleton', 'orc', 'golem', 'bat', 'shielder', 'shaman', 'splitter', 'slimelet', 'boneking', 'voideye'];
   await ev(([hs, es]) => {
     const b = window.__pt.battle();
     b.speed = 1;
@@ -925,7 +925,7 @@ async function run(browser, part) {
     if (!missing.length && i > 14) break;
   }
   if (missing.length) fail(`공격 자세가 한 번도 안 나옴: ${missing.join(', ')}`);
-  else ok('나머지 용사 9명·몬스터 11종 공격 자세가 모두 나옴');
+  else ok('나머지 용사 9명·몬스터 12종 공격 자세가 모두 나옴');
 
   // 2-3) 무한 균열: 끝까지 가서 기록이 남는지
   await save({ ...strong, levels: Object.fromEntries(units.map((k) => [k, 1])), stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 } });

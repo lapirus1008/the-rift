@@ -105,14 +105,39 @@ const ITEMS = [
     ['splitter', '분열 슬라임', 'the big cracked magenta slime', ['squashed flat before a hop', 'stretched tall in the middle of a hop', 'dented by a hit, eyes shut', 'the crack splitting wide open from top to bottom']],
     ['slimelet', '새끼 슬라임', 'the tiny magenta slime', ['squashed flat before a hop', 'stretched tall in the middle of a hop', 'dented by a hit, eyes shut', 'melted into a flat puddle, dizzy']],
   ].map(([id, n, who, poses]) => ({ g: '몬스터 걷기와 피격', n, ref: id, p: four(who, V, poses || ['walking toward the viewer, left foot forward', 'walking toward the viewer, right foot forward', 'flinching backward from a hit, eyes shut', 'knocked down on its back, dizzy']), cmd: `sprite ${id}_<atk|atk2|hurt|down|walk1|walk2> --px <원본px/게임px> --cx <몸 중심 x>` })),
+  ...[
+    ['riftlord', '균열의 군주', 'the horned rift overlord in black and crimson armor', ['walking toward the viewer, left foot stepping forward, right arm swinging', 'walking toward the viewer, right foot stepping forward, left arm swinging', 'both fists halfway down in front of his chest in the middle of a downward smash, body leaning forward', 'one arm pulled far back to the side with open claws, about to swipe']],
+    ['boneking', '해골왕', 'the undead skeleton king with the golden crown', ['walking toward the viewer, left foot stepping forward, the greatsword resting on his shoulder', 'walking toward the viewer, right foot stepping forward, the greatsword resting on his shoulder', 'swinging the greatsword down in front of him with both hands, the blade halfway down, cape flying up', 'deep lunge at the end of the strike, the blade held low and pointing forward, cape flying behind']],
+    ['voideye', '심연의 눈', 'the floating abyss eye, a cyclops with exactly one single giant eye and purple tentacles', ['floating, all tentacles swaying to the left, the eye open', 'floating, all tentacles swaying to the right, the eye open', 'the one single eye fully closed by one big eyelid, one closed eyelid line in the middle, wincing in pain, tentacles curled', 'the one single eye wide open with a tiny narrow pupil, blazing bright orange, body leaning forward as if firing']],
+  ].map(([id, n, who, poses]) => ({ g: '보스 추가 동작', n: `${n} 추가`, ref: id, p: four(who, V, poses).replace(id === 'voideye' ? ', chibi proportions with a big head and a short body' : '\0', ''), cmd: `sprite ${id}_<atk1|atk20|hurt|walk1|walk2> --size 128 --px <원본px/게임px> --cx <몸 중심 x>` })),
+  ...[
+    ['knight', '기사', 'the silver armored knight with the blue shield', 'short sword pulled back behind his shoulder, about to swing', 'short sword swung all the way down, body leaning forward'],
+    ['archer', '궁수', 'the green hooded archer', 'pulling an arrow from the quiver, bow lowered', 'bow arm stretched forward right after releasing the arrow, string hand open'],
+    ['spear', '창병', 'the spearman in the red tunic', 'spear pulled far back beside his hip, knees bent', 'spear thrust fully forward, body stretched out'],
+    ['priest', '사제', 'the blonde priestess in white', 'holding the golden cross staff close to her chest, head bowed', 'staff raised high, the cross glowing brightly, eyes open'],
+    ['mage', '마법사', 'the white bearded wizard in the purple robe', 'staff pulled back, the cyan orb starting to glow', 'staff pushed forward, robe and beard blown back'],
+    ['bomber', '폭탄병', 'the bomber with goggles', 'lighting the fuse of the round bomb held in one hand', 'empty hand stretched forward right after throwing, no bomb'],
+    ['bard', '음유시인', 'the bard with the orange cap and lute', 'strumming hand raised above the lute', 'leaning back, playing the lute with closed eyes'],
+    ['frost', '빙결사', 'the ice mage in the blue hood', 'ice crystal staff pulled back, the crystal dim', 'staff swept forward, the crystal shining, robe blown back'],
+    ['guard', '철벽 가드', 'the guardian in golden armor with the lion shield', 'crouching behind the huge shield, ready to bash', 'shield pushed fully forward, back leg stretched'],
+    ['sniper', '저격수', 'the marksman in the black hood', 'loading the crossbow, looking down at it', 'crossbow kicked upward by the recoil after a shot'],
+    ['twin', '쌍둥이 검사', 'the black haired swordsman in the cyan tunic', 'sword held low behind him, about to dash', 'sword swung upward at the end of a slash, scarf flying'],
+    ['oracle', '점성술사', 'the astrologer with the star hat', 'golden star staff held close, eyes closed', 'staff pointed at the sky, the star shining brightly'],
+    ['dragon', '용기사', 'the crimson dragon knight', 'flaming lance pulled back, crouching', 'flaming lance thrust all the way forward, cape flying'],
+    ['riftchild', '균열의 아이', 'the lilac haired child in the violet star robe', 'hands held together, a small cyan light between the palms', 'arms spread wide, hair and robe blown up by rift energy'],
+  ].map(([id, n, who, ready, end]) => ({ g: '용사 추가 동작', n: `${n} 추가`, ref: id, p: four(who, R, [ready, end, 'flinching backward from a hit, eyes shut', 'cheering in victory with one arm raised high, smiling']), cmd: `sprite ${id}_<atk0|atk|hurt|win> --px <원본px/게임px> --cx <몸 중심 x>` })),
 ].map((it, i) => ({ ...it, no: i + 2, ratio: /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
 
 /** 아직 못 받은 번호. 나머지는 게임에 넣었다 (요청서에서 뺀다) */
-const LEFT = Array.from({ length: 18 }, (_, i) => 41 + i);
-const TODO = ITEMS.filter((i) => LEFT.includes(i.no));
+const LEFT = Array.from({ length: 34 }, (_, i) => 42 + i);
+/** 요청서에 보여 줄 순서 (급한 것부터) */
+const ORDER = ['보스 추가 동작', '몬스터 걷기와 피격', '밝은 전장 배경', '용사 추가 동작'];
+const TODO = ITEMS.filter((i) => LEFT.includes(i.no)).sort((a, b) => ORDER.indexOf(a.g) - ORDER.indexOf(b.g) || a.no - b.no);
 const groups = [...new Set(TODO.map((i) => i.g))].map((g) => ({ g, list: TODO.filter((i) => i.g === g) }));
 const NOTE = {
   '보스 움직임': '내려치기·피격·쓰러짐 그림이 생기면 보스전이 가장 크게 달라집니다. 가장 먼저 부탁드려요.',
+  '보스 추가 동작': '39~41번으로 공격·피격·쓰러짐은 생겼지만, 걸을 때 그림 한 장이 미끄러지듯 움직이고 공격이 두 장이라 뚝 끊겨 보입니다. **걷기 두 장과 공격 사이를 잇는 장면**을 부탁드려요. 심연의 눈은 눈을 질끈 감은 그림이 두 눈으로 나와서 다시 부탁드립니다.',
+  '용사 추가 동작': '가장 나중에 주셔도 됩니다. 지금은 공격 자세가 한 장뿐이라(기사만 두 장), **준비 → 끝 동작, 맞는 자세, 승리 자세**가 있으면 훨씬 부드러워집니다. 자주 쓰는 용사부터 주세요.',
   '밝은 전장 배경': '참고 이미지를 붙이지 마세요. 지금은 어두운 그림을 억지로 밝힌 상태입니다. 4장을 **1~3 / 4~6 / 7~9 / 보스 스테이지**에 나눠 넣어, 같은 챕터 안에서도 풍경이 바뀌게 합니다.',
   '몬스터 걷기와 피격': '지금은 그림 한 장을 흔들어 걷는 것처럼 보이게 합니다. 자주 나오는 **슬라임·고블린·오크**부터 주셔도 됩니다.',
   '보스': '지금은 기존 그림을 바꿔 만든 임시 그림이라 가장 먼저 필요합니다.',
@@ -134,7 +159,7 @@ let md = `<!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파�
 # 이미지 요청서 (v0.8.1)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
-1~40번은 끝났고, 41번부터가 남은 요청입니다. 없어도 게임은 정상으로 돌아갑니다.
+1~41번은 끝났고, 42번부터가 남은 요청입니다. 없어도 게임은 정상으로 돌아갑니다.
 
 ## 만드는 법
 
@@ -144,7 +169,7 @@ ${RULES.map((r) => `- ${r}`).join('\n')}
 
 | 번호 | 내용 | 만드는 횟수 (한 번에 4장) |
 |---|---|---|
-| 1~40 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
+| 1~41 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
 ${groups.map(({ g, list }) => `| ${range(list)} | ${g} | ${list.length} |`).join('\n')}
 
 `;

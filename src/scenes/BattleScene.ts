@@ -1682,17 +1682,17 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * 공격 자세 그림이 있으면 잠깐 바꿔 보여 준다: <id>_atk0(힘 모으기, 없어도 됨) → <id>_atk(휘두르기) → 기본.
-   * <id>_atk2 가 있으면 번갈아 쓴다. 자세 그림은 모두 기본 그림과 도트 크기가 같고 캔버스만 넓다
+   * 공격 자세 그림이 있으면 잠깐 바꿔 보여 준다: <id>_atk0(힘 모으기) → <id>_atk1(중간) → <id>_atk(휘두르기) → 기본.
+   * <id>_atk20 → <id>_atk2 가 있으면 번갈아 쓴다. atk 말고는 없어도 된다. 자세 그림은 모두 기본 그림과 도트 크기가 같고 캔버스만 넓다
    * → 배율을 건드리지 않아야 몸 크기가 그대로다
    */
   private pose(img: Phaser.GameObjects.Image, id: string) {
     if (!img.active || !this.textures.exists(texKey(`${id}_atk`))) return;
     const n = ((img.getData('swing') as number) ?? 0) + 1;
     img.setData('swing', n);
-    if (n % 2 === 0 && this.textures.exists(texKey(`${id}_atk2`))) return this.playPose(img, id, [['atk2', 320]]);
+    if (n % 2 === 0 && this.textures.exists(texKey(`${id}_atk2`))) return this.playPose(img, id, [['atk20', 200], ['atk2', 320]]);
     // 보스는 팔을 크게 들어 올리는 게 보이도록 조금 더 머문다
-    this.playPose(img, id, [['atk0', ENEMIES[id]?.boss ? 240 : 80], ['atk', 220]]);
+    this.playPose(img, id, [['atk0', ENEMIES[id]?.boss ? 240 : 80], ['atk1', 70], ['atk', 220]]);
   }
 
   /** 세게 맞으면 움찔한다. 공격하는 중에는 끊지 않는다 */
