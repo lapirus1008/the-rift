@@ -20,6 +20,9 @@ const SINGLES = {
   shaman: [1040, 80, 800, 900],
   splitter: [10, 850, 1300, 1000],
   slimelet: [1330, 1420, 640, 460],
+  boneking: [0, 0, 2000, 2000],
+  voideye: [0, 0, 2000, 2000],
+  riftlord: [0, 0, 2000, 2000],
 };
 const OUT = 1024;
 const FILL = 0.72; // 무기를 뻗을 여백을 남긴다

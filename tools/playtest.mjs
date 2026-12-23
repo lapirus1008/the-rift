@@ -962,10 +962,12 @@ async function run(browser, part) {
   await expectScene('Battle', '레이드 연습 출격');
   let boss = 0;
   let maxDmg = 0;
+  let posed = false;
   const rr = await playBattle('레이드', {
     checkBless: false,
     onTick: async (st) => {
-      const r = await ev(() => { const b = window.__pt.battle(); return { n: b.enemies.filter((e) => e.def.id === 'riftlord').length, d: b.raidDmg }; });
+      const r = await ev(() => { const b = window.__pt.battle(); return { n: b.enemies.filter((e) => e.def.id === 'riftlord').length, d: b.raidDmg, pose: b.enemies.some((e) => e.def.id === 'riftlord' && e.body.list.some((o) => o.getData?.('pose') > 0)) }; });
+      posed ||= r.pose;
       if (r.n && st.wave !== 2) fail(`레이드 보스가 ${st.wave + 1}웨이브에 나옴`);
       if (r.n && !boss++) await shot('레이드_보스_등장');
       if (boss === 25) (boss++, await shot('레이드_보스전'));
@@ -981,6 +983,10 @@ async function run(browser, part) {
   else if (rs.t > 92) fail(`레이드: 제한 시간을 넘김 (${rs.t}초)`);
   else if (rs.s.raid?.pend || rs.s.raid?.used) fail('레이드 연습이 도전 횟수나 기록을 씀');
   else ok(`길드 레이드 연습: 피해 ${Math.round(rs.d)}, ${Math.round(rs.t)}초`);
+  const art = await ev(() => ['riftlord', 'riftlord_atk0', 'riftlord_atk'].filter((k) => !window.game.textures.getTextureKeys().some((t) => t === k || t.endsWith(`_${k}`) || t.endsWith(`:${k}`))));
+  if (art.length) fail(`레이드 보스 그림 없음: ${art}`);
+  else if (!posed) fail('레이드 보스 공격 자세가 한 번도 안 나옴');
+  else ok('레이드 보스 공격 자세');
   await tap('길드');
   await expectScene('Guild', '레이드 결과 → 길드');
   }

@@ -1696,7 +1696,8 @@ export class BattleScene extends Phaser.Scene {
     };
     if (!this.textures.exists(ready)) return strike();
     img.setTexture(ready);
-    later(80, strike);
+    // 레이드 보스는 팔을 크게 들어 올리는 게 보이도록 조금 더 머문다
+    later(id === RAID_BOSS ? 240 : 80, strike);
   }
 
   private enrage(dt: number) {
@@ -1719,7 +1720,10 @@ export class BattleScene extends Phaser.Scene {
     e.windup -= dt;
     if (e.windup > 0) return;
     // 레이드 보스는 사라지지 않고 성벽을 계속 내려친다
-    if (e.def.id === RAID_BOSS) e.windup = 1;
+    if (e.def.id === RAID_BOSS) {
+      e.windup = 1;
+      this.pose(e.img, e.def.id);
+    }
     else e.dead = e.leaked = true;
     this.baseHp -= e.def.leak + (e.affix === 'giant' ? 1 : 0);
     sfx.leak();

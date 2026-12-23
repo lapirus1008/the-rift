@@ -7,6 +7,7 @@
  * 프롬프트 원칙 (1번 결과에서 배운 것)
  *  - 한 장에 한 명. "2×2로 네 명" 은 지켜지지 않았다
  *  - 참고 이미지에도 한 명만. 여러 명이 든 시트를 붙이면 안 시킨 캐릭터까지 그린다
+ *  - 드리미나는 한 번에 4장을 준다 → 4장이 같은 그림 4번이 되지 않게, 장마다 다른 자세·장소를 번호로 지정한다
  *  - 가장 중요한 말(한 명만, 무엇을)을 맨 앞에. 빼 달라는 말은 짧게
  */
 import fs from 'node:fs';
@@ -20,6 +21,13 @@ const attack = (who, pose, facing) =>
   `Redraw the one character from the reference image in a new action pose: ${who}, ${pose}. ${facing}. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. ${STYLE}. ${FRAME}, no flying projectiles, no motion lines.`;
 const ground = (floor, edges, light) =>
   `Empty battlefield floor for a vertical mobile game, seen from high above, 9:16. ${floor}, calm, dark, even and low contrast across the whole center and lower half. ${edges} only along the left and right borders. A narrow glowing rift crack in a dark sky across the very top edge. ${light}. Detailed pixel art with crisp square pixels. Deserted scenery only, no text.`;
+const NOGRID = 'Each picture is a separate full image, never a collage, never a grid, never several poses in one picture';
+/** 한 번에 4장: 장마다 다른 자세 */
+const four = (who, facing, poses) =>
+  `Create a set of 4 separate pictures of the same single character from the reference image, ${who}, with a different pose in each picture. ${poses.map((p, i) => `Picture ${i + 1}: ${p}.`).join(' ')} ${NOGRID}. ${facing}. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. ${STYLE}. ${FRAME}, no flying projectiles, no motion lines.`;
+/** 한 번에 4장: 같은 장소를 입구 → 보스 방 순서로 */
+const places = (floor, edges, light, spots) =>
+  `Create a set of 4 separate pictures of the same place, going deeper in each picture. ${spots.map((p, i) => `Picture ${i + 1}: ${p}.`).join(' ')} ${NOGRID}. Every picture is an empty battlefield floor for a vertical mobile game, seen from high above, 9:16. ${floor}, bright, soft and slightly desaturated like daylight, even and low contrast, a wide plain path through the whole center and lower half. ${edges} only along the left and right borders. A glowing rift crack in the sky across the very top edge. ${light}. Same camera angle and same path position in all 4 pictures. Detailed pixel art with crisp square pixels, easy on the eyes. Deserted scenery only, no characters, no text.`;
 const splash = (who) =>
   `One single character, alone in the picture: ${who}. Vertical 9:16 pixel art splash illustration, dynamic heroic pose, face clearly visible in the upper half, dramatic rim light, golden particles, dark purple rift background, highly detailed crisp pixel art, no text, no frame.`;
 
@@ -70,14 +78,43 @@ const ITEMS = [
   { g: '소환 연출', n: '균열의 아이', ref: 'riftchild', p: splash('the lilac haired child from the reference image, same face and violet star robe, floating, cyan rift energy and crystal shards swirling around, a giant broken rift ring behind'), cmd: 'bg splash_riftchild' },
   { g: '길드 보스', n: '균열의 군주', ref: 'golem', p: boss('a towering rift overlord, a demonic armored titan with huge curved golden horns, cracked black and crimson plate armor, a blazing golden rift crystal in his chest, glowing golden eyes, burning crimson aura along his shoulders, heavy clawed gauntlets'), cmd: 'sprite riftlord --size 128 --colors 40' },
   { g: '길드 보스', n: '균열의 군주 공격', ref: 'riftlord', p: attack('the horned rift overlord in black and crimson armor', 'both giant clawed fists raised above his head, about to smash down, roaring, the chest crystal blazing', V), cmd: 'sprite riftlord_atk --px <원본px/게임px> --cx <몸 중심 x>' },
+
+  ...[
+    ['riftlord', '균열의 군주', 'the horned rift overlord in black and crimson armor', ['both fists slammed down onto the ground in front of him, body bent forward', 'swiping one huge claw across his body', 'flinching backward in pain, head turned away, chest crystal cracked', 'exhausted, down on one knee with his head lowered']],
+    ['boneking', '해골왕', 'the undead skeleton king with the golden crown', ['raising the bone greatsword high above his head', 'the bone greatsword swung all the way down in front of him', 'flinching backward in pain, crown tilted', 'collapsing onto his knees, leaning on the sword']],
+    ['voideye', '심연의 눈', 'the floating abyss eye with purple tentacles', ['eyelid half closed, tentacles pulled in tight, gathering power', 'eye wide open, glowing brightly, tentacles spread out', 'eye squeezed shut in pain', 'sinking down, tentacles hanging limp, eye dim']],
+  ].map(([id, n, who, poses]) => ({ g: '보스 움직임', n, ref: id, p: four(who, V, poses).replace(id === 'voideye' ? ', chibi proportions with a big head and a short body' : '\0', ''), cmd: `sprite ${id}_<자세> --size 128 --px <원본px/게임px> --cx <몸 중심 x>` })),
+  ...[
+    ['ch1', '균열 입구', 'Pale lavender stone tiles with small cracks and a little moss', 'Broken stone gate pillars', 'Soft violet daylight', ['the outer gate with few ruins', 'an inner courtyard with more broken pillars and ivy', 'a ruined hall with fallen statues', 'the great rift gate, the grandest and most dramatic spot']],
+    ['ch2', '해골 회랑', 'Pale grey-green marble tiles', 'Old bones and lit candles', 'Soft pale green light', ['the corridor entrance with a few candles', 'a gallery with stone coffins', 'a bone pile hall with banners', 'the throne room of the skeleton king']],
+    ['ch3', '박쥐 동굴', 'Light blue-grey cave rock floor', 'Rocks, stalagmites and glowing cyan mushrooms', 'Soft cyan light', ['the cave mouth with daylight', 'a mushroom grove', 'a crystal cavern beside water', 'a vast nest hall with giant crystals']],
+    ['ch4', '오크 전초기지', 'Light sandy packed dirt', 'Wooden spiked palisades, torches and war banners', 'Warm late afternoon light', ['the outer fence', 'a camp with tents and crates', 'a training ground with weapon racks', 'the war chief arena with big banners']],
+    ['ch5', '공허의 숲', 'Light teal-green forest ground', 'Twisted trees and glowing teal roots', 'Soft teal light with drifting spores', ['the forest edge', 'a path between giant roots', 'a glade with glowing flowers', 'an ancient hollow tree clearing']],
+    ['ch6', '균열의 심장', 'Warm grey volcanic rock with thin crimson veins', 'Large glowing crimson crystals', 'Soft red light', ['the crater rim', 'a crystal field', 'a bridge over glowing lava at the borders', 'the beating heart chamber with one huge crystal at the top edge']],
+    ['endless', '무한 균열', 'Light grey-violet stone platform with a faint golden rune circle', 'Stars and golden nebula of deep space', 'Soft golden light', ['a calm starry sky', 'a golden nebula', 'a storm of violet light', 'a huge broken rift ring in the sky at the top edge']],
+  ].map(([id, n, floor, edges, light, spots]) => ({ g: '밝은 전장 배경', n, p: places(floor, edges, light, spots), cmd: `bg ${id}` })),
+  ...[
+    ['slime', '균열 슬라임', 'the green slime with the purple crystal', ['squashed flat before a hop', 'stretched tall in the middle of a hop', 'dented by a hit, eyes shut', 'melted into a flat puddle, dizzy']],
+    ['goblin', '고블린', 'the goblin with the rusty dagger', 0],
+    ['skeleton', '해골 궁수', 'the hooded skeleton archer', 0],
+    ['bat', '공허 박쥐', 'the purple bat', ['wings raised high', 'wings pushed down low', 'hit in the air, eyes shut, wings crumpled', 'falling upside down, dizzy']],
+    ['orc', '오크 전사', 'the orc warrior with the axe', 0],
+    ['golem', '균열 골렘', 'the black stone golem', 0],
+    ['shielder', '방패병', 'the orc guard behind the spiked tower shield', 0],
+    ['shaman', '치유 주술사', 'the goblin shaman with the bone mask and skull staff', 0],
+    ['splitter', '분열 슬라임', 'the big cracked magenta slime', ['squashed flat before a hop', 'stretched tall in the middle of a hop', 'dented by a hit, eyes shut', 'the crack splitting wide open from top to bottom']],
+    ['slimelet', '새끼 슬라임', 'the tiny magenta slime', ['squashed flat before a hop', 'stretched tall in the middle of a hop', 'dented by a hit, eyes shut', 'melted into a flat puddle, dizzy']],
+  ].map(([id, n, who, poses]) => ({ g: '몬스터 걷기와 피격', n, ref: id, p: four(who, V, poses || ['walking toward the viewer, left foot forward', 'walking toward the viewer, right foot forward', 'flinching backward from a hit, eyes shut', 'knocked down on its back, dizzy']), cmd: `sprite ${id}_<자세> --px <원본px/게임px> --cx <몸 중심 x>` })),
 ].map((it, i) => ({ ...it, no: i + 2, ratio: /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
 
 /** 아직 못 받은 번호. 나머지는 게임에 넣었다 (요청서에서 뺀다) */
-const LEFT = [37, 38];
+const LEFT = Array.from({ length: 20 }, (_, i) => 39 + i);
 const TODO = ITEMS.filter((i) => LEFT.includes(i.no));
 const groups = [...new Set(TODO.map((i) => i.g))].map((g) => ({ g, list: TODO.filter((i) => i.g === g) }));
 const NOTE = {
-  '길드 보스': '지금은 균열 골렘을 붉게 바꾼 임시 그림입니다. **37번을 먼저** 만들고, 마음에 드는 그림을 38번의 참고 이미지로 붙여 주세요.',
+  '보스 움직임': '내려치기·피격·쓰러짐 그림이 생기면 보스전이 가장 크게 달라집니다. 가장 먼저 부탁드려요.',
+  '밝은 전장 배경': '참고 이미지를 붙이지 마세요. 지금은 어두운 그림을 억지로 밝힌 상태입니다. 4장을 **1~3 / 4~6 / 7~9 / 보스 스테이지**에 나눠 넣어, 같은 챕터 안에서도 풍경이 바뀌게 합니다.',
+  '몬스터 걷기와 피격': '지금은 그림 한 장을 흔들어 걷는 것처럼 보이게 합니다. 자주 나오는 **슬라임·고블린·오크**부터 주셔도 됩니다.',
   '보스': '지금은 기존 그림을 바꿔 만든 임시 그림이라 가장 먼저 필요합니다.',
   '배경': '참고 이미지를 붙이지 마세요. 지금은 코드로 그린 임시 배경입니다.',
   '용사 공격 자세': '한 장씩 들어오는 대로 그 용사만 먼저 움직임이 좋아집니다. 자주 쓰는 용사부터 주셔도 됩니다.',
@@ -86,17 +123,18 @@ const NOTE = {
 };
 const RULES = [
   '**한 번에 한 번호씩** 만들고, 그 번호의 **참고 이미지 한 장만** 첨부합니다. 예전 시트(여러 명이 든 그림)는 붙이지 마세요.',
-  '한 번에 여러 장이 나오면 **나온 그대로 다 올려 주세요**. 공격 자세는 그중 두 장을 골라 "준비 → 공격" 2단 동작으로 이어 붙입니다. 무기를 덜 뻗은 그림도 쓸모가 있습니다.',
+  '한 번 만들면 4장이 나오는 것에 맞춰, **장마다 다른 자세(장소)**를 시키는 프롬프트로 바꿨습니다. **나온 4장을 그대로 다 올려 주세요.** 순서는 상관없습니다.',
+  '4장이 모두 비슷한 자세로 나와도 버리지 말고 올려 주세요. 쓸 수 있는 것을 고르고, 빠진 자세만 다시 부탁드리겠습니다. 한 장 안에 네 자세가 모여 나와도 잘라 쓸 수 있습니다.',
   '구석의 옅은 워터마크나 작은 "AI" 표시는 **그대로 두세요**. 캐릭터와 겹치지만 않으면 제가 잘라냅니다.',
-  '다시 뽑을 그림: 두 명 이상 나옴 / 몸이나 무기가 잘림 / 흰 배경이 아님(캐릭터만) / 공격 자세인데 다른 사람처럼 보임 / 배경 한가운데에 물건이나 캐릭터가 있음',
+  '다시 뽑을 그림: 두 명 이상 나옴 / 몸이나 무기가 잘림 / 흰 배경이 아님(캐릭터만) / 4장의 갑옷·색이 서로 다른 캐릭터처럼 보임 / 배경 한가운데에 물건이나 캐릭터가 있음',
 ];
 
 const range = (l) => (l.length > 1 ? `${l[0].no}~${l.at(-1).no}` : `${l[0].no}`);
 let md = `<!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.8.0)
+# 이미지 요청서 (v0.8.1)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
-11번부터는 예전 요청서와 번호가 다릅니다. 이 문서를 기준으로 해 주세요.
+1~38번은 끝났고, 39번부터가 새 요청입니다. 없어도 게임은 정상으로 돌아갑니다.
 
 ## 만드는 법
 
@@ -104,16 +142,16 @@ ${RULES.map((r) => `- ${r}`).join('\n')}
 
 ## 급한 순서
 
-| 번호 | 내용 | 장수 |
+| 번호 | 내용 | 만드는 횟수 (한 번에 4장) |
 |---|---|---|
-| 1~36 | 새 몬스터·보스·배경, 용사 14명과 몬스터 10종 공격 자세, 소환 연출 | 완료 |
+| 1~38 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스 | 완료 |
 ${groups.map(({ g, list }) => `| ${range(list)} | ${g} | ${list.length} |`).join('\n')}
 
 `;
 for (const { g, list } of groups) {
   md += `---\n\n# ${g}\n\n${NOTE[g]}\n\n`;
   for (const i of list)
-    md += `## ${i.no}. ${i.n}\n\n- 비율: **${i.ratio}**\n- 참고 이미지: ${i.ref === 'riftlord' ? '37번에서 고른 그림' : i.ref ? `\`art/refs/${i.ref}.jpg\`` : '없음'}\n\n\`\`\`\n${i.p}\n\`\`\`\n\n<sub>적용(Claude용): \`npm run ${i.cmd.replace(/^(\w+) /, `$1 -- <그림> `)}\`</sub>\n\n`;
+    md += `## ${i.no}. ${i.n}\n\n- 비율: **${i.ratio}**\n- 참고 이미지: ${i.ref ? `\`art/refs/${i.ref}.jpg\`` : '없음'}\n\n\`\`\`\n${i.p}\n\`\`\`\n\n<sub>적용(Claude용): \`npm run ${i.cmd.replace(/^(\w+) /, `$1 -- <그림> `)}\`</sub>\n\n`;
 }
 md += `---
 
