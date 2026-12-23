@@ -4,7 +4,7 @@ import { cleanName, cleanCard, encodeCard, decodeCard, FRIEND_MAX } from '../src
 import { bagPower, suggestBag } from '../src/core/power';
 import { toSupport, SUPPORT_LV_GAP } from '../src/core/friends';
 import { STAGES, recommendedPower, endlessStage, endlessPower, ENDLESS_REWARDS } from '../src/data/stages';
-import { ENEMIES } from '../src/data/enemies';
+import { ENEMIES, ENEMY_IDS } from '../src/data/enemies';
 import { ACHIEVEMENTS } from '../src/data/achievements';
 
 const card = { name: '번개', stage: 12, power: 1500, endless: 3, hero: 'mage', lv: 8, aw: 0, bag: ['mage', 'knight'], at: 1000 };
@@ -84,7 +84,7 @@ describe('보상', () => {
   });
   it('공개한 보석 합계와 일치', () => {
     const ach = ACHIEVEMENTS.reduce((a, x) => a + x.gems.reduce((p, q) => p + q, 0), 0);
-    expect([ach, Object.keys(ENEMIES).length * 5, ENDLESS_REWARDS.reduce((a, r) => a + r.gems, 0)]).toEqual([900, 60, 150]);
+    expect([ach, ENEMY_IDS.length * 5, ENDLESS_REWARDS.reduce((a, r) => a + r.gems, 0)]).toEqual([900, 60, 150]);
   });
 });
 

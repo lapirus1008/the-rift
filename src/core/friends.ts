@@ -53,6 +53,7 @@ function saveState() {
   Preferences.set({ key: KEY, value: raw }).catch(() => {});
 }
 
+export const myUid = () => (onlineReady() && st?.code ? st.uid : undefined);
 export const myCode = () => (onlineReady() ? st?.code : undefined);
 
 /** 대표 용사: 고른 용사, 없으면 가방에서 가장 강한 용사 */
@@ -72,7 +73,7 @@ export function myCard(s: SaveData): Card {
 export const myShareCode = (s: SaveData) => encodeCard(myCard(s), st?.id ?? 'X000000');
 
 // ── 서버 통신 ─────────────────────────────────────────────
-class NetError extends Error {
+export class NetError extends Error {
   constructor(public status: number, msg: string) {
     super(msg);
   }
@@ -89,7 +90,7 @@ async function call(url: string, init: RequestInit = {}): Promise<Record<string,
     clearTimeout(timer);
   }
 }
-const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 async function token(create = false): Promise<string> {
   if (idToken && Date.now() < idTokenUntil) return idToken;
@@ -115,8 +116,8 @@ async function token(create = false): Promise<string> {
   return idToken;
 }
 
-const docRoot = () => `projects/${ONLINE.projectId}/databases/(default)/documents`;
-async function db(path: string, init: RequestInit = {}) {
+export const docRoot = () => `projects/${ONLINE.projectId}/databases/(default)/documents`;
+export async function db(path: string, init: RequestInit = {}) {
   const t = await token();
   return call(`${ONLINE.dbHost}/v1/${docRoot()}${path}`, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${t}` } });
 }
@@ -148,7 +149,7 @@ function cardWrite(c: Card, code: string, create: boolean) {
   };
 }
 
-const why = (e: unknown) =>
+export const why = (e: unknown) =>
   e instanceof NetError && e.status === 429 ? '지금 이용자가 많아요. 잠시 뒤 다시 해 주세요' : '서버에 연결하지 못했어요. 인터넷을 확인해 주세요';
 
 /** 온라인 친구 시작: 익명 계정 + 친구 코드 발급. 실패하면 오류 문구 */
@@ -281,9 +282,15 @@ export function removeFriend(s: SaveData, code: string) {
   persist();
 }
 
-/** 온라인 정보 삭제: 받은 신청 → 명함 → 익명 계정 순서로 지운다 */
+/** 온라인 정보를 지우기 전에 할 일 (길드 탈퇴 — guild.ts 가 등록) */
+let beforeWipe: (() => Promise<string | null>) | undefined;
+export const onWipe = (fn: typeof beforeWipe) => void (beforeWipe = fn);
+
+/** 온라인 정보 삭제: 길드 탈퇴 → 받은 신청 → 명함 → 익명 계정 순서로 지운다 */
 export async function deleteOnline(): Promise<string | null> {
   if (!st?.code) return null;
+  const left = await beforeWipe?.();
+  if (left) return left;
   try {
     const r = (await db(`/players/${st.code}/requests?pageSize=100`)) as { documents?: FsDoc[] };
     for (const d of r.documents ?? []) await dropRequest(d.name.split('/').pop()!);

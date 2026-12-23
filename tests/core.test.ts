@@ -93,7 +93,7 @@ describe('Board (중력 배치)', () => {
 });
 
 describe('만능 합체 (균열의 아이)', () => {
-  it('어떤 용사 위에 떨어뜨려도 그 용사의 별이 오른다', () => {
+  it('1성이면 어떤 용사와도 합쳐져 2성이 된다', () => {
     const b = new Board<U>(1, 4);
     b.wildcards.add('rift');
     b.drop(0, 'knight', mk('knight'));
@@ -101,7 +101,16 @@ describe('만능 합체 (균열의 아이)', () => {
     expect(b.top(0)).toMatchObject({ defId: 'knight', star: 2 });
     expect(b.columns[0]).toHaveLength(1);
   });
-  it('★과 상관없이 합체하고, 연쇄 합체도 일으킨다', () => {
+  it('2성 이상 위에서는 합체하지 않고 그냥 쌓인다', () => {
+    const b = new Board<U>(1, 4);
+    b.wildcards.add('rift');
+    b.drop(0, 'knight', mk('knight'));
+    b.drop(0, 'knight', mk('knight')); // ★2
+    expect(b.preview(0, 'rift').kind).toBe('place');
+    b.drop(0, 'rift', mk('rift'));
+    expect(b.columns[0].map((u) => [u.defId, u.star])).toEqual([['knight', 2], ['rift', 1]]);
+  });
+  it('연쇄 합체도 일으킨다', () => {
     const b = new Board<U>(1, 4);
     b.wildcards.add('rift');
     b.drop(0, 'knight', mk('knight'));

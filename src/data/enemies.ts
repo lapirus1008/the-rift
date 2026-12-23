@@ -19,6 +19,9 @@ export interface EnemyDef {
   trait: string;
 }
 
+/** 길드 레이드 보스 */
+export const RAID_BOSS = 'riftlord';
+
 export const ENEMIES: Record<string, EnemyDef> = {
   slime: { id: 'slime', name: '균열 슬라임', hp: 45, atk: 6, cd: 1.0, speed: 42, range: 0, leak: 1, size: 64, trait: '특징 없는 기본 몬스터' },
   goblin: { id: 'goblin', name: '고블린', hp: 30, atk: 5, cd: 0.7, speed: 85, range: 0, leak: 1, size: 60, trait: '빠르게 빈틈으로 파고든다' },
@@ -33,9 +36,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
   slimelet: { id: 'slimelet', name: '새끼 슬라임', hp: 18, atk: 4, cd: 0.8, speed: 70, range: 0, leak: 1, size: 42, trait: '분열 슬라임에서 나온다. 작고 빠르다' },
   boneking: { id: 'boneking', name: '해골왕', hp: 1250, atk: 38, cd: 2.8, speed: 17, range: 0, leak: 10, size: 150, boss: true, trait: '싸우는 동안 해골 궁수를 계속 불러낸다' },
   voideye: { id: 'voideye', name: '심연의 눈', hp: 1300, atk: 30, cd: 3.0, speed: 18, range: 300, leak: 10, size: 150, boss: true, trait: '한 열 전체를 꿰뚫는 광선을 쏜다' },
+  riftlord: { id: 'riftlord', name: '균열의 군주', hp: 1, atk: 30, cd: 2.6, speed: 40, range: 0, leak: 4, size: 190, boss: true, trait: '쓰러지지 않는다. 시간이 갈수록 강해진다' },
 };
 
-/** 도감 순서 */
-export const ENEMY_IDS = Object.keys(ENEMIES);
+/** 도감 순서 (길드 레이드 보스는 쓰러지지 않으므로 뺀다) */
+export const ENEMY_IDS = Object.keys(ENEMIES).filter((id) => id !== RAID_BOSS);
 /** 방패병이 막는 원거리(화살) 피해 비율 */
 export const SHIELD_BLOCK = 0.6;

@@ -7,6 +7,8 @@ import { SummonScene } from './scenes/SummonScene';
 import { ShopScene } from './scenes/ShopScene';
 import { RecordsScene } from './scenes/RecordsScene';
 import { FriendsScene } from './scenes/FriendsScene';
+import { UpgradeScene } from './scenes/UpgradeScene';
+import { GuildScene } from './scenes/GuildScene';
 import { initFriends } from './core/friends';
 import { initBilling } from './core/billing';
 import { initAds } from './core/ads';
@@ -33,7 +35,7 @@ async function start() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 2 },
-    scene: [BootScene, MenuScene, BagScene, BattleScene, SummonScene, ShopScene, RecordsScene, FriendsScene],
+    scene: [BootScene, MenuScene, BagScene, BattleScene, SummonScene, ShopScene, RecordsScene, FriendsScene, UpgradeScene, GuildScene],
   });
   // 개발 서버에서만 콘솔/자동 테스트용으로 노출 (출시 빌드에서는 게임 내부에 접근할 수 없게)
   if (import.meta.env.MODE !== 'production') (window as unknown as { game: Phaser.Game }).game = game;
@@ -50,6 +52,8 @@ async function start() {
     else if (sm.isActive('Shop')) sm.getScene('Shop').scene.start('Menu');
     else if (sm.isActive('Records')) sm.getScene('Records').scene.start('Menu');
     else if (sm.isActive('Friends')) sm.getScene('Friends').scene.start('Menu');
+    else if (sm.isActive('Upgrade')) sm.getScene('Upgrade').scene.start('Menu');
+    else if (sm.isActive('Guild')) sm.getScene('Guild').scene.start('Menu');
     else App.exitApp();
   }).catch(() => {});
 

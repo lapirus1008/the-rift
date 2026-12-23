@@ -25,13 +25,14 @@ Rift Stack(이하 "게임")은 이용자의 개인정보를 소중히 여기며,
 ## 1-3. 친구 기능 (선택)
 - **명함 코드:** 이용자가 [내 명함 보내기]를 누르면 별명, 스테이지, 전투력, 무한 균열 기록, 대표 용사, 가방 구성, 만든 시각과 무작위 번호가 담긴 글이 만들어지며, 이용자가 직접 고른 상대에게만 전달됩니다. 개발자에게는 전송되지 않습니다.
 - **온라인 친구:** 이용자가 안내를 읽고 [온라인 친구 시작]을 누른 경우에만, 위와 같은 정보와 무작위로 만든 익명 계정 번호·친구 코드가 Google Firebase(Google LLC)에 저장됩니다. 친구 코드를 아는 이용자가 이 정보를 볼 수 있고, 친구 신청을 보내면 상대에게 내 친구 코드가 전달됩니다. 이름·이메일·전화번호·연락처는 수집하지 않으며, 통신 과정에서 IP 주소가 Google에 의해 처리될 수 있습니다. 별명에 실명이나 연락처를 쓰지 마세요.
-- **삭제:** 친구 화면의 [온라인 정보 삭제]를 누르면 서버의 내 정보, 받은 신청, 익명 계정이 바로 삭제됩니다. 게임을 먼저 지웠다면 친구 코드를 적어 아래 이메일로 요청해 주세요.
+- **길드:** 온라인을 켠 이용자가 길드를 만들거나 가입하면 별명, 전투력, 대표 용사, 레이드 피해가 저장되고, 온라인을 켠 다른 이용자가 볼 수 있습니다. 길드 이름과 합계 피해는 순위에 공개됩니다. 길드에서 나가면 별명·전투력·대표 용사는 바로 삭제되고, 별명이 없는 주간 피해 숫자(무작위 계정 번호별)만 순위 계산용으로 남습니다.
+- **삭제:** 친구 화면의 [온라인 정보 삭제]를 누르면 길드에서 나간 뒤 서버의 내 정보, 받은 신청, 익명 계정이 바로 삭제됩니다. 게임을 먼저 지웠다면 친구 코드를 적어 아래 이메일로 요청해 주세요.
 
 ## 2. 결제
 인앱 결제는 **Google Play 결제 시스템**을 통해 처리됩니다. 결제 정보(카드 번호 등)는 Google이 처리하며 개발자는 이를 수집하거나 저장하지 않습니다. Google의 개인정보처리방침: https://policies.google.com/privacy
 
 ## 3. 제3자 제공
-개발자는 이용자의 정보를 제3자에게 제공하지 않습니다. 단, 이용자가 켠 온라인 친구 정보는 친구 코드를 아는 다른 이용자에게 표시되며, 위 1-1항의 광고 SDK(Google AdMob)가 수집하는 정보는 광고 제공 목적으로 Google에 전송됩니다.
+개발자는 이용자의 정보를 제3자에게 제공하지 않습니다. 단, 이용자가 켠 온라인 친구 정보는 친구 코드를 아는 다른 이용자에게, 길드 정보는 온라인을 켠 다른 이용자에게 표시되며, 위 1-1항의 광고 SDK(Google AdMob)가 수집하는 정보는 광고 제공 목적으로 Google에 전송됩니다.
 
 ## 4. 정보의 삭제
 게임을 삭제하면 기기에 저장된 모든 게임 데이터가 함께 삭제됩니다. 온라인 친구 정보는 게임을 지우기 전에 친구 화면에서 삭제해 주세요. 클라우드에 저장한 진행은 Play 게임즈 앱의 설정에서 삭제할 수 있습니다.
@@ -57,7 +58,7 @@ The developer of Rift Stack ("the Game") **does not directly collect any persona
 
 **Google Play Games (optional):** If you sign in to Google Play Games in Settings and tap Cloud Save, your game progress is stored in your own Google account (Play Games Saved Games). We do not receive it on any server of ours; the Game only displays your Play Games nickname. Nothing is sent if you do not sign in. You can remove the link and saved data in the Play Games app settings.
 
-**Friends (optional):** A profile card code (nickname, stage, power, endless record, main hero, team, creation time and a random number) is created only when you tap Send my card, and goes only to the person you send it to. If you turn on Online Friends, the same information plus a random anonymous account ID and friend code are stored in Google Firebase (Google LLC) and are visible to players who know your friend code. We do not collect your name, email, phone number or contacts; Google may process your IP address in transit. You can delete this data at any time with Delete online data on the Friends screen, or by emailing us your friend code.
+**Friends (optional):** A profile card code (nickname, stage, power, endless record, main hero, team, creation time and a random number) is created only when you tap Send my card, and goes only to the person you send it to. If you turn on Online Friends, the same information plus a random anonymous account ID and friend code are stored in Google Firebase (Google LLC) and are visible to players who know your friend code. If you create or join a guild, your nickname, power, main hero and raid damage are also stored and are visible to other players who turned on online features; guild names and total damage appear in a public ranking. Leaving a guild deletes your nickname, power and main hero immediately; only the weekly damage number, without a nickname, remains for the ranking. We do not collect your name, email, phone number or contacts; Google may process your IP address in transit. You can delete this data at any time with Delete online data on the Friends screen, or by emailing us your friend code.
 
 In-app purchases are processed by **Google Play Billing**; we do not collect or store payment information. Apart from the advertising SDK and Online Friends above, we do not share any information with third parties. The Game is not directed at children under 13. Uninstalling the Game deletes all stored game data.
 

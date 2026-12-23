@@ -10,7 +10,7 @@ const DAY = 86_400_000;
 describe('세이브 정리 (깨진 값·조작 값 방어)', () => {
   it('음수·NaN·문자열·범위 밖 값을 안전한 범위로', () => {
     const s = sanitize({
-      gold: -500, gems: 'abc', levels: { knight: 999, archer: -3, mage: 'x' }, owned: { dragon: 99, hacker: 5, knight: 3 },
+      econ: 2, gold: -500, gems: 'abc', levels: { knight: 999, archer: -3, mage: 'x' }, owned: { dragon: 99, hacker: 5, knight: 3 },
       pity: 1e9, bag: ['knight', 'nope', 42, 'dragon'], stars: { 1: 3, 2: 9, 999: 3, abc: 2 },
       monthlyUntil: Infinity, summonLog: [{ id: 'dragon', t: 1 }, { id: 'evil' }, 'x'],
     });

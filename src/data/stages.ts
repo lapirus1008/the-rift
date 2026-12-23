@@ -59,6 +59,10 @@ export function stagePower(id: number): number {
   return (1.7 + 0.075 * (EASY_UNTIL - 1)) * 1.15 * Math.pow(1.045, id - EASY_UNTIL); // 31: 4.7, 40: 6.9, 50: 10.8, 60: 16.7
 }
 
+/** 첫 클리어 골드. 31부터는 강화 비용이 빨리 오르므로 보상도 5%씩 복리로 (반복 판수가 끝없이 늘지 않게) */
+export const stageReward = (id: number) =>
+  id <= EASY_UNTIL ? 150 + 40 * id : Math.round(((150 + 40 * EASY_UNTIL) * Math.pow(1.05, id - EASY_UNTIL)) / 10) * 10;
+
 function makeStage(id: number): StageDef {
   const ch = Math.floor((id - 1) / STAGES_PER_CHAPTER);
   const chapter = CHAPTERS[Math.min(ch, CHAPTERS.length - 1)];
@@ -100,7 +104,7 @@ function makeStage(id: number): StageDef {
     power: Math.round(stagePower(id) * 100) / 100,
     placeTime: Math.max(10, 15 - Math.floor(id / 12)),
     baseHp: 20,
-    reward: 150 + 40 * id,
+    reward: stageReward(id),
     gems: boss ? 100 : elite ? 60 : 40,
     boss,
     waves,

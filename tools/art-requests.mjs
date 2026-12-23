@@ -68,13 +68,16 @@ const ITEMS = [
 
   { g: '소환 연출', n: '용기사', ref: 'dragon', p: splash('the crimson dragon knight from the reference image, same face, horned dragon helmet, red scale armor and flaming lance, with a huge fire dragon spirit behind him'), cmd: 'bg splash_dragon' },
   { g: '소환 연출', n: '균열의 아이', ref: 'riftchild', p: splash('the lilac haired child from the reference image, same face and violet star robe, floating, cyan rift energy and crystal shards swirling around, a giant broken rift ring behind'), cmd: 'bg splash_riftchild' },
+  { g: '길드 보스', n: '균열의 군주', ref: 'golem', p: boss('a towering rift overlord, a demonic armored titan with huge curved golden horns, cracked black and crimson plate armor, a blazing golden rift crystal in his chest, glowing golden eyes, burning crimson aura along his shoulders, heavy clawed gauntlets'), cmd: 'sprite riftlord --size 128 --colors 40' },
+  { g: '길드 보스', n: '균열의 군주 공격', ref: 'riftlord', p: attack('the horned rift overlord in black and crimson armor', 'both giant clawed fists raised above his head, about to smash down, roaring, the chest crystal blazing', V), cmd: 'sprite riftlord_atk --px <원본px/게임px> --cx <몸 중심 x>' },
 ].map((it, i) => ({ ...it, no: i + 2, ratio: /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
 
 /** 아직 못 받은 번호. 나머지는 게임에 넣었다 (요청서에서 뺀다) */
-const LEFT = [];
+const LEFT = [37, 38];
 const TODO = ITEMS.filter((i) => LEFT.includes(i.no));
 const groups = [...new Set(TODO.map((i) => i.g))].map((g) => ({ g, list: TODO.filter((i) => i.g === g) }));
 const NOTE = {
+  '길드 보스': '지금은 균열 골렘을 붉게 바꾼 임시 그림입니다. **37번을 먼저** 만들고, 마음에 드는 그림을 38번의 참고 이미지로 붙여 주세요.',
   '보스': '지금은 기존 그림을 바꿔 만든 임시 그림이라 가장 먼저 필요합니다.',
   '배경': '참고 이미지를 붙이지 마세요. 지금은 코드로 그린 임시 배경입니다.',
   '용사 공격 자세': '한 장씩 들어오는 대로 그 용사만 먼저 움직임이 좋아집니다. 자주 쓰는 용사부터 주셔도 됩니다.',
@@ -90,7 +93,7 @@ const RULES = [
 
 const range = (l) => (l.length > 1 ? `${l[0].no}~${l.at(-1).no}` : `${l[0].no}`);
 let md = `<!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.6.6)
+# 이미지 요청서 (v0.7.0)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
 11번부터는 예전 요청서와 번호가 다릅니다. 이 문서를 기준으로 해 주세요.
@@ -110,7 +113,7 @@ ${groups.map(({ g, list }) => `| ${range(list)} | ${g} | ${list.length} |`).join
 for (const { g, list } of groups) {
   md += `---\n\n# ${g}\n\n${NOTE[g]}\n\n`;
   for (const i of list)
-    md += `## ${i.no}. ${i.n}\n\n- 비율: **${i.ratio}**\n- 참고 이미지: ${i.ref ? `\`art/refs/${i.ref}.jpg\`` : '없음'}\n\n\`\`\`\n${i.p}\n\`\`\`\n\n<sub>적용(Claude용): \`npm run ${i.cmd.replace(/^(\w+) /, `$1 -- <그림> `)}\`</sub>\n\n`;
+    md += `## ${i.no}. ${i.n}\n\n- 비율: **${i.ratio}**\n- 참고 이미지: ${i.ref === 'riftlord' ? '37번에서 고른 그림' : i.ref ? `\`art/refs/${i.ref}.jpg\`` : '없음'}\n\n\`\`\`\n${i.p}\n\`\`\`\n\n<sub>적용(Claude용): \`npm run ${i.cmd.replace(/^(\w+) /, `$1 -- <그림> `)}\`</sub>\n\n`;
 }
 md += `---
 

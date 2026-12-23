@@ -19,7 +19,7 @@ export type DropResult =
 export class Board<T extends Stackable> {
   readonly columns: T[][];
 
-  /** 어떤 용사 위에 떨어져도 합체되는 만능 용사 id 목록 */
+  /** 어떤 ★1 용사와도 합체되는 만능 용사 id 목록 */
   wildcards = new Set<string>();
 
   constructor(readonly cols: number, readonly rows: number) {
@@ -35,9 +35,9 @@ export class Board<T extends Stackable> {
   preview(col: number, defId: string): DropResult {
     const t = this.top(col);
     // 같은 용사(★1)를 맨 위의 같은 용사 ★1 위에 떨어뜨리면 합체(★+1).
-    // 만능 용사는 어떤 용사·어떤 ★ 위에서도 합체
+    // 만능 용사도 자신과 같은 성급(★1) 위에서만 합체 → 용사 1명 몫 (★3 위에서 4명 몫을 하던 것 방지)
     const wild = this.wildcards.has(defId);
-    if (t && t.star < MAX_STAR && (wild || (t.defId === defId && t.star === 1))) {
+    if (t && t.star === 1 && (wild || t.defId === defId)) {
       return { kind: 'merge', col, row: this.columns[col].length - 1 };
     }
     if (this.columns[col].length >= this.rows) return { kind: 'blocked', col };

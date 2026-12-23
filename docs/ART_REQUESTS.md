@@ -1,5 +1,5 @@
 <!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.6.6)
+# 이미지 요청서 (v0.7.0)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
 11번부터는 예전 요청서와 번호가 다릅니다. 이 문서를 기준으로 해 주세요.
@@ -16,7 +16,35 @@
 | 번호 | 내용 | 장수 |
 |---|---|---|
 | 1~36 | 새 몬스터·보스·배경, 용사 14명과 몬스터 10종 공격 자세, 소환 연출 | 완료 |
+| 37~38 | 길드 보스 | 2 |
 
+---
+
+# 길드 보스
+
+지금은 균열 골렘을 붉게 바꾼 임시 그림입니다. **37번을 먼저** 만들고, 마음에 드는 그림을 38번의 참고 이미지로 붙여 주세요.
+
+## 37. 균열의 군주
+
+- 비율: **1:1**
+- 참고 이미지: `art/refs/golem.jpg`
+
+```
+One single monster, alone in the picture: a towering rift overlord, a demonic armored titan with huge curved golden horns, cracked black and crimson plate armor, a blazing golden rift crystal in his chest, glowing golden eyes, burning crimson aura along his shoulders, heavy clawed gauntlets. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Use the reference image only for the drawing style and pixel size, do not draw the stone golem from it. Clear bright highlights so it stays readable on a dark battlefield. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text.
+```
+
+<sub>적용(Claude용): `npm run sprite -- <그림> riftlord --size 128 --colors 40`</sub>
+
+## 38. 균열의 군주 공격
+
+- 비율: **1:1**
+- 참고 이미지: 37번에서 고른 그림
+
+```
+Redraw the one character from the reference image in a new action pose: the horned rift overlord in black and crimson armor, both giant clawed fists raised above his head, about to smash down, roaring, the chest crystal blazing. Facing the viewer. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
+```
+
+<sub>적용(Claude용): `npm run sprite -- <그림> riftlord_atk --px <원본px/게임px> --cx <몸 중심 x>`</sub>
 
 ---
 

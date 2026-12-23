@@ -388,6 +388,17 @@ async function run(browser, part) {
     await tap('로비로');
   }
   await expectScene('Menu', '친구 → 로비');
+  // 길드: 온라인 전에는 안내와 연습만
+  if (await tap('길드')) {
+    await expectScene('Guild', '길드');
+    await layout('길드 (온라인 전)', true);
+    await shot('09_guild');
+    if (!(await ev(() => window.__pt.find('온라인 시작'))) || !(await ev(() => window.__pt.find('레이드 연습')))) fail('길드 화면에 [온라인 시작]·[레이드 연습] 버튼이 없음');
+    await tap('레이드 연습');
+    if (!(await active()).includes('Guild')) fail('5단계를 깨기 전인데 레이드가 시작됨');
+    await tap('로비로');
+  }
+  await expectScene('Menu', '길드 → 로비');
   await tap('이어서 도전', false);
   await layout('스테이지 정보 창');
   await shot('10_stage');
@@ -398,6 +409,36 @@ async function run(browser, part) {
     await layout(`챕터 ${c + 1} 지도`, true);
   }
   await shot('11_ch6');
+  // 용사 강화: 골드가 생기면 로비에 알림 → 강화 화면에서 바로 강화 · 한 번에 · 되돌리기
+  await save({ version: 1, econ: 2, gold: 5000, name: '검수', stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 }, owned: { dragon: 1, twin: 1 }, bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'] });
+  await boot();
+  await layout('로비 (5단계 뒤)', true);
+  await shot('11_menu5');
+  if (!(await ev(() => window.__pt.find('▲')))) fail('강화할 수 있는데 로비에 알림이 없음');
+  await tap('가방 편성');
+  await layout('가방 편성 (강화 가능)', true);
+  await shot('11_bag_up');
+  await tap('용사 강화');
+  await expectScene('Upgrade', '용사 강화');
+  await layout('용사 강화', true);
+  await shot('12_upgrade');
+  await tap('▲ 강화', false);
+  let u = await sv();
+  if (!(Object.values(u.levels).filter((l) => l === 2).length === 1 && u.gold === 4970)) fail(`강화 버튼 한 번에 1레벨이 오르지 않음 (골드 ${u.gold})`);
+  await tap('가방 용사 한 번에 고르게 강화');
+  u = await sv();
+  const lv6 = ['knight', 'archer', 'spear', 'priest', 'mage', 'bomber'].map((k) => u.levels[k]);
+  if (Math.min(...lv6) < 4 || Math.max(...lv6) - Math.min(...lv6) > 1) fail(`한 번에 강화가 고르지 않음 (${lv6})`);
+  await sleep(1400);
+  await tap('기사');
+  await layout('강화 상세 창');
+  await shot('12_upgrade_more');
+  await tap('Lv.1로 되돌리기', false);
+  const u2 = await sv();
+  if (u2.levels.knight !== 1 || u2.gold <= u.gold) fail('강화 되돌리기가 골드를 돌려주지 않음');
+  else ok('용사 강화: 알림 · 1레벨 · 한 번에 고르게 · 되돌리기');
+  await tap('로비로');
+  await expectScene('Menu', '강화 → 로비');
   // 업적·도감 보상: 한 번만 받아져야 함
   await save({ version: 1, gems: 0, stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 }, kills: { slime: 5 }, bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'] });
   await boot();
@@ -418,7 +459,7 @@ async function run(browser, part) {
   console.log('\n▶ 전투 (실제 터치 배치 · 연속 진행)');
   const units = ['knight', 'archer', 'spear', 'priest', 'mage', 'bomber', 'bard', 'frost'];
   const strong = {
-    version: 1, gold: 0, gems: 0, levels: Object.fromEntries(units.map((k) => [k, 8])), owned: {}, pity: 0,
+    version: 1, econ: 2, gold: 0, gems: 0, levels: Object.fromEntries(units.map((k) => [k, 8])), owned: {}, pity: 0,
     bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'], stars: {},
   };
 
@@ -796,6 +837,38 @@ async function run(browser, part) {
   await tap('여기서 끝내기');
   await sleep(600);
   if ((await ev(() => window.__pt.state())).phase !== 'over') fail('여기서 끝내기를 눌러도 결과가 나오지 않음');
+
+  // 2-4) 길드 레이드 연습: 3웨이브에 보스 → 피해가 쌓이고 제한 시간 안에 끝남
+  console.log('\n▶ 길드 레이드');
+  await save({ ...strong, econ: 2, stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 } });
+  await boot();
+  await tap('길드 레이드');
+  await expectScene('Guild', '길드 레이드 버튼');
+  await tap('레이드 연습');
+  await expectScene('Battle', '레이드 연습 출격');
+  let boss = 0;
+  let maxDmg = 0;
+  const rr = await playBattle('레이드', {
+    checkBless: false,
+    onTick: async (st) => {
+      const r = await ev(() => { const b = window.__pt.battle(); return { n: b.enemies.filter((e) => e.def.id === 'riftlord').length, d: b.raidDmg }; });
+      if (r.n && st.wave !== 2) fail(`레이드 보스가 ${st.wave + 1}웨이브에 나옴`);
+      if (r.n && !boss++) await shot('레이드_보스_등장');
+      if (boss === 25) (boss++, await shot('레이드_보스전'));
+      maxDmg = Math.max(maxDmg, r.d);
+    },
+  });
+  await sleep(500);
+  await shot('레이드_결과');
+  await layout('레이드 결과');
+  const rs = await ev(() => ({ d: window.__pt.battle().raidDmg, t: window.__pt.battle().raidT, s: JSON.parse(localStorage.getItem('riftstack.save.v1')) }));
+  if (rr !== 'lose' && rr !== 'win') fail(`레이드: 결과 ${rr}`);
+  else if (!boss || !(maxDmg > 0)) fail(`레이드: 보스를 만나지 못했거나 피해가 0 (${maxDmg})`);
+  else if (rs.t > 92) fail(`레이드: 제한 시간을 넘김 (${rs.t}초)`);
+  else if (rs.s.raid?.pend || rs.s.raid?.used) fail('레이드 연습이 도전 횟수나 기록을 씀');
+  else ok(`길드 레이드 연습: 피해 ${Math.round(rs.d)}, ${Math.round(rs.t)}초`);
+  await tap('길드');
+  await expectScene('Guild', '레이드 결과 → 길드');
   }
 
   if (part === 'lose') {

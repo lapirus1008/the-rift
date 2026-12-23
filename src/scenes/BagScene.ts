@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { UNITS, UNIT_IDS, levelMul, awakenMul, upgradeCost, MAX_LEVEL, RARITY_COLOR, RARITY_NAME, UnitRole } from '../data/units';
-import { load, persist, isUnlocked, awakenOf, maxCopies, BAG_SIZE, BAG_PRESETS, bagAdd, bagRemoveAt, switchBag } from '../core/save';
+import { load, persist, isUnlocked, awakenOf, maxCopies, BAG_SIZE, BAG_PRESETS, bagAdd, bagRemoveAt, switchBag, upgradeTo } from '../core/save';
 import { bagPower, unitPower, suggestBag } from '../core/power';
 import { sfx } from '../core/sfx';
 import { W, H, C, txt, button, panel, toast, topBar, TopBar, fit, popup } from '../ui/theme';
@@ -38,28 +38,29 @@ export class BagScene extends Phaser.Scene {
     const save = load();
     this.bar = topBar(this, save.gold, save.gems, () => openSettings(this, () => this.scene.restart()), () => this.scene.start('Shop'));
     txt(this, W / 2, 1188, '누르면 넣기·빼기 · 끌어서 교체 · 길게 눌러 정보', 18, C.dim);
-    button(this, 122, 1236, 208, 68, '추천 편성', () => {
+    button(this, 104, 1236, 172, 68, '추천 편성', () => {
       const s = load();
       s.bag = suggestBag(s);
       persist();
       toast(this, '강한 용사로 균형 있게 채웠어요', 560, C.good);
       this.redraw();
     }, 0x3a4a8a, 22);
-    button(this, 316, 1236, 156, 68, '비우기', () => {
+    button(this, 258, 1236, 120, 68, '비우기', () => {
       load().bag = [];
       persist();
       this.redraw();
     }, 0x6b2a2a, 22);
-    button(this, 558, 1236, 300, 68, '완료', () => this.leave(), 0x3d6b4a, 28);
+    button(this, 413, 1236, 174, 68, '용사 강화', () => this.leave('Upgrade'), 0x8a6a1a, 22);
+    button(this, 606, 1236, 192, 68, '완료', () => this.leave(), 0x3d6b4a, 28);
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onMove(p));
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onUp(p));
     this.redraw();
   }
 
   /** 완료·뒤로가기. 8칸이 차지 않았으면 나가지 않는다 */
-  leave() {
+  leave(to = 'Menu') {
     if (load().bag.length !== BAG_SIZE) return toast(this, `가방 ${BAG_SIZE}칸을 모두 채워 주세요`, 560, C.bad);
-    this.scene.start('Menu');
+    this.scene.start(to);
   }
 
   private keep<T extends Phaser.GameObjects.GameObject>(o: T): T {
@@ -93,7 +94,9 @@ export class BagScene extends Phaser.Scene {
       }
       this.keep(this.add.image(x - 34, y - 6, texKey(id)).setDisplaySize(82, 82));
       this.keep(fit(txt(this, x + 40, y - 18, UNITS[id].name, 17, C.white, true), 78));
-      this.keep(txt(this, x + 40, y + 14, `Lv.${save.levels[id]}`, 16, C.gold));
+      // 초록 ▲ = 지금 골드로 강화할 수 있음
+      const can = save.levels[id] < MAX_LEVEL && save.gold >= upgradeCost(save.levels[id]);
+      this.keep(fit(txt(this, x + 40, y + 14, `Lv.${save.levels[id]}${can ? ' ▲' : ''}`, 16, can ? C.good : C.gold, can), 78));
       this.hit(x, y, 164, 112, id, i);
     }
 
@@ -226,20 +229,17 @@ export class BagScene extends Phaser.Scene {
       return;
     }
     const cost = upgradeCost(lv);
-    add(txt(this, W / 2, bottom - 146, lv >= MAX_LEVEL ? `Lv.${lv} 최대` : `Lv.${lv} → Lv.${lv + 1}`, 24, C.gold, true));
-    const put = add(button(this, W / 2 - 160, bottom - 74, 280, 84, '가방에 넣기', () => (close(), this.add1(id)), 0x3d6b4a, 24).root);
+    add(txt(this, W / 2, bottom - 158, lv >= MAX_LEVEL ? `Lv.${lv} 최대` : `Lv.${lv} → Lv.${lv + 1}`, 24, C.gold, true));
+    const put = add(button(this, W / 2 - 180, bottom - 80, 230, 84, '가방에 넣기', () => (close(), this.add1(id)), 0x3d6b4a, 24).root);
     put.setName('put');
-    const up = button(this, W / 2 + 160, bottom - 74, 280, 84, lv >= MAX_LEVEL ? '최대 레벨' : `강화 ${cost.toLocaleString()}G`, () => {
+    const up = button(this, W / 2 + 120, bottom - 80, 340, 104, lv >= MAX_LEVEL ? '최대 레벨' : `▲ 강화  ${cost.toLocaleString()}G`, () => {
       const s = load();
-      if (s.gold < cost) return toast(this, '골드가 부족해요', 700, C.bad);
-      s.gold -= cost;
-      s.levels[id] = lv + 1;
-      persist();
+      if (!upgradeTo(s, id, lv + 1)) return toast(this, '골드가 부족해요', 700, C.bad);
       sfx.merge(2);
       layer.destroy();
       this.redraw();
       this.detail(id);
-    }, 0x7a4a1a, 24);
+    }, 0x8a6a1a, 28);
     up.setEnabled(lv < MAX_LEVEL && save.gold >= cost);
     add(up.root);
   }

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { STAGES, CHAPTERS, STAGES_PER_CHAPTER, ENDLESS_UNLOCK } from '../data/stages';
-import { load, persist, clearedStage, claimMonthly, MISSIONS, ALL_DONE, dailyOf, claimMission, claimableMissions, missionDone, summonDaily, replaceSave, claimables } from '../core/save';
+import { load, persist, clearedStage, claimMonthly, MISSIONS, ALL_DONE, dailyOf, claimMission, claimableMissions, missionDone, summonDaily, replaceSave, claimables, upgradable, raidLeft } from '../core/save';
+import { RAID_UNLOCK } from '../data/raid';
 import { bagPower } from '../core/power';
 import { myHero, publish } from '../core/friends';
 import { sfx, setMusicMode } from '../core/sfx';
@@ -82,6 +83,7 @@ export class MenuScene extends Phaser.Scene {
       ['일일 임무', () => this.showMissions(), 0x5a3a7a, daily],
       ['기록실', () => this.scene.start('Records'), 0x5a3a7a, rec],
       ['친구', () => this.scene.start('Friends'), 0x3a4a8a, 0],
+      ['길드', () => this.scene.start('Guild'), 0x7a2a3a, 0],
     ];
     if (adsAvailable()) quick.push([adsLeft('gems') ? `광고 보석 +${AD_GEMS}` : '광고 내일', () => void this.adGems(), 0x3d6b4a, 0]);
     const qw = (684 - (quick.length - 1) * 12) / quick.length;
@@ -96,25 +98,35 @@ export class MenuScene extends Phaser.Scene {
     if (this.chapter < 0) this.chapter = Math.min(CHAPTERS.length - 1, Math.floor(clearedStage(save) / STAGES_PER_CHAPTER));
     this.drawChapter();
 
-    // ── 이어서 도전 / 무한 균열 ──
+    // ── 이어서 도전 / 무한 균열 / 길드 레이드 ──
     const cleared = clearedStage(save);
     const next = STAGES[Math.min(cleared, STAGES.length - 1)];
-    const go = button(this, 246, 1062, 456, 92, cleared >= STAGES.length ? '모두 클리어! 다시 도전' : `이어서 도전  ${next.id}`, () => openStageInfo(this, next), 0x2f7a48, 30);
+    const go = button(this, 180, 1062, 324, 92, cleared >= STAGES.length ? '다시 도전' : `이어서 도전  ${next.id}`, () => openStageInfo(this, next), 0x2f7a48, 30);
     this.tweens.add({ targets: go.root, scale: 1.025, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.inOut' });
     const open = cleared >= ENDLESS_UNLOCK;
-    button(this, 594, 1062, 216, 92, open ? '무한 균열' : `무한 균열\n${ENDLESS_UNLOCK}단계 해금`, () => {
+    button(this, 438, 1062, 168, 92, open ? '무한 균열' : `무한 균열\n${ENDLESS_UNLOCK}단계 해금`, () => {
       if (!open) return toast(this, `스테이지 ${ENDLESS_UNLOCK}을 클리어하면 열려요`, 960, C.gold);
       openStageInfo(this, null);
-    }, open ? 0x7a5a1a : 0x3a3448, open ? 26 : 19);
+    }, open ? 0x7a5a1a : 0x3a3448, open ? 24 : 19);
+    const raidOpen = cleared >= RAID_UNLOCK;
+    const rb = button(this, 618, 1062, 168, 92, raidOpen ? '길드 레이드' : `길드 레이드\n${RAID_UNLOCK}단계 해금`, () => {
+      if (!raidOpen) return toast(this, `스테이지 ${RAID_UNLOCK}을 클리어하면 열려요`, 960, C.gold);
+      this.scene.start('Guild');
+    }, raidOpen ? 0x7a2a3a : 0x3a3448, raidOpen ? 24 : 19);
+    fit(rb.label, 140);
+    if (raidOpen && raidLeft(save)) this.dot(686, 1022, raidLeft(save));
 
     // ── 하단 메뉴 ──
-    button(this, 125, 1190, 210, 92, '가방 편성', () => this.scene.start('BagEdit'), 0x3d6b4a, 26);
-    const glow = this.add.image(W / 2, 1190, 'orb').setTint(RARITY_COLOR.legend).setScale(7, 4.5).setAlpha(0.5);
+    button(this, 98, 1190, 160, 92, '가방 편성', () => this.scene.start('BagEdit'), 0x3d6b4a, 24);
+    const ups = upgradable(save);
+    button(this, 273, 1190, 166, 92, '용사 강화', () => this.scene.start('Upgrade'), 0x8a6a1a, 24);
+    if (ups) this.dot(344, 1150, '▲');
+    const glow = this.add.image(448, 1190, 'orb').setTint(RARITY_COLOR.legend).setScale(5.6, 4.5).setAlpha(0.5);
     this.tweens.add({ targets: glow, alpha: 0.15, yoyo: true, repeat: -1, duration: 800 });
-    button(this, W / 2, 1190, 210, 92, '용사 소환', () => this.scene.start('Summon'), 0x7a4a1a, 26);
+    button(this, 448, 1190, 166, 92, '용사 소환', () => this.scene.start('Summon'), 0x7a4a1a, 24);
     const freeLeft = summonDaily(save).free;
-    if (freeLeft > 0 || save.gems >= SUMMON_COST_1) this.dot(W / 2 + 92, 1150, freeLeft > 0 ? '무료' : '!');
-    button(this, W - 125, 1190, 210, 92, '상점', () => this.scene.start('Shop'), 0x3a4a8a, 26);
+    if (freeLeft > 0 || save.gems >= SUMMON_COST_1) this.dot(516, 1150, freeLeft > 0 ? '무료' : '!');
+    button(this, 622, 1190, 160, 92, '상점', () => this.scene.start('Shop'), 0x3a4a8a, 24);
   }
 
   /** 빨간 알림 점 */

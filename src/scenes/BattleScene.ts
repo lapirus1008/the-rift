@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import { Bag, shuffle } from '../core/Bag';
 import { Board, Stackable } from '../core/Board';
-import { load, persist, awakenOf, clearedStage, addMission, addStat, recordEndless, useSupport } from '../core/save';
+import { load, persist, awakenOf, clearedStage, addMission, addStat, recordEndless, useSupport, useRaid, addRaidRun, raidLeft, upgradable } from '../core/save';
 import { bagPower } from '../core/power';
 import { Support, supportName, publish } from '../core/friends';
 import { UNITS, UnitDef, starMul, starMarks, levelMul, awakenMul, RARITY_COLOR } from '../data/units';
-import { ENEMIES, EnemyDef, SHIELD_BLOCK } from '../data/enemies';
+import { flushRaid } from '../core/guild';
+import { RAID_TIME, RAID_UNLOCK, raidStage } from '../data/raid';
+import { ENEMIES, EnemyDef, SHIELD_BLOCK, RAID_BOSS } from '../data/enemies';
 import { STAGES, StageDef, recommendedPower, endlessStage, endlessPower, endlessGold, ENDLESS_UNLOCK } from '../data/stages';
 import { W, H, C, txt, button, panel, toast, starsText, hex, drawBar, fit } from '../ui/theme';
 import { adsAvailable, adsLeft, showRewarded } from '../core/ads';
@@ -127,6 +129,12 @@ export class BattleScene extends Phaser.Scene {
   private stage!: StageDef;
   /** 무한 균열 모드 */
   endless = false;
+  /** 길드 레이드: 'real' = 하루 횟수를 쓰고 길드에 합산, 'practice' = 연습 */
+  raid: false | 'real' | 'practice' = false;
+  /** 보스에게 준 피해 / 보스전이 흐른 게임 시간 */
+  raidDmg = 0;
+  raidT = 0;
+  private raidUi?: { dmg: Phaser.GameObjects.Text; time: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics };
   private endlessGems = 0;
   private endlessNew = false;
   /** 지원군: 판당 한 번, 배치 횟수를 쓰지 않고 부른다 */
@@ -233,7 +241,14 @@ export class BattleScene extends Phaser.Scene {
     return this.endless ? endlessPower(this.waveIdx + 1) : this.stage.power;
   }
 
-  init(data: { stageId?: number; mode?: 'endless'; support?: Support }) {
+  init(data: { stageId?: number; mode?: 'endless' | 'raid' | 'practice'; support?: Support }) {
+    const s0 = load();
+    const raid = data?.mode === 'raid' ? 'real' : data?.mode === 'practice' ? 'practice' : false;
+    // 남은 횟수가 없으면 연습으로
+    this.raid = raid && clearedStage(s0) >= RAID_UNLOCK && (raid === 'real' && useRaid(s0) ? 'real' : 'practice');
+    this.raidDmg = 0;
+    this.raidT = 0;
+    this.raidUi = undefined;
     this.endless = data?.mode === 'endless' && clearedStage(load()) >= ENDLESS_UNLOCK;
     this.endlessGems = 0;
     this.endlessNew = false;
@@ -245,7 +260,7 @@ export class BattleScene extends Phaser.Scene {
     // 잠긴 스테이지는 열 수 없다 (화면 밖 경로로 들어와도 다음 스테이지까지만)
     const maxId = Math.min(STAGES.length, clearedStage(load()) + 1);
     const id = Math.min(maxId, Math.max(1, Math.floor(Number(data?.stageId) || 1)));
-    this.stage = this.endless ? endlessStage() : STAGES.find((s) => s.id === id) ?? STAGES[0];
+    this.stage = this.raid ? raidStage(bagPower(s0)) : this.endless ? endlessStage() : STAGES.find((s) => s.id === id) ?? STAGES[0];
     this.board = new Board<UnitRt>(COLS, ROWS);
     this.board.wildcards.add('riftchild');
     this.bag = new Bag(load().bag);
@@ -277,7 +292,7 @@ export class BattleScene extends Phaser.Scene {
     this.skillCharge = 0;
     this.aiming = false;
     this.skillReadyShown = false;
-    this.tutorial = !this.endless && this.stage.id <= 3 && !(load().stars[this.stage.id] > 0);
+    this.tutorial = !this.endless && !this.raid && this.stage.id <= 3 && !(load().stars[this.stage.id] > 0);
     this.tipDrop = undefined;
     this.tipMergeShown = false;
   }
@@ -288,7 +303,7 @@ export class BattleScene extends Phaser.Scene {
 
   create() {
     setMusicMode('battle');
-    this.add.image(W / 2, H / 2, ensureBg(this, this.endless ? 'endless' : `ch${this.stage.chapter}`));
+    this.add.image(W / 2, H / 2, ensureBg(this, this.endless || this.raid ? 'endless' : `ch${this.stage.chapter}`));
     this.gBoard = this.add.graphics().setDepth(1);
     this.drawBoard();
     this.buildWall();
@@ -312,7 +327,8 @@ export class BattleScene extends Phaser.Scene {
     });
 
     this.buildSupport();
-    if (this.endless) this.banner('무한 균열', `최고 기록 ${load().endlessBest}웨이브`, () => this.startPlacement());
+    if (this.raid) this.banner('길드 레이드', this.raid === 'real' ? '3웨이브의 보스에게 최대한 큰 피해를!' : '연습 (기록에 더해지지 않아요)', () => this.startPlacement());
+    else if (this.endless) this.banner('무한 균열', `최고 기록 ${load().endlessBest}웨이브`, () => this.startPlacement());
     else this.banner(`STAGE ${this.stage.id}`, this.stage.name, () => this.startPlacement());
   }
 
@@ -363,7 +379,7 @@ export class BattleScene extends Phaser.Scene {
     this.add.image(0, 0, 'hud_band').setOrigin(0, 0).setDepth(900);
     // 하트 뒤 은은한 붉은 빛
     this.add.image(395, 64, 'orb').setTint(0xff3a50).setScale(14, 2.2).setAlpha(0.18).setDepth(901);
-    fit(txt(this, 124, 30, this.endless ? '무한 균열' : `${this.stage.id}. ${this.stage.name}`, 20, C.dim), 224).setDepth(901);
+    fit(txt(this, 124, 30, this.raid ? (this.raid === 'real' ? '길드 레이드' : '레이드 연습') : this.endless ? '무한 균열' : `${this.stage.id}. ${this.stage.name}`, 20, C.dim), 224).setDepth(901);
     this.hudWave = txt(this, 120, 64, '', 26, C.white, true).setDepth(901);
     this.gBaseBar = this.add.graphics().setDepth(901);
     this.hudBase = txt(this, 395, 28, '', 16, C.dim, true).setDepth(902);
@@ -1106,7 +1122,8 @@ export class BattleScene extends Phaser.Scene {
     this.refreshSkill();
     sfx.waveStart();
     // 초반: 목적을 분명히 (용사 = 성벽을 지키는 방어선)
-    if (this.stage.id <= 3 && this.waveIdx === 0) toast(this, '몬스터가 성벽을 내려치면 하트가 깎여요!\n용사로 막아내세요', WALL_Y - 60, C.gold);
+    if (this.raid && this.waveIdx === 2) this.buildRaidUi();
+    else if (!this.raid && !this.endless && this.stage.id <= 3 && this.waveIdx === 0) toast(this, '몬스터가 성벽을 내려치면 하트가 깎여요!\n용사로 막아내세요', WALL_Y - 60, C.gold);
   }
 
   private spawnEnemy(id: string, x: number, y = SPAWN_Y) {
@@ -1128,7 +1145,7 @@ export class BattleScene extends Phaser.Scene {
       view, body, img, shadow, bar,
     };
     // 정예 몬스터: 6스테이지부터 가끔 등장 (거대 = 단단함, 질주 = 빠름). 처치하면 낙뢰 충전 +3
-    const rank = this.endless ? 5 + this.waveIdx * 2 : this.stage.id;
+    const rank = this.raid ? 0 : this.endless ? 5 + this.waveIdx * 2 : this.stage.id;
     const eliteChance = rank < 6 || def.boss || id === 'slimelet' ? 0 : Math.min(0.12, 0.03 + rank * 0.0015);
     if (Math.random() < eliteChance) {
       e.affix = def.flying || Math.random() < 0.5 ? 'swift' : 'giant';
@@ -1164,7 +1181,7 @@ export class BattleScene extends Phaser.Scene {
     const w = Math.max(50, e.def.size * 0.8);
     const y = -e.def.size / 2 - 8;
     g.clear();
-    if (e.hp >= e.maxHp && !e.def.boss) return;
+    if (e.def.id === RAID_BOSS || (e.hp >= e.maxHp && !e.def.boss)) return;
     drawBar(g, -w / 2, y, w, 5, Math.max(0, e.hp) / e.maxHp, e.def.boss ? 0xb48ae0 : C.bad);
   }
 
@@ -1206,7 +1223,8 @@ export class BattleScene extends Phaser.Scene {
     // 광폭화: 출현이 끝났는데도 20초 넘게 버티는 적은 점점 강하고 빨라진다 → 어떤 배치라도 웨이브가 반드시 끝난다
     if (!this.spawnQueue.length && this.enemies.some((e) => !e.dead)) {
       this.lingerT += dt;
-      if (this.lingerT > ENRAGE_AFTER) this.enrage(dt);
+      if (this.raidUi) this.raidTick(dt);
+      else if (this.lingerT > ENRAGE_AFTER) this.enrage(dt);
     }
 
     this.computePositions();
@@ -1217,10 +1235,11 @@ export class BattleScene extends Phaser.Scene {
     this.cleanup();
 
     const remain = this.spawnQueue.length + this.enemies.length;
-    this.fightInfo.setText(`남은 적 ${remain}`);
+    this.fightInfo.setText(this.raidUi ? '최대한 큰 피해!' : `남은 적 ${remain}`);
+    if (this.raidUi && this.raidT >= RAID_TIME) return this.finish(false);
 
     if (this.baseHp <= 0) {
-      if (!this.revived && adsAvailable() && adsLeft('revive') > 0) return this.offerRevive();
+      if (!this.revived && !this.raid && adsAvailable() && adsLeft('revive') > 0) return this.offerRevive();
       return this.finish(false);
     }
     if (remain === 0) this.waveCleared();
@@ -1407,8 +1426,9 @@ export class BattleScene extends Phaser.Scene {
   private wallAttack(e: EnemyRt, dt: number) {
     e.windup -= dt;
     if (e.windup > 0) return;
-    e.dead = true;
-    e.leaked = true;
+    // 레이드 보스는 사라지지 않고 성벽을 계속 내려친다
+    if (e.def.id === RAID_BOSS) e.windup = 1;
+    else e.dead = e.leaked = true;
     this.baseHp -= e.def.leak + (e.affix === 'giant' ? 1 : 0);
     sfx.leak();
     vibrate(60);
@@ -1645,7 +1665,8 @@ export class BattleScene extends Phaser.Scene {
     if (e.dead) return;
     const blocked = arrow && e.def.id === 'shielder';
     if (blocked) dmg *= 1 - SHIELD_BLOCK;
-    e.hp -= dmg;
+    if (e.def.id === RAID_BOSS) this.raidDmg += this.phase === 'fight' ? dmg : 0;
+    else e.hp -= dmg;
     sfx.hit();
     e.hitT = 0.07;
     if (!e.def.boss) e.kick = Math.min(10, 4 + (dmg / e.maxHp) * 20);
@@ -1733,7 +1754,7 @@ export class BattleScene extends Phaser.Scene {
 
   // ── 균열 축복 (웨이브 사이 3택1) ─────────────────────────
   private offerBlessing() {
-    const choices = rollBlessings(this.bless, 3, Math.random, (id) => id !== 'base' || this.baseHp < this.stage.baseHp);
+    const choices = rollBlessings(this.bless, 3, Math.random, (id) => (id !== 'base' || this.baseHp < this.stage.baseHp) && !(this.raid && (id === 'gold' || id === 'heal')));
     if (!choices.length) return this.startPlacement();
     this.phase = 'bless';
     this.blessChoices = choices;
@@ -1842,6 +1863,7 @@ export class BattleScene extends Phaser.Scene {
     this.placeUi.setVisible(false);
     this.fightUi.setVisible(false);
     const save = load();
+    if (this.raid) return this.finishRaid();
     if (this.endless) return this.finishEndless();
     if (win) {
       addStat(save, 'clears');
@@ -1885,8 +1907,14 @@ export class BattleScene extends Phaser.Scene {
     if (!win) {
       // 막혔을 때: 강화/상점으로 자연스럽게 안내
       txt(this, W / 2, 668, `권장 전투력 ${recommendedPower(this.stage).toLocaleString()} · 내 전투력 ${bagPower(save).toLocaleString()}`, 22, C.accent).setDepth(d);
-      button(this, W / 2 - 140, 860, 240, 72, '용사 강화', () => this.scene.start('BagEdit'), 0x7a4a1a, 24).root.setDepth(d);
+      button(this, W / 2 - 140, 860, 240, 72, '용사 강화', () => this.scene.start('Upgrade'), 0x7a4a1a, 24).root.setDepth(d);
       button(this, W / 2 + 140, 860, 240, 72, '상점', () => this.scene.start('Shop'), 0x3a4a8a, 24).root.setDepth(d);
+    }
+    else if (upgradable(save)) {
+      // 골드가 모이면 바로 쓸 곳을 알려 준다
+      const up = button(this, W / 2, 985, 440, 80, '▲ 용사를 강화할 수 있어요', () => this.scene.start('Upgrade'), 0x7a4a1a, 26);
+      up.root.setDepth(d);
+      this.tweens.add({ targets: up.root, scale: 1.04, yoyo: true, repeat: -1, duration: 520, ease: 'Sine.inOut' });
     }
     if (win && gold > 0 && adsAvailable() && adsLeft('doubleGold') > 0) {
       let busy = false;
@@ -1911,6 +1939,64 @@ export class BattleScene extends Phaser.Scene {
     const next = STAGES.find((s) => s.id === this.stage.id + 1);
     if (win && next) button(this, W / 2 + 140, 770, 240, 80, '다음 스테이지', () => this.scene.start('Battle', { stageId: next.id }), 0x3d6b4a, 24).root.setDepth(d);
     else button(this, W / 2 + 140, 770, 240, 80, '다시 하기', () => this.scene.start('Battle', { stageId: this.stage.id }), 0x3d6b4a, 26).root.setDepth(d);
+  }
+
+  // ── 길드 레이드 ─────────────────────────────────────────
+  private buildRaidUi() {
+    this.add.rectangle(W / 2, 152, W, 104, 0x0d0916, 0.78).setDepth(880);
+    this.raidUi = {
+      dmg: txt(this, W / 2, 140, '0', 44, C.gold, true).setDepth(902),
+      time: txt(this, W - 24, 118, '', 20, C.white, true).setOrigin(1, 0.5).setDepth(902),
+      bar: this.add.graphics().setDepth(902),
+    };
+    txt(this, 24, 118, '누적 피해', 20, C.dim, true).setOrigin(0, 0.5).setDepth(902);
+  }
+
+  /** 보스전: 시간이 갈수록 보스가 강해지고, 처치할 적이 없으므로 낙뢰는 시간으로 충전된다 */
+  private raidTick(dt: number) {
+    // 첫 피해를 준 순간부터 잰다 (보스가 걸어오는 동안은 빼 준다)
+    if (this.raidDmg > 0 || this.lingerT > 12) this.raidT += dt;
+    for (const e of this.enemies) if (e.def.id === RAID_BOSS) e.atk *= 1 + 0.03 * dt;
+    if (this.skillCharge < SKILL_MAX) this.addCharge(dt * 0.5);
+    const ui = this.raidUi!;
+    const left = Math.max(0, RAID_TIME - this.raidT);
+    ui.dmg.setText(Math.floor(this.raidDmg).toLocaleString());
+    ui.time.setText(`${Math.ceil(left)}초`);
+    ui.bar.clear();
+    drawBar(ui.bar, 24, 180, W - 48, 10, left / RAID_TIME, left > 20 ? C.accent : C.bad);
+  }
+
+  private finishRaid() {
+    const save = load();
+    const dmg = Math.floor(this.raidDmg);
+    const real = this.raid === 'real';
+    const best = real && dmg > save.raid.best;
+    const gold = real ? STAGES[Math.max(1, clearedStage(save)) - 1].reward : 0;
+    if (real) {
+      addRaidRun(save, dmg);
+      save.gold += gold;
+      persist();
+    }
+    dmg > 0 ? sfx.win() : sfx.lose();
+    const c = this.add.container(0, 0).setDepth(3000);
+    c.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.65).setInteractive());
+    c.add(panel(this, W / 2, 640, 600, 580, C.panel, C.gold));
+    c.add(txt(this, W / 2, 410, real ? '길드 레이드' : '레이드 연습', 36, C.accent, true));
+    c.add(txt(this, W / 2, 462, '보스에게 준 피해', 22, C.dim));
+    c.add(txt(this, W / 2, 520, dmg.toLocaleString(), 56, C.white, true));
+    c.add(txt(this, W / 2, 580, dmg ? (best ? '내 최고 기록!' : save.raid.best ? `내 최고 기록 ${save.raid.best.toLocaleString()}` : '좋은 연습이었어요!') : '보스를 만나지 못했어요', 22, C.gold, true));
+    if (real) c.add(txt(this, W / 2, 628, `+${gold.toLocaleString()} 골드`, 28, C.gold, true));
+    const note = txt(this, W / 2, 682, real ? '길드에 합산하는 중...' : '연습은 길드 점수에 더해지지 않아요', 21, C.dim);
+    c.add(note);
+    if (real)
+      void flushRaid(save).then((err) => {
+        if (note.active) fit(note.setText(err ?? '길드 점수에 합산했어요!').setColor(hex(err ? C.bad : C.good)), 560);
+      });
+    c.add(button(this, W / 2 - 140, 790, 240, 80, '길드', () => this.scene.start('Guild'), C.panelLight, 28).root);
+    const left = raidLeft(save);
+    const again = button(this, W / 2 + 140, 790, 240, 80, real ? `다시 도전 (${left})` : '다시 연습', () => this.scene.start('Battle', { mode: real ? 'raid' : 'practice' }), 0x3d6b4a, 24);
+    again.setEnabled(!real || left > 0);
+    c.add(again.root);
   }
 
   /** 무한 균열 결과: 막아낸 웨이브 수가 점수 */
@@ -1955,8 +2041,8 @@ export class BattleScene extends Phaser.Scene {
     c.add(panel(this, W / 2, 600, 460, 360));
     c.add(txt(this, W / 2, 480, '일시정지', 40, C.white, true));
     c.add(button(this, W / 2, 590, 300, 80, '계속하기', () => this.togglePause(), 0x3d6b4a, 28).root);
-    c.add(button(this, W / 2, 690, 300, 80, this.endless ? '여기서 끝내기' : '포기하고 나가기', () => {
-      if (!this.endless) return void (persist(), this.scene.start('Menu'));
+    c.add(button(this, W / 2, 690, 300, 80, this.endless || this.raid ? '여기서 끝내기' : '포기하고 나가기', () => {
+      if (!this.endless && !this.raid) return void (persist(), this.scene.start('Menu'));
       this.togglePause();
       this.finish(false);
     }, 0x6b2a2a, 24).root);

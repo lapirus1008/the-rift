@@ -38,7 +38,7 @@ async function player(name, stage, lv) {
   await page.goto('http://localhost:4325/');
   const ids = ['knight', 'archer', 'spear', 'priest', 'mage', 'bomber', 'bard', 'frost'];
   await page.evaluate((s) => localStorage.setItem('riftstack.save.v1', JSON.stringify(s)), {
-    version: 1, name, levels: Object.fromEntries(ids.map((k) => [k, lv])), bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'], stars: Object.fromEntries([...Array(stage)].map((_, i) => [i + 1, 3])),
+    version: 1, econ: 2, name, gems: 0, levels: Object.fromEntries(ids.map((k) => [k, lv])), bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'], stars: Object.fromEntries([...Array(stage)].map((_, i) => [i + 1, 3])),
   });
   p.open = async () => {
     await page.reload();
@@ -46,13 +46,13 @@ async function player(name, stage, lv) {
     await page.evaluate(() => (window.game.scene.stop('Menu'), window.game.scene.start('Friends')));
     await page.waitForTimeout(900);
   };
-  p.has = (label) => page.evaluate((l) => {
-    const walk = (o) => (o.list ? o.list.map(walk).find(Boolean) : o.type === 'Text' && o.active && o.text.includes(l) ? { x: o.getBounds().centerX, y: o.getBounds().centerY } : null);
+  p.has = (label, exact = false) => page.evaluate(([l, ex]) => {
+    const walk = (o) => (o.list ? o.list.map(walk).find(Boolean) : o.type === 'Text' && o.active && (ex ? o.text === l : o.text.includes(l)) ? { x: o.getBounds().centerX, y: o.getBounds().centerY } : null);
     return window.game.scene.getScenes(true).flatMap((s) => s.children.list).map(walk).filter(Boolean).pop() ?? null;
-  }, label);
-  p.tap = async (label) => {
-    await until(() => p.has(label));
-    const b = await p.has(label);
+  }, [label, exact]);
+  p.tap = async (label, exact = false) => {
+    await until(() => p.has(label, exact));
+    const b = await p.has(label, exact);
     if (!b) return check(`버튼 ${label} (${name})`, false);
     await page.mouse.move(b.x / 2, b.y / 2);
     await page.mouse.down();
@@ -93,6 +93,66 @@ await a.tap('새로 고침');
 check('친구가 성장하면 스테이지·전투력이 갱신됨', await until(async () => { const f = (await a.save()).friends[0]; return f.stage === 31 && f.power === 3080; }), JSON.stringify((await a.save()).friends[0]));
 mkdirSync('playtest-out', { recursive: true });
 await a.page.screenshot({ path: 'playtest-out/friends_online.png' });
+
+// ── 길드 ──
+const go = async (p, key) => {
+  await p.page.evaluate((k) => { const g = window.game; g.scene.getScenes(true).forEach((s) => g.scene.stop(s.scene.key)); g.scene.start(k); }, key);
+  await p.page.waitForTimeout(900);
+};
+if (!LIVE) {
+  await go(a, 'Guild');
+  a.answer = '하늘기사단';
+  await a.tap('길드 만들기');
+  check('길드 만들기', await until(() => a.has('레이드 출격')));
+  await go(b, 'Guild');
+  check('다른 사람에게 길드가 보임', await until(() => b.has('하늘기사단')));
+  await b.tap('가입');
+  await until(() => b.has('레이드 출격'));
+  check('목록에서 가입 → 2명', !!(await until(() => b.has('길드원 2/20'))));
+  // 레이드 한 판: 끝날 때 피해를 정해 두고 결과가 길드에 더해지는지
+  const raid = async (p, dmg) => {
+    await p.page.evaluate(() => { const g = window.game; g.scene.getScenes(true).forEach((s) => g.scene.stop(s.scene.key)); g.scene.start('Battle', { mode: 'raid' }); });
+    await p.page.waitForTimeout(600);
+    await p.page.evaluate((d) => { const s = window.game.scene.getScene('Battle'); s.raidDmg = d; s.finish(false); }, dmg);
+    return until(() => p.has('합산했어요'));
+  };
+  check('레이드 결과가 길드에 합산됨', await raid(a, 1234));
+  check('길드원 기록도 합산됨', await raid(b, 4000));
+  check('30초 안에 끝난 둘째 판은 보류', !(await raid(b, 50)) && (await b.save()).raid.pend?.dmg === 50);
+  await go(a, 'Guild');
+  check('길드 합계 = 두 사람 피해의 합', await until(() => a.has('5,234')));
+  await a.page.screenshot({ path: 'playtest-out/guild_raid.png' });
+  await a.tap('길드원', true);
+  check('길드원별 피해가 보임', await until(async () => (await a.has('4,000')) && (await a.has('1,234'))));
+  await a.page.screenshot({ path: 'playtest-out/guild_members.png' });
+  await a.tap('순위', true);
+  check('길드 순위 1위', await until(() => a.has('우리 길드 1위')));
+  await a.page.screenshot({ path: 'playtest-out/guild_rank.png' });
+  // 지난주 순위 보상: 관리자 권한으로 지난주 기록을 만들어 둔다
+  const kst = Math.floor((Date.now() + 9 * 3600e3) / 86400e3) - 4;
+  const uid = await a.page.evaluate(() => JSON.parse(localStorage.getItem('riftstack.online.v1')).uid);
+  const root = 'http://127.0.0.1:8088/v1/projects/demo-rift/databases/(default)/documents/raids/' + (Math.floor(kst / 7) - 1);
+  const put = (path, fields) => fetch(`${root}/${path}`, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) });
+  await put(`scores/${uid}`, { gid: { stringValue: 'QQQQ22' }, dmg: { integerValue: '9' }, runs: { integerValue: '1' } });
+  await put('guilds/QQQQ22', { name: { stringValue: '지난길드' }, total: { integerValue: '9' } });
+  await a.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('riftstack.save.v1')); delete s._s; s.raid.claimed = 0; Object.keys(localStorage).filter((k) => k.startsWith('CapacitorStorage.') && k.includes('save')).forEach((k) => localStorage.removeItem(k)); localStorage.setItem('riftstack.save.v1', JSON.stringify(s)); });
+  await a.open();
+  const g0 = (await a.save()).gems;
+  await go(a, 'Guild');
+  check('지난주 1위 보상 300 보석', (await until(() => a.has('1위!'))) && (await a.save()).gems === g0 + 300);
+  await go(a, 'Guild');
+  await a.page.waitForTimeout(1500);
+  check('보상은 한 번만', (await a.save()).gems === g0 + 300);
+  // 길드장이 나가면 남은 사람이 길드장
+  await a.tap('길드원', true);
+  await a.tap('길드 나가기');
+  check('길드장 탈퇴', await until(() => a.has('길드 만들기')));
+  await go(b, 'Guild');
+  await until(() => b.has('레이드 출격'));
+  await b.tap('길드원', true);
+  check('남은 사람이 길드장이 됨', await until(async () => (await b.has('길드장')) && (await b.has('길드원 1/20'))));
+  await go(b, 'Friends');
+}
 await b.tap('온라인 정보 삭제');
 check('온라인 정보 삭제', await until(async () => !(await b.code())));
 const c = await player('구름', 1, 1);

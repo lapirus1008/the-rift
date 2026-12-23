@@ -1,5 +1,5 @@
 rules_version = '2';
-// 친구 기능: 명함(게임 진행 요약)만 저장한다. 개인정보 없음.
+// 친구·길드: 별명과 게임 진행 요약만 저장한다. 개인정보 없음.
 // - 코드를 아는 사람만 1건씩 조회 (목록 조회 금지 → 전체 긁어가기 방지)
 // - 내 명함은 나만 만들고 고치고 지운다
 service cloud.firestore {
@@ -33,6 +33,102 @@ service cloud.firestore {
         allow get, list, delete: if signedIn() && owner(code) == request.auth.uid;
       }
     }
+
+    // ── 길드 ────────────────────────────────────────────
+    // 계정마다 members 문서가 1개 → 길드도 1개. 인원(n)은 가입·탈퇴와 한 묶음으로만 바뀐다 (최대 20)
+    function guildP(g) { return /databases/$(db)/documents/guilds/$(g); }
+    function memberP(u) { return /databases/$(db)/documents/members/$(u); }
+    function me() { return request.auth.uid; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function smallList() { return signedIn() && request.query.limit <= 50; }
+
+    match /guilds/{gid} {
+      allow get: if signedIn();
+      allow list: if smallList();
+      allow create: if signedIn() && gid.matches('^[2-9A-HJKMNP-Z]{6}$')
+        && request.resource.data.keys().hasOnly(['name', 'leader', 'n', 'at']) && request.resource.data.keys().hasAll(['name', 'leader', 'n', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 10
+        && request.resource.data.leader == me() && request.resource.data.n == 1 && request.resource.data.at == request.time
+        && !exists(memberP(me())) && getAfter(memberP(me())).data.gid == gid;
+      // 가입
+      allow update: if signedIn() && changed().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= 20
+        && !exists(memberP(me())) && getAfter(memberP(me())).data.gid == gid;
+      // 탈퇴 (길드장 아님)
+      allow update: if signedIn() && resource.data.leader != me() && changed().hasOnly(['n']) && request.resource.data.n == resource.data.n - 1
+        && get(memberP(me())).data.gid == gid && !existsAfter(memberP(me()));
+      // 길드장이 내보내기
+      allow update: if signedIn() && resource.data.leader == me() && changed().hasOnly(['n']) && request.resource.data.n == resource.data.n - 1
+        && request.resource.data.n >= 1 && existsAfter(memberP(me()));
+      // 길드장 탈퇴: 남은 길드원에게 넘김
+      allow update: if signedIn() && resource.data.leader == me() && changed().hasOnly(['n', 'leader']) && request.resource.data.n == resource.data.n - 1
+        && request.resource.data.leader != me() && !existsAfter(memberP(me())) && getAfter(memberP(request.resource.data.leader)).data.gid == gid;
+      allow delete: if signedIn() && resource.data.leader == me() && resource.data.n == 1 && !existsAfter(memberP(me()));
+    }
+
+    match /members/{uid} {
+      function validMember(d) {
+        return d.keys().hasOnly(['gid', 'name', 'power', 'hero', 'joined']) && d.keys().hasAll(['gid', 'name', 'power', 'hero', 'joined'])
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 10
+          && int(d.power, 0, 99999) && d.hero is string && d.hero.size() <= 16;
+      }
+      // 이 묶음에서 길드 인원이 by 만큼 바뀌는지
+      function countMoves(g, by) { return getAfter(guildP(g)).data.n == get(guildP(g)).data.n + by; }
+      allow get: if signedIn();
+      allow list: if smallList();
+      allow create: if signedIn() && uid == me() && validMember(request.resource.data) && request.resource.data.joined == request.time
+        && existsAfter(guildP(request.resource.data.gid))
+        && (exists(guildP(request.resource.data.gid)) ? countMoves(request.resource.data.gid, 1) : getAfter(guildP(request.resource.data.gid)).data.leader == me());
+      allow update: if signedIn() && uid == me() && validMember(request.resource.data) && changed().hasOnly(['name', 'power', 'hero']);
+      allow delete: if signedIn() && (uid == me() || get(guildP(resource.data.gid)).data.leader == me())
+        && (!existsAfter(guildP(resource.data.gid)) || countMoves(resource.data.gid, -1));
+    }
+
+    // ── 길드 레이드 ───────────────────────────────────────
+    // 주 번호 = 한국 시간 월요일 0시 기준 (src/data/raid.ts 와 같은 식). 지난주 기록은 읽기만 된다
+    match /raids/{week} {
+      function kstDay() { return (request.time.toMillis() + 32400000) / 86400000 - 4; }
+      function thisWeek() { return week == string(kstDay() / 7); }
+      function cap() { return 1000000; }
+      function scoreP(u) { return /databases/$(db)/documents/raids/$(week)/scores/$(u); }
+
+      match /scores/{uid} {
+        function validScore(d, dmg0, runs0) {
+          return d.keys().hasOnly(['gid', 'dmg', 'runs', 'at']) && d.at == request.time
+            && d.dmg is int && d.runs is int
+            && d.runs > runs0 && d.runs <= 3 * (kstDay() % 7 + 1)        // 하루 3번
+            && d.dmg >= dmg0 && d.dmg - dmg0 <= cap() * (d.runs - runs0); // 한 판 상한
+        }
+        allow get: if signedIn();
+        allow list: if smallList();
+        allow create: if signedIn() && uid == me() && thisWeek() && validScore(request.resource.data, 0, 0)
+          && get(memberP(me())).data.gid == request.resource.data.gid;
+        allow update: if signedIn() && uid == me() && thisWeek() && validScore(request.resource.data, resource.data.dmg, resource.data.runs)
+          && request.resource.data.gid == resource.data.gid
+          && request.time > resource.data.at + duration.value(30, 's');
+      }
+
+      match /guilds/{gid} {
+        // 길드 합계는 이 묶음에서 내 점수가 오른 만큼만 오른다
+        function gained() { return getAfter(scoreP(me())).data.dmg - (exists(scoreP(me())) ? get(scoreP(me())).data.dmg : 0); }
+        function validTotal(before) {
+          return request.resource.data.keys().hasOnly(['name', 'total', 'at']) && request.resource.data.at == request.time
+            && request.resource.data.total == before + gained()
+            && getAfter(scoreP(me())).data.gid == gid;
+        }
+        allow get: if signedIn();
+        allow list: if smallList();
+        allow create: if signedIn() && thisWeek() && validTotal(0) && request.resource.data.name == get(guildP(gid)).data.name;
+        allow update: if signedIn() && thisWeek() && validTotal(resource.data.total) && request.resource.data.name == resource.data.name;
+      }
+    }
+
+    // 길드 이름 신고: 넣기만 되고, 개발자만 콘솔에서 본다
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['gid', 'at']) && request.resource.data.at == request.time
+        && request.resource.data.gid is string && request.resource.data.gid.size() == 6
+        && id == request.resource.data.gid + '_' + me();
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }

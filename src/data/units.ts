@@ -80,7 +80,7 @@ export const UNITS: Record<string, UnitDef> = {
   }),
   riftchild: u({
     id: 'riftchild', name: '균열의 아이', role: '마법', rarity: 'legend', hp: 120, atk: 30, cd: 1.0, range: 3.5, block: 1,
-    trait: '만능 합체: 어떤 용사·어떤 성급 위에 떨어뜨려도 그 용사의 성급이 오른다', color: 0xb48ae0,
+    trait: '만능 합체: 1성 용사라면 누구와도 합쳐져 2성으로 만든다', color: 0xb48ae0,
   }),
   dragon: u({
     id: 'dragon', name: '용기사', role: '탱커', rarity: 'legend', hp: 420, atk: 26, cd: 1.0, range: 0.8, block: 5,
@@ -110,6 +110,14 @@ export const levelMul = (lv: number) => 1 + 0.15 * (lv - 1);
 /** 각성(중복 소환) 배율: 각성당 +15% */
 export const awakenMul = (aw: number) => 1 + 0.15 * aw;
 export const MAX_AWAKEN = 5;
-/** 강화 비용: 레벨이 오를수록 가파르게 (Lv10→11 약 1.4천, Lv20→21 약 4.3천, Lv29→30 약 7.9천) */
-export const upgradeCost = (lv: number) => Math.round((30 * Math.pow(lv, 1.65)) / 10) * 10;
+/** 강화 비용: 레벨이 오를수록 가파르게 (Lv10→11 약 950, Lv20→21 약 2.7천, Lv29→30 약 4.7천). 근거: docs/LEVEL_DESIGN.md */
+export const upgradeCost = (lv: number) => Math.round((30 * Math.pow(lv, 1.5)) / 10) * 10;
+/** Lv1 에서 lv 까지 든 골드 */
+export const spentGold = (lv: number, cost = upgradeCost) => {
+  let g = 0;
+  for (let l = 1; l < lv; l++) g += cost(l);
+  return g;
+};
+/** 0.6.6 까지의 비용. 낮아진 만큼 돌려줄 때만 쓴다 (save.ts) */
+export const oldUpgradeCost = (lv: number) => Math.round((30 * Math.pow(lv, 1.65)) / 10) * 10;
 export const MAX_LEVEL = 30;

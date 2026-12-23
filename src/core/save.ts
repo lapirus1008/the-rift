@@ -1,5 +1,5 @@
 import { Preferences } from '@capacitor/preferences';
-import { UNITS, UNIT_IDS, SPECIAL_IDS, RARITY_COPIES, MAX_AWAKEN, MAX_LEVEL } from '../data/units';
+import { UNITS, UNIT_IDS, SPECIAL_IDS, RARITY_COPIES, MAX_AWAKEN, MAX_LEVEL, upgradeCost, oldUpgradeCost, spentGold } from '../data/units';
 import { ALL_PRODUCTS } from '../data/shop';
 import type { Grant } from '../data/shop';
 import type { Rarity } from '../data/units';
@@ -8,6 +8,7 @@ import type { Rng } from './Bag';
 import { ENEMY_IDS } from '../data/enemies';
 import { ACHIEVEMENTS, CODEX_GEMS, StatId } from '../data/achievements';
 import { ENDLESS_REWARDS, ENDLESS_MAX } from '../data/stages';
+import { RAID_TRIES, raidClock, RAID_RUN_CAP } from '../data/raid';
 import { cleanFriend, cleanName, Friend, FRIEND_MAX } from './profileCode';
 
 export const BAG_SIZE = 8;
@@ -66,6 +67,21 @@ export interface SaveData {
   /** 지원군: 오늘 쓴 상대 (하루 기준) */
   supportDay: string;
   supportUsed: string[];
+  /** 강화 비용표 판. 2 = 0.7.0 에서 낮춘 비용 (예전 세이브는 차액을 골드로 돌려준다) */
+  econ: 2;
+  /** 길드 레이드 */
+  raid: RaidSave;
+}
+export interface RaidSave {
+  /** 마지막으로 도전한 날 (한국 시간 기준 날 번호) / 그날 쓴 횟수 */
+  day: number;
+  used: number;
+  /** 내 한 판 최고 피해 */
+  best: number;
+  /** 아직 서버에 못 올린 기록. base = 올리기를 시도할 때 서버에 있던 판수 (같은 기록이 두 번 더해지는 것 방지) */
+  pend?: { week: number; dmg: number; runs: number; base?: number };
+  /** 순위 보상을 받은 마지막 주 */
+  claimed: number;
 }
 
 export interface SummonLogEntry {
@@ -176,6 +192,8 @@ export function defaults(): SaveData {
     friends: [],
     supportDay: '',
     supportUsed: [],
+    econ: 2,
+    raid: { day: 0, used: 0, best: 0, claimed: 0 },
   };
 }
 
@@ -267,6 +285,15 @@ export function sanitize(raw: Record<string, unknown>): SaveData {
   d.friends = arr(raw.friends).map(cleanFriend).filter((f): f is Friend => !!f && !seen.has(f.code) && !!seen.add(f.code)).slice(0, FRIEND_MAX);
   d.supportDay = str(raw.supportDay, 16);
   d.supportUsed = arr(raw.supportUsed).filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 16)).slice(0, 10);
+  if (raw.econ !== 2) for (const id of UNIT_IDS) d.gold = Math.min(MAX_CURRENCY, d.gold + spentGold(d.levels[id], oldUpgradeCost) - spentGold(d.levels[id]));
+  const rd = rec(raw.raid);
+  d.raid = { day: num(rd.day, 0, 1e6, 0), used: num(rd.used, 0, RAID_TRIES, 0), best: num(rd.best, 0, RAID_RUN_CAP, 0), claimed: num(rd.claimed, 0, 1e6, 0) };
+  const pd = rec(rd.pend);
+  const runs = num(pd.runs, 0, RAID_TRIES * 7, 0);
+  if (runs) {
+    d.raid.pend = { week: num(pd.week, 0, 1e6, 0), dmg: num(pd.dmg, 0, runs * RAID_RUN_CAP, 0), runs };
+    if (pd.base !== undefined) d.raid.pend.base = num(pd.base, 0, 100, 0);
+  }
   return d;
 }
 
@@ -624,6 +651,72 @@ export function recordEndless(s: SaveData, waves: number): { best: boolean; gems
     }
   s.gems += gems;
   return { best, gems };
+}
+
+// ── 강화 ────────────────────────────────────────────────
+/** 가진 골드로 이 용사를 몇 레벨까지 올릴 수 있는지와 드는 골드 */
+export function upgradePlan(s: SaveData, id: string, max = MAX_LEVEL): { to: number; cost: number } {
+  let to = s.levels[id] ?? 1;
+  let cost = 0;
+  while (to < max && cost + upgradeCost(to) <= s.gold) cost += upgradeCost(to++);
+  return { to, cost };
+}
+/** to 레벨까지 강화. 골드가 모자라거나 없는 용사면 false */
+export function upgradeTo(s: SaveData, id: string, to: number): boolean {
+  const lv = s.levels[id] ?? 1;
+  const cost = spentGold(to) - spentGold(lv);
+  if (!isUnlocked(s, id) || to <= lv || to > MAX_LEVEL || s.gold < cost) return false;
+  s.gold -= cost;
+  s.levels[id] = to;
+  persist();
+  return true;
+}
+/** 가방 용사를 낮은 레벨부터 고르게 강화. 올린 레벨 수 */
+export function upgradeBag(s: SaveData): number {
+  let n = 0;
+  for (;;) {
+    const id = [...new Set(s.bag)].sort((a, b) => s.levels[a] - s.levels[b])[0];
+    if (!id || s.levels[id] >= MAX_LEVEL || s.gold < upgradeCost(s.levels[id])) break;
+    s.gold -= upgradeCost(s.levels[id]);
+    s.levels[id]++;
+    n++;
+  }
+  if (n) persist();
+  return n;
+}
+/** 강화 되돌리기: Lv1 로 돌리고 든 골드를 모두 돌려받는다 (새로 얻은 용사로 갈아타기 쉽게). 받은 골드 */
+export function resetHero(s: SaveData, id: string): number {
+  const back = spentGold(s.levels[id] ?? 1);
+  if (!back) return 0;
+  s.gold = Math.min(MAX_CURRENCY, s.gold + back);
+  s.levels[id] = 1;
+  persist();
+  return back;
+}
+/** 지금 강화할 수 있는 가방 용사 수 (알림 표시용) */
+export const upgradable = (s: SaveData) => [...new Set(s.bag)].filter((id) => s.levels[id] < MAX_LEVEL && s.gold >= upgradeCost(s.levels[id])).length;
+
+// ── 길드 레이드 ──────────────────────────────────────────
+export function raidLeft(s: SaveData): number {
+  const { day } = raidClock(nowMs(s));
+  return s.raid.day === day ? Math.max(0, RAID_TRIES - s.raid.used) : RAID_TRIES;
+}
+/** 도전 1번 사용 (출격할 때) */
+export function useRaid(s: SaveData): boolean {
+  if (!raidLeft(s)) return false;
+  const { day } = raidClock(nowMs(s));
+  if (s.raid.day !== day) s.raid = { ...s.raid, day, used: 0 };
+  s.raid.used++;
+  persist();
+  return true;
+}
+/** 끝난 판을 "올릴 기록"에 쌓는다 (저장은 호출한 쪽). 지난주에 못 올린 기록은 버린다 */
+export function addRaidRun(s: SaveData, dmg: number) {
+  const { week } = raidClock(nowMs(s));
+  const d = Math.min(RAID_RUN_CAP, Math.max(0, Math.floor(dmg)));
+  s.raid.best = Math.max(s.raid.best, d);
+  const p = s.raid.pend;
+  s.raid.pend = p && p.week === week ? { week, dmg: p.dmg + d, runs: p.runs + 1, base: p.base } : { week, dmg: d, runs: 1 };
 }
 
 // ── 지원군 ───────────────────────────────────────────────
