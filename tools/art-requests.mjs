@@ -27,7 +27,7 @@ const four = (who, facing, poses) =>
   `Create a set of 4 separate pictures of the same single character from the reference image, ${who}, with a different pose in each picture. ${poses.map((p, i) => `Picture ${i + 1}: ${p}.`).join(' ')} ${NOGRID}. ${facing}. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. ${STYLE}. ${FRAME}, no flying projectiles, no motion lines.`;
 /** 한 번에 4장: 같은 장소를 입구 → 보스 방 순서로 */
 const places = (floor, edges, light, spots) =>
-  `Create a set of 4 separate pictures of the same place, going deeper in each picture. ${spots.map((p, i) => `Picture ${i + 1}: ${p}.`).join(' ')} ${NOGRID}. Every picture is an empty battlefield floor for a vertical mobile game, seen from high above, 9:16. ${floor}, bright, soft and slightly desaturated like daylight, even and low contrast, a wide plain path through the whole center and lower half. ${edges} only along the left and right borders. A glowing rift crack in the sky across the very top edge. ${light}. Same camera angle and same path position in all 4 pictures. Detailed pixel art with crisp square pixels, easy on the eyes. Deserted scenery only, no characters, no text.`;
+  `Create a set of 4 separate pictures of the same place, going deeper in each picture. ${spots.map((p, i) => `Picture ${i + 1}: ${p}.`).join(' ')} ${NOGRID}. Every picture is an empty battlefield floor for a vertical mobile game, seen from high above, 9:16. ${floor}, bright, soft and slightly desaturated like daylight, even and low contrast, a wide plain path through the whole center and lower half. ${edges} only along the left and right borders. A glowing rift crack in the sky across the very top edge. ${light}. The camera looks almost straight down: floor covers the picture from the bottom edge up to the top 10 percent, no horizon, no vanishing point, nothing standing in the middle. Same camera angle and same path position in all 4 pictures. Detailed pixel art with crisp square pixels, easy on the eyes. Deserted scenery only, no characters, no text.`;
 const splash = (who) =>
   `One single character, alone in the picture: ${who}. Vertical 9:16 pixel art splash illustration, dynamic heroic pose, face clearly visible in the upper half, dramatic rim light, golden particles, dark purple rift background, highly detailed crisp pixel art, no text, no frame.`;
 
@@ -128,20 +128,29 @@ const ITEMS = [
   ].map(([id, n, who, ready, end]) => ({ g: '용사 추가 동작', n: `${n} 추가`, ref: id, p: four(who, R, [ready, end, 'flinching backward from a hit, eyes shut', 'cheering in victory with one arm raised high, smiling']), cmd: `sprite ${id}_<atk0|atk|hurt|win> --px <원본px/게임px> --cx <몸 중심 x>` })),
 ].map((it, i) => ({ ...it, no: i + 2, ratio: /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
 
+/** 4장 중 한 장만 빠진 번호 → 그 한 장만 부탁한다 (나온 4장 중 고른다) */
+const ONE = {
+  43: { p: ground('Pale grey-green marble tiles, bright like soft daylight', 'Old stone coffins and lit candles', 'Soft pale green light').replace('calm, dark, even', 'calm, bright, even').replace('dark sky', 'pale sky'), what: '돌 관이 있는 방', cmd: 'bg ch2_2' },
+  63: { p: attack('the green hooded archer', 'bow arm stretched forward right after releasing the arrow, the bowstring straight, no arrow anywhere, the other hand open beside the cheek', R), what: '화살을 쏜 직후', cmd: 'sprite archer_atk3 --px <원본px/게임px> --cx <몸 중심 x>' },
+  66: { p: attack('the white bearded wizard in the purple robe', 'leaning back with his staff pulled back behind his shoulder, the cyan orb starting to glow, about to cast', R), what: '지팡이를 뒤로 당긴 준비', cmd: 'sprite mage_atk0 --px <원본px/게임px> --cx <몸 중심 x>' },
+};
+for (const i of ITEMS) if (ONE[i.no]) Object.assign(i, { g: '한 장만 더', n: `${i.n.replace(' 추가', '')}: ${ONE[i.no].what}`, p: ONE[i.no].p, cmd: ONE[i.no].cmd });
+
 /** 아직 못 받은 번호. 나머지는 게임에 넣었다 (요청서에서 뺀다) */
 /** 이미 받은 번호 */
-const DONE = [42, 50, 51, 52, 53, 54, 55, 56, 57, 58, 62, 67, 68, 69, 70, 71, 72, 73, 74, 75];
+const DONE = [42, 50, 51, 52, 53, 54, 55, 56, 57, 58, 62, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 75];
 const LEFT = Array.from({ length: 34 }, (_, i) => 42 + i).filter((n) => !DONE.includes(n));
 /** 요청서에 보여 줄 순서 (급한 것부터) */
-const ORDER = ['보스 추가 동작', '몬스터 걷기와 피격', '밝은 전장 배경', '용사 추가 동작'];
+const ORDER = ['보스 추가 동작', '몬스터 걷기와 피격', '한 장만 더', '밝은 전장 배경'];
 const TODO = ITEMS.filter((i) => LEFT.includes(i.no)).sort((a, b) => ORDER.indexOf(a.g) - ORDER.indexOf(b.g) || a.no - b.no);
 const groups = [...new Set(TODO.map((i) => i.g))].map((g) => ({ g, list: TODO.filter((i) => i.g === g) }));
 const NOTE = {
+  '한 장만 더': '4장 중 한 장만 빠진 번호입니다. 이 프롬프트는 **같은 자세가 4장** 나옵니다. 가장 마음에 드는 한 장만 올려 주세요.',
   '보스 움직임': '내려치기·피격·쓰러짐 그림이 생기면 보스전이 가장 크게 달라집니다. 가장 먼저 부탁드려요.',
   '보스 추가 동작': '39~41번으로 공격·피격·쓰러짐은 생겼지만, 걸을 때 그림 한 장이 미끄러지듯 움직이고 공격이 두 장이라 뚝 끊겨 보입니다. **걷기 두 장과 공격 사이를 잇는 장면**을 부탁드려요. 심연의 눈은 눈을 질끈 감은 그림이 두 눈으로 나와서 다시 부탁드립니다.',
   '용사 추가 동작': '가장 나중에 주셔도 됩니다. 지금은 공격 자세가 한 장뿐이라(기사만 두 장), **준비 → 끝 동작, 맞는 자세, 승리 자세**가 있으면 훨씬 부드러워집니다. 자주 쓰는 용사부터 주세요.',
-  '밝은 전장 배경': '참고 이미지를 붙이지 마세요. 지금은 어두운 그림을 억지로 밝힌 상태입니다. 4장을 **1~3 / 4~6 / 7~9 / 보스 스테이지**에 나눠 넣어, 같은 챕터 안에서도 풍경이 바뀌게 합니다.',
-  '몬스터 걷기와 피격': '지금은 그림 한 장을 흔들어 걷는 것처럼 보이게 합니다. 자주 나오는 **슬라임·고블린·오크**부터 주셔도 됩니다.',
+  '밝은 전장 배경': '참고 이미지를 붙이지 마세요. 1·2챕터는 새 그림이 들어갔고, 나머지는 어두운 그림을 억지로 밝힌 상태입니다. **3챕터부터 순서대로** 주시면 좋습니다. 4장을 **1~3 / 4~6 / 7~9 / 보스 스테이지**에 나눠 넣어, 같은 챕터 안에서도 풍경이 바뀌게 합니다.',
+  '몬스터 걷기와 피격': '지금은 그림 한 장을 흔들어 걷는 것처럼 보이게 합니다. 이제 **슬라임**만 남았습니다. 1스테이지부터 나오는 몬스터라 효과가 큽니다.',
   '보스': '지금은 기존 그림을 바꿔 만든 임시 그림이라 가장 먼저 필요합니다.',
   '배경': '참고 이미지를 붙이지 마세요. 지금은 코드로 그린 임시 배경입니다.',
   '용사 공격 자세': '한 장씩 들어오는 대로 그 용사만 먼저 움직임이 좋아집니다. 자주 쓰는 용사부터 주셔도 됩니다.',
@@ -156,12 +165,12 @@ const RULES = [
   '다시 뽑을 그림: 두 명 이상 나옴 / 몸이나 무기가 잘림 / 흰 배경이 아님(캐릭터만) / 4장의 갑옷·색이 서로 다른 캐릭터처럼 보임 / 배경 한가운데에 물건이나 캐릭터가 있음',
 ];
 
-const range = (l) => (l.length > 1 ? `${l[0].no}~${l.at(-1).no}` : `${l[0].no}`);
+const range = (l) => (l.length > 1 && l.at(-1).no - l[0].no === l.length - 1 ? `${l[0].no}~${l.at(-1).no}` : l.map((i) => i.no).join(', '));
 let md = `<!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.8.1)
+# 이미지 요청서 (v0.8.2)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
-1~41번은 끝났고, 42번부터가 남은 요청입니다. 없어도 게임은 정상으로 돌아갑니다.
+1~41번은 끝났고, 아래가 남은 요청의 전부입니다. 없어도 게임은 정상으로 돌아갑니다.
 
 ## 만드는 법
 
@@ -172,6 +181,7 @@ ${RULES.map((r) => `- ${r}`).join('\n')}
 | 번호 | 내용 | 만드는 횟수 (한 번에 4장) |
 |---|---|---|
 | 1~41 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
+| ${DONE.join(', ')} | 용사·몬스터 추가 동작, 균열 입구 배경 | 완료 |
 ${groups.map(({ g, list }) => `| ${range(list)} | ${g} | ${list.length} |`).join('\n')}
 
 `;

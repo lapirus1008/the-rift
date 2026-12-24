@@ -48,7 +48,7 @@ export function openProfile(scene: Phaser.Scene, onClose: () => void) {
     ['만난 몬스터', `${ENEMY_IDS.filter((id) => s.kills[id]).length} / ${ENEMY_IDS.length}`],
     ['처치한 몬스터', `${s.stats.kills.toLocaleString()}`],
     ['합체 횟수', `${s.stats.merges.toLocaleString()}`],
-    ['4성 완성', `${s.stats.star4.toLocaleString()}`],
+    ['3성 완성', `${s.stats.star4.toLocaleString()}`],
   ];
   rows.forEach(([k, v], i) => {
     const x = i % 2 ? cx + 152 : cx - 152;

@@ -80,7 +80,7 @@ export const UNITS: Record<string, UnitDef> = {
   }),
   riftchild: u({
     id: 'riftchild', name: '균열의 아이', role: '마법', rarity: 'legend', hp: 120, atk: 30, cd: 1.0, range: 3.5, block: 2,
-    trait: '만능 합체: 1성 용사라면 누구와도 합쳐져 2성으로 만든다', color: 0xb48ae0,
+    trait: '0성 용사 누구와도 합쳐져 1성으로! 1성 위에는 함께 서고, 균열의 아이끼리도 합체', color: 0xb48ae0,
   }),
   dragon: u({
     id: 'dragon', name: '용기사', role: '탱커', rarity: 'legend', hp: 420, atk: 26, cd: 1.0, range: 0.8, block: 10,
@@ -105,6 +105,8 @@ export const RARITY_COPIES: Record<Rarity, number> = { common: 3, rare: 2, epic:
 export const starMul = (star: number) => [1, 1, 1.9, 4, 10][star] ?? 1;
 /** 성급 표시: ★1은 별 없음, ★2부터 별 1개씩 (★4 = 별 3개) */
 export const starMarks = (star: number) => '★'.repeat(Math.max(0, star - 1));
+/** 화면에 쓰는 성급 이름 = 보이는 별 개수 (내부 1 → 0성, 내부 4 → 3성) */
+export const starName = (star: number) => `${star - 1}성`;
 /** 강화 레벨 배율: Lv당 +15% (Lv10 = 2.35배, Lv20 = 3.85배, Lv30 = 5.35배) */
 export const levelMul = (lv: number) => 1 + 0.15 * (lv - 1);
 /** 각성(중복 소환) 배율: 각성당 +15% */

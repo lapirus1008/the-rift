@@ -18,7 +18,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'kills', name: '몬스터 사냥꾼', desc: '몬스터 {n}마리 처치', goals: [100, 1000, 5000, 20000, 50000], gems: G5 },
   { id: 'bosses', name: '거인 사냥꾼', desc: '보스 {n}마리 처치', goals: [1, 5, 20, 50, 100], gems: G5 },
   { id: 'merges', name: '합체 장인', desc: '용사 {n}번 합체', goals: [30, 200, 1000, 3000, 8000], gems: G5 },
-  { id: 'star4', name: '전설의 4성', desc: '4성 용사 {n}번 완성', goals: [1, 5, 20, 60, 150], gems: G5 },
+  { id: 'star4', name: '전설의 3성', desc: '3성 용사 {n}번 완성', goals: [1, 5, 20, 60, 150], gems: G5 },
   { id: 'skills', name: '스킬 달인', desc: '스킬 {n}번 사용', goals: [30, 300, 1200, 3000, 9000], gems: G5 },
   { id: 'heroes', name: '용사단장', desc: '용사 {n}종 모으기', goals: [8, 9, 11, 13, 14], gems: G5 },
   { id: 'supports', name: '든든한 동료', desc: '지원군과 {n}번 함께 싸우기', goals: [1, 10, 30, 100, 300], gems: G5 },

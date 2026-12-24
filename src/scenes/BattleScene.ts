@@ -4,7 +4,7 @@ import { Board, Stackable } from '../core/Board';
 import { load, persist, awakenOf, clearedStage, addMission, addStat, recordEndless, useSupport, useRaid, addRaidRun, raidLeft, upgradable } from '../core/save';
 import { bagPower } from '../core/power';
 import { Support, supportName, publish } from '../core/friends';
-import { UNITS, UnitDef, starMul, starMarks, levelMul, awakenMul, RARITY_COLOR } from '../data/units';
+import { UNITS, UnitDef, starMul, starMarks, starName, levelMul, awakenMul, RARITY_COLOR } from '../data/units';
 import { flushRaid } from '../core/guild';
 import { RAID_TIME, RAID_UNLOCK, raidStage } from '../data/raid';
 import { ENEMIES, EnemyDef, SHIELD_BLOCK, RAID_BOSS, HORDE, horde } from '../data/enemies';
@@ -1038,7 +1038,7 @@ export class BattleScene extends Phaser.Scene {
     const top = this.board.top(this.hoverCol);
     const wild = r.kind === 'merge' && top!.defId !== this.current;
     this.ghostLabel
-      .setText(wild ? `만능 합체! ${top!.star + 1}성` : `합체! ${top ? top.star + 1 : 2}성`)
+      .setText(`${wild ? '만능 합체' : '합체'}! ${starName((top?.star ?? 1) + 1)}`)
       .setPosition(x, cellY(r.row) - 62)
       .setColor(hex(wild ? RARITY_COLOR.legend : C.gold))
       .setVisible(r.kind === 'merge');
@@ -1262,7 +1262,7 @@ export class BattleScene extends Phaser.Scene {
       const sp = this.add.image(x, y, 'orb').setTint(col).setScale(0.9).setDepth(461).setBlendMode(Phaser.BlendModes.ADD);
       this.tweens.add({ targets: sp, x: x + Math.cos(a) * 90, y: y + Math.sin(a) * 90, scale: 0.1, alpha: 0, duration: 480, ease: 'Quad.out', onComplete: () => sp.destroy() });
     }
-    const label = txt(this, x, y - 40, max ? `${u.def.name} 4성 완성!!` : `★${star} ${u.def.name}!`, max ? 30 : 24, col, true).setDepth(700).setScale(0.3);
+    const label = txt(this, x, y - 40, max ? `${u.def.name} ${starName(star)} 완성!!` : `${starMarks(star)} ${u.def.name}!`, max ? 30 : 24, col, true).setDepth(700).setScale(0.3);
     this.tweens.add({ targets: label, scale: 1, duration: 200, ease: 'Back.out' });
     this.tweens.add({ targets: label, y: y - 100, alpha: 0, delay: 520, duration: 420, onComplete: () => label.destroy() });
     this.cameras.main.shake(120, star >= 3 ? 0.008 : 0.004);

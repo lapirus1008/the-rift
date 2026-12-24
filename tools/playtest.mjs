@@ -895,7 +895,7 @@ async function run(browser, part) {
     g.scene.start('Battle', { stageId: 3 });
   });
   for (let i = 0; i < 40 && (await ev(() => window.__pt.battle()?.phase)) !== 'place'; i++) await sleep(250);
-  const POSE_H = ['knight', 'archer', 'spear', 'mage', 'guard', 'twin', 'dragon', 'bomber', 'riftchild', 'bard', 'frost', 'sniper', 'oracle'];
+  const POSE_H = ['knight', 'archer', 'spear', 'mage', 'priest', 'guard', 'twin', 'dragon', 'bomber', 'riftchild', 'bard', 'frost', 'sniper', 'oracle'];
   const POSE_E = ['slime', 'goblin', 'skeleton', 'orc', 'golem', 'bat', 'shielder', 'shaman', 'splitter', 'slimelet', 'boneking', 'voideye'];
   await ev(([hs, es]) => {
     const b = window.__pt.battle();
@@ -938,12 +938,15 @@ async function run(browser, part) {
     return [...hs.flatMap((id) => ['atk0', 'atk3', 'hurt', 'win'].map((p) => `${id}_${p}`)), ...es.flatMap((id) => ['atk0', 'atk1', 'atk3', 'hurt', 'walk1', 'walk2'].map((p) => `${id}_${p}`))].filter(has);
   }, [POSE_H, POSE_E]);
   let left = want;
-  for (let i = 0; i < 100 && left.length; i++) {
+  let winAt = -1;
+  const t0 = Date.now();
+  for (let i = 0; i < 280 && left.length; i++) {
+    if (winAt < 0 && left.every((k) => k.endsWith('_win'))) winAt = Date.now() - t0;
     left = await ev((w) => {
       const b = window.__pt.battle();
       const rest = w.filter((k) => !window.__seen[k]);
       // 빠르게 공격하는 용사는 틈이 없으므로 잠깐 공격을 쉬게 한 뒤 때린다 (철벽 가드·기사의 피해 감소를 넘게)
-      for (const u of b.units) if (rest.includes(`${u.def.id}_hurt`)) (u.cd = Math.max(u.cd, 1)), b.damageUnit(u, u.maxHp * 0.15);
+      for (const u of b.units) if (rest.includes(`${u.def.id}_hurt`)) (u.cd = Math.max(u.cd, 1)), (u.hp = u.maxHp), b.damageUnit(u, u.maxHp * 0.15);
       // 박쥐는 성벽을 치면 사라지므로 다시 부른다
       if (rest.some((k) => k.startsWith('bat_')) && !b.enemies.some((e) => !e.dead && e.def.id === 'bat')) {
         b.spawnEnemy('bat', 360, 200);
@@ -960,7 +963,7 @@ async function run(browser, part) {
     await sleep(250);
   }
   if (left.length) fail(`추가 동작이 화면에 안 나옴: ${left.join(', ')}`);
-  else ok(`추가 동작 ${want.length}종이 모두 나옴`);
+  else ok(`추가 동작 ${want.length}종이 모두 나옴 (피격·걷기까지 ${Math.round(winAt / 1000)}초, 승리까지 ${Math.round((Date.now() - t0) / 1000)}초)`);
   await shot('추가동작');
   const stand = await ev(() => {
     const b = window.__pt.battle();
@@ -1070,6 +1073,41 @@ async function run(browser, part) {
     await shot(`배경_${id}`);
   }
   ok(`구간별 배경 ${bgParts.length}장 확인`);
+  // 균열의 아이: 별 없는 용사와만 합체, 별 붙은 다른 용사 위에는 함께 서고, 자기끼리 1성 → 2성 (열을 실제로 눌러서)
+  await ev(() => {
+    const g = window.game;
+    g.scene.getScenes(true).forEach((s) => g.scene.stop(s.scene.key));
+    g.scene.start('Battle', { stageId: 3 });
+  });
+  const canDrop = async () => {
+    for (let i = 0; i < 80; i++) {
+      if (await ev(() => { const b = window.__pt.battle(); return !!b && b.phase === 'place' && !b.autoDropPending && !b.mergeBusy && !!b.current; })) return;
+      await sleep(100);
+    }
+    fail('균열의 아이 검사: 배치할 수 있는 상태가 되지 않음');
+  };
+  await canDrop();
+  const rc = await ev(() => {
+    const b = window.__pt.battle();
+    b.drawsLeft = 30;
+    return b.board.columns.findIndex((c) => !c.length);
+  });
+  const steps = [
+    ['knight', 'knight0'], ['riftchild', 'knight1'], ['riftchild', 'knight1 riftchild0'], ['riftchild', 'knight1 riftchild1'],
+    ['riftchild', 'knight1 riftchild1 riftchild0'], ['riftchild', 'knight1 riftchild2'],
+  ];
+  let riftOk = true;
+  for (const [id, wantCol] of steps) {
+    await canDrop();
+    await ev((k) => { const b = window.__pt.battle(); b.placeTimer = 99; b.current = k; b.refreshPlaceUi(); }, id);
+    await tapAt(colX(rc), 800);
+    await sleep(150);
+    await canDrop();
+    const col = await ev((c) => window.__pt.battle().board.columns[c].map((u) => u.defId + u.starTxt.text.replace(/[^★]/g, '').length).join(' '), rc);
+    if (col !== wantCol) (riftOk = false), fail(`균열의 아이 합체: ${id} 를 놓은 뒤 [${col}] (기대: [${wantCol}])`);
+  }
+  if (riftOk) ok('균열의 아이: 0성과만 합체 · 다른 1성과 함께 섬 · 자기끼리 2성까지');
+  await shot('균열의아이_합체');
   await ev(() => {
     const g = window.game;
     g.scene.getScenes(true).forEach((s) => g.scene.stop(s.scene.key));

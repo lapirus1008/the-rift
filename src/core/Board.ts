@@ -8,7 +8,7 @@ export interface Stackable {
   star: number;
 }
 
-/** ★1~★4. 같은 용사 + 같은 ★끼리만 합체 (★4 = 같은 용사 8명) */
+/** 내부 값 1~4 (화면에는 별 0~3개 = 0성~3성). 같은 용사 + 같은 ★끼리만 합체 (★4 = 같은 용사 8명) */
 export const MAX_STAR = 4;
 
 export type DropResult =
@@ -35,7 +35,8 @@ export class Board<T extends Stackable> {
   preview(col: number, defId: string): DropResult {
     const t = this.top(col);
     // 같은 용사(★1)를 맨 위의 같은 용사 ★1 위에 떨어뜨리면 합체(★+1).
-    // 만능 용사도 자신과 같은 성급(★1) 위에서만 합체 → 용사 1명 몫 (★3 위에서 4명 몫을 하던 것 방지)
+    // 만능 용사도 자신과 같은 성급(★1) 위에서만 합체 → 용사 1명 몫 (★3 위에서 4명 몫을 하던 것 방지).
+    // 별이 붙은 다른 용사 위에는 그냥 쌓여 함께 서고, 만능 용사끼리는 보통 용사처럼 성급이 오른다
     const wild = this.wildcards.has(defId);
     if (t && t.star === 1 && (wild || t.defId === defId)) {
       return { kind: 'merge', col, row: this.columns[col].length - 1 };

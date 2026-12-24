@@ -119,6 +119,19 @@ describe('만능 합체 (균열의 아이)', () => {
     b.drop(0, 'rift', mk('rift')); // 위 ★1 → ★2 → 아래 ★2와 연쇄 → ★3
     expect(b.columns[0].map((u) => u.star)).toEqual([3]);
   });
+  it('균열의 아이끼리 합쳐져 화면 기준 1성 → 2성 → 3성까지 오른다 (다른 1성 용사 위에서도)', () => {
+    const b = new Board<U>(1, 4);
+    b.wildcards.add('rift');
+    b.drop(0, 'knight', mk('knight'));
+    b.drop(0, 'knight', mk('knight'));
+    const seen: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      b.drop(0, 'rift', mk('rift'));
+      seen.push(Math.max(...b.columns[0].filter((u) => u.defId === 'rift').map((u) => u.star)));
+    }
+    expect(seen).toEqual([1, 2, 2, 3, 3, 3, 3, 4]);
+    expect(b.columns[0].map((u) => [u.defId, u.star])).toEqual([['knight', 2], ['rift', 4]]);
+  });
   it('빈 열에는 그냥 놓인다', () => {
     const b = new Board<U>(1, 4);
     b.wildcards.add('rift');
