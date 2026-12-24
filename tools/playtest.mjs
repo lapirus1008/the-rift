@@ -1026,7 +1026,7 @@ async function run(browser, part) {
         await tapAt(98, 1172);
       }
       // 자세를 다 봤으면 시간을 끝까지 돌려, 시간 종료 때 무릎 꿇는 장면까지 확인
-      if (['_atk0', '_atk', '_atk2', '_hurt'].every((k) => poses.has(k)) && r.wall > 0) await ev(() => ((b) => (b.raidT = Math.max(b.raidT, 88)))(window.__pt.battle()));
+      if (['_walk1', '_walk2', '_atk0', '_atk1', '_atk', '_atk20', '_atk2', '_hurt'].every((k) => poses.has(k)) && r.wall > 0) await ev(() => ((b) => (b.raidT = Math.max(b.raidT, 88)))(window.__pt.battle()));
       if (r.n && st.wave !== 2) fail(`레이드 보스가 ${st.wave + 1}웨이브에 나옴`);
       if (r.n && !boss++) await shot('레이드_보스_등장');
       if (boss === 25) (boss++, await shot('레이드_보스전'));
@@ -1045,7 +1045,7 @@ async function run(browser, part) {
   else if (rs.s.raid?.pend || rs.s.raid?.used) fail('레이드 연습이 도전 횟수나 기록을 씀');
   else ok(`길드 레이드 연습: 피해 ${Math.round(rs.d)}, ${Math.round(rs.t)}초`);
   Object.keys(await ev(() => window.__raid ?? {})).forEach((k) => poses.add(k));
-  const noPose = ['_atk0', '_atk', '_atk2', '_hurt', ...(rs.t >= 88 ? ['_down'] : [])].filter((k) => !poses.has(k));
+  const noPose = ['_walk1', '_walk2', '_atk0', '_atk1', '_atk', '_atk20', '_atk2', '_hurt', ...(rs.t >= 88 ? ['_down'] : [])].filter((k) => !poses.has(k));
   if (noPose.length) fail(`레이드 보스 자세가 안 나옴: ${noPose}`);
   else ok(`레이드 보스 자세: ${[...poses].join(' ')}`);
   await tap('길드');

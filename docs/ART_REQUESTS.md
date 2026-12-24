@@ -17,67 +17,9 @@
 | 번호 | 내용 | 만드는 횟수 (한 번에 4장) |
 |---|---|---|
 | 1~41 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
-| 42, 50, 51, 52, 53, 54, 55, 56, 57, 58, 62, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 75 | 용사·몬스터 추가 동작, 균열 입구 배경 | 완료 |
-| 59~61 | 보스 추가 동작 | 3 |
-| 49 | 몬스터 걷기와 피격 | 1 |
+| 42, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 75 | 용사·몬스터·보스 추가 동작, 균열 입구 배경 | 완료 |
 | 43, 63, 66 | 한 장만 더 | 3 |
 | 44~48 | 밝은 전장 배경 | 5 |
-
----
-
-# 보스 추가 동작
-
-39~41번으로 공격·피격·쓰러짐은 생겼지만, 걸을 때 그림 한 장이 미끄러지듯 움직이고 공격이 두 장이라 뚝 끊겨 보입니다. **걷기 두 장과 공격 사이를 잇는 장면**을 부탁드려요. 심연의 눈은 눈을 질끈 감은 그림이 두 눈으로 나와서 다시 부탁드립니다.
-
-## 59. 균열의 군주 추가
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/riftlord.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the horned rift overlord in black and crimson armor, with a different pose in each picture. Picture 1: walking toward the viewer, left foot stepping forward, right arm swinging. Picture 2: walking toward the viewer, right foot stepping forward, left arm swinging. Picture 3: both fists halfway down in front of his chest in the middle of a downward smash, body leaning forward. Picture 4: one arm pulled far back to the side with open claws, about to swipe. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Facing the viewer. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> riftlord_<atk1|atk20|hurt|walk1|walk2> --size 128 --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 60. 해골왕 추가
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/boneking.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the undead skeleton king with the golden crown, with a different pose in each picture. Picture 1: walking toward the viewer, left foot stepping forward, the greatsword resting on his shoulder. Picture 2: walking toward the viewer, right foot stepping forward, the greatsword resting on his shoulder. Picture 3: swinging the greatsword down in front of him with both hands, the blade halfway down, cape flying up. Picture 4: deep lunge at the end of the strike, the blade held low and pointing forward, cape flying behind. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Facing the viewer. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> boneking_<atk1|atk20|hurt|walk1|walk2> --size 128 --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 61. 심연의 눈 추가
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/voideye.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the floating abyss eye, a cyclops with exactly one single giant eye and purple tentacles, with a different pose in each picture. Picture 1: floating, all tentacles swaying to the left, the eye open. Picture 2: floating, all tentacles swaying to the right, the eye open. Picture 3: the one single eye fully closed by one big eyelid, one closed eyelid line in the middle, wincing in pain, tentacles curled. Picture 4: the one single eye wide open with a tiny narrow pupil, blazing bright orange, body leaning forward as if firing. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Facing the viewer. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> voideye_<atk1|atk20|hurt|walk1|walk2> --size 128 --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
----
-
-# 몬스터 걷기와 피격
-
-지금은 그림 한 장을 흔들어 걷는 것처럼 보이게 합니다. 이제 **슬라임**만 남았습니다. 1스테이지부터 나오는 몬스터라 효과가 큽니다.
-
-## 49. 균열 슬라임
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/slime.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the green slime with the purple crystal, with a different pose in each picture. Picture 1: squashed flat before a hop. Picture 2: stretched tall in the middle of a hop. Picture 3: dented by a hit, eyes shut. Picture 4: melted into a flat puddle, dizzy. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Facing the viewer. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> slime_<atk|atk2|hurt|down|walk1|walk2> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
 
 ---
 
