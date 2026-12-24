@@ -1682,7 +1682,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * 공격 자세 그림이 있으면 잠깐 바꿔 보여 준다: <id>_atk0(힘 모으기) → <id>_atk1(중간) → <id>_atk(휘두르기) → 기본.
+   * 공격 자세 그림이 있으면 잠깐 바꿔 보여 준다: <id>_atk0(힘 모으기) → <id>_atk1(중간) → <id>_atk(휘두르기) → <id>_atk3(끝 동작) → 기본.
    * <id>_atk20 → <id>_atk2 가 있으면 번갈아 쓴다. atk 말고는 없어도 된다. 자세 그림은 모두 기본 그림과 도트 크기가 같고 캔버스만 넓다
    * → 배율을 건드리지 않아야 몸 크기가 그대로다
    */
@@ -1692,13 +1692,28 @@ export class BattleScene extends Phaser.Scene {
     img.setData('swing', n);
     if (n % 2 === 0 && this.textures.exists(texKey(`${id}_atk2`))) return this.playPose(img, id, [['atk20', 200], ['atk2', 320]]);
     // 보스는 팔을 크게 들어 올리는 게 보이도록 조금 더 머문다
-    this.playPose(img, id, [['atk0', ENEMIES[id]?.boss ? 240 : 80], ['atk1', 70], ['atk', 220]]);
+    this.playPose(img, id, [['atk0', ENEMIES[id]?.boss ? 240 : 80], ['atk1', 70], ['atk', this.textures.exists(texKey(`${id}_atk3`)) ? 130 : 220], ['atk3', 170]]);
   }
 
   /** 세게 맞으면 움찔한다. 공격하는 중에는 끊지 않는다 */
-  private flinch(e: EnemyRt) {
-    if (e.dead || e.img.getData('busy') || !this.textures.exists(texKey(`${e.def.id}_hurt`))) return;
-    this.playPose(e.img, e.def.id, [['hurt', e.def.boss ? 380 : 180]]);
+  private flinch(e: EnemyRt | UnitRt) {
+    if (e.dead || !e.img.active || e.img.getData('busy') || !this.textures.exists(texKey(`${e.def.id}_hurt`))) return;
+    this.playPose(e.img, e.def.id, [['hurt', 'boss' in e.def && e.def.boss ? 380 : 180]]);
+  }
+
+  /** 웨이브를 막아 내면 살아남은 용사들이 환호한다 */
+  private cheer() {
+    for (const u of this.units) if (!u.dead && u.img.active && this.textures.exists(texKey(`${u.def.id}_win`))) this.playPose(u.img, u.def.id, [['win', 1200]]);
+  }
+
+  /** 승리 결과 창 위에 이번 판에서 성급이 높은 용사 셋을 세운다 */
+  private winners(depth: number) {
+    const ids = [...new Set([...this.units].filter((u) => !u.dead).sort((a, b) => b.star - a.star).map((u) => u.def.id))].filter((id) => this.textures.exists(texKey(`${id}_win`))).slice(0, 3);
+    ids.forEach((id, i) => {
+      // 자세 그림의 발끝은 캔버스 5/6 높이 → 창 윗변에 선다
+      const img = this.add.image(W / 2 + (i - (ids.length - 1) / 2) * 170, 356, texKey(`${id}_win`)).setOrigin(0.5, 5 / 6).setScale(2).setDepth(depth);
+      this.tweens.add({ targets: img, y: 332, yoyo: true, repeat: -1, duration: 260, delay: i * 120, repeatDelay: 420, ease: 'Quad.out' });
+    });
   }
 
   /** 자세 그림을 차례로 보여 주고 기본으로 돌아온다 (없는 그림은 건너뛴다) */
@@ -1811,8 +1826,10 @@ export class BattleScene extends Phaser.Scene {
       // 걷기 그림이 있으면 발걸음에 맞춰 번갈아 보여 준다
       if (!e.img.getData('busy') && this.textures.exists(texKey(`${e.def.id}_walk1`))) {
         const step = e.def.flying ? Math.sin(now * 8 + e.seed) : moved > 0.05 ? Math.sin(e.walk) : 0;
-        const key = texKey(step ? `${e.def.id}_walk${step > 0 ? 1 : 2}` : e.def.id);
-        if (e.img.texture.key !== key && this.textures.exists(key)) e.img.setTexture(key);
+        // 두 번째 걸음 그림이 없으면 기본 그림과 번갈아 쓴다
+        const two = texKey(`${e.def.id}_walk2`);
+        const key = step > 0 ? texKey(`${e.def.id}_walk1`) : step < 0 && this.textures.exists(two) ? two : texKey(e.def.id);
+        if (e.img.texture.key !== key) e.img.setTexture(key);
       }
       if (e.windup <= 0) e.body.y = bob;
       e.img.setScale(e.baseSX * (1 - squash * 0.6), e.baseSY * (1 + squash));
@@ -1871,6 +1888,7 @@ export class BattleScene extends Phaser.Scene {
     }
     u.hp -= dmg;
     this.drawUnitBar(u);
+    if (dmg > u.maxHp * 0.06) this.flinch(u);
     u.img.setTint(0xff8080);
     this.time.delayedCall(80, () => u.img.active && u.img.clearTint());
     if (u.hp <= 0) u.dead = true;
@@ -2071,6 +2089,7 @@ export class BattleScene extends Phaser.Scene {
     persist();
     if (this.waveIdx >= this.stage.waves.length) return this.finish(true);
     sfx.waveClear();
+    this.cheer();
     this.banner('WAVE CLEAR', `생존 용사 ${Math.round(heal * 100)}% 회복`, () => this.offerBlessing());
   }
 
@@ -2219,6 +2238,7 @@ export class BattleScene extends Phaser.Scene {
     const d = 3001;
     panel(this, W / 2, 640, 600, 580, C.panel, win ? C.gold : C.bad).setDepth(d);
     txt(this, W / 2, 420, win ? 'STAGE CLEAR' : 'DEFEAT', 56, win ? C.gold : C.bad, true).setDepth(d);
+    if (win) this.winners(d);
     if (win) txt(this, W / 2, 505, starsText(stars), 64, C.gold, true).setDepth(d);
     else txt(this, W / 2, 505, `웨이브 ${this.waveIdx}/${this.stage.waves.length} 돌파`, 28).setDepth(d);
     const goldTxt = txt(this, W / 2, 580, `+${gold} 골드`, 32, C.gold, true).setDepth(d);

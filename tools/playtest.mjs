@@ -913,7 +913,11 @@ async function run(browser, part) {
     });
     window.__seen = {};
     b.events.on('postupdate', () => {
-      for (const o of [...b.units, ...b.enemies]) if (o.img.active && o.img.texture.key.endsWith('_atk')) window.__seen[o.def.id] = 1;
+      for (const o of [...b.units, ...b.enemies]) if (o.img.active) {
+        const k = o.img.texture.key.slice(4);
+        window.__seen[k] = 1;
+        if (k.endsWith('_atk')) window.__seen[o.def.id] = 1;
+      }
     });
   }, [POSE_H, POSE_E]);
   let missing = [];
@@ -926,6 +930,38 @@ async function run(browser, part) {
   }
   if (missing.length) fail(`공격 자세가 한 번도 안 나옴: ${missing.join(', ')}`);
   else ok('나머지 용사 9명·몬스터 12종 공격 자세가 모두 나옴');
+  // 추가 동작: 그림이 있는 것은 모두 화면에 나와야 한다 (준비·끝 동작·피격·걷기 → 웨이브를 막으면 승리 자세)
+  const want = await ev(([hs, es]) => {
+    const has = (k) => window.game.textures.exists(`spr_${k}`);
+    return [...hs.flatMap((id) => ['atk0', 'atk3', 'hurt', 'win'].map((p) => `${id}_${p}`)), ...es.flatMap((id) => ['atk0', 'atk1', 'atk3', 'hurt', 'walk1', 'walk2'].map((p) => `${id}_${p}`))].filter(has);
+  }, [POSE_H, POSE_E]);
+  let left = want;
+  for (let i = 0; i < 100 && left.length; i++) {
+    left = await ev((w) => {
+      const b = window.__pt.battle();
+      const rest = w.filter((k) => !window.__seen[k]);
+      for (const u of b.units) if (rest.includes(`${u.def.id}_hurt`)) b.damageUnit(u, u.maxHp * 0.07);
+      for (const e of b.enemies) if (rest.includes(`${e.def.id}_hurt`)) b.flinch(e);
+      // 걷기: 뒤로 물려 다시 걸어오게 한다
+      for (const e of b.enemies) if (!e.dead && (rest.includes(`${e.def.id}_walk1`) || rest.includes(`${e.def.id}_walk2`)) && !e.walkTest) (e.walkTest = 1), (e.target = undefined), (e.y = 200);
+      if (rest.length && rest.every((k) => k.endsWith('_win'))) for (const e of [...b.enemies]) if (!e.dead) b.damageEnemy(e, 1e9);
+      if (rest.length && rest.every((k) => k.endsWith('_win'))) b.speed = 2;
+      return rest;
+    }, want);
+    await sleep(250);
+  }
+  if (left.length) fail(`추가 동작이 화면에 안 나옴: ${left.join(', ')}`);
+  else ok(`추가 동작 ${want.length}종이 모두 나옴`);
+  await shot('추가동작');
+  const stand = await ev(() => {
+    const b = window.__pt.battle();
+    b.finish(true);
+    return b.children.list.filter((o) => o.texture?.key.endsWith('_win')).length;
+  });
+  if (stand < 1) fail('승리 창에 환호하는 용사가 없음');
+  else ok(`승리 창에 환호하는 용사 ${stand}명`);
+  await sleep(500);
+  await shot('승리_용사');
 
   // 2-3) 무한 균열: 끝까지 가서 기록이 남는지
   await save({ ...strong, levels: Object.fromEntries(units.map((k) => [k, 1])), stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 } });

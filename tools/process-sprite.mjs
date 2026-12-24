@@ -17,6 +17,7 @@
  *   --clear 668,1045 : 몸에 갇힌 흰 배경을 원본의 이 점에서부터 지운다 (흰 옷·흰 수염 캐릭터용, 여러 곳은 ; 로)
  *   --keep : 축소 뒤 밝은 가장자리 점 지우기를 하지 않는다 (창끝처럼 밝고 가는 무기)
  *   --flop : 좌우를 먼저 뒤집는다. 공격 자세는 모두 오른쪽을 봐야 한다 (--crop·--cx·--clear 는 뒤집은 뒤 좌표)
+ *   --mirror 800,1220,500,570 : 이 사각형 안만 좌우를 뒤집는다 (걷기 두 장이 같은 발일 때 다리만 뒤집어 반대 발을 만든다)
  *   --bright 1.3 : 너무 어두워 전장에 묻히는 캐릭터를 밝게
  *
  * 1) 테두리에서 시작해 배경색과 비슷한 픽셀을 투명하게 (flood fill → 캐릭터 내부 색은 보존)
@@ -56,6 +57,8 @@ const ki = args.indexOf('--keep');
 const keep = ki >= 0 && !!args.splice(ki, 1);
 const fi = args.indexOf('--flop');
 const flop = fi >= 0 && !!args.splice(fi, 1);
+const mi = args.indexOf('--mirror');
+const mirror = mi < 0 ? null : args.splice(mi, 2)[1].split(',').map(Number);
 const [input, idArg] = args;
 if (!input || !idArg) {
   console.error('사용법: npm run sprite -- <입력 이미지> <캐릭터 id> [--size 64] [--tol 48] [--colors 24]');
@@ -64,6 +67,12 @@ if (!input || !idArg) {
 
 let image = sharp(input);
 if (flop) image = sharp(await image.flop().png().toBuffer());
+if (mirror) {
+  const [left, top, width, height] = mirror;
+  const src = await image.png().toBuffer();
+  const part = await sharp(src).extract({ left, top, width, height }).flop().png().toBuffer();
+  image = sharp(await sharp(src).composite([{ input: part, left, top }]).png().toBuffer());
+}
 if (crop) {
   if (crop.length !== 4 || crop.some((n) => !Number.isInteger(n) || n < 0)) {
     console.error('--crop 은 x,y,너비,높이 (정수 4개)로 적어주세요.');

@@ -7,7 +7,7 @@ const DIR = 'src/assets/sprites';
 /** 원래 몸이나 눈에 넓은 흰색이 있는 그림 */
 const WHITE_BODY = /^(priest|mage|bard|slime)(_\w+)?\.png$/;
 /** 자세 그림. 기본 그림과 도트 크기가 같고 캔버스만 넓다 (기본 1.5배, 무기를 높이 들면 --canvas 로 2배까지) */
-const POSE = /_(atk[01]|atk|atk20?|hurt|down|walk[12])\.png$/;
+const POSE = /_(atk[013]?|atk20?|hurt|win|down|walk[12])\.png$/;
 
 describe('캐릭터 그림', () => {
   for (const f of readdirSync(DIR).filter((n) => n.endsWith('.png')))

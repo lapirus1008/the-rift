@@ -129,7 +129,9 @@ const ITEMS = [
 ].map((it, i) => ({ ...it, no: i + 2, ratio: /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
 
 /** 아직 못 받은 번호. 나머지는 게임에 넣었다 (요청서에서 뺀다) */
-const LEFT = Array.from({ length: 34 }, (_, i) => 42 + i);
+/** 이미 받은 번호 */
+const DONE = [56, 57, 73, 74, 75];
+const LEFT = Array.from({ length: 34 }, (_, i) => 42 + i).filter((n) => !DONE.includes(n));
 /** 요청서에 보여 줄 순서 (급한 것부터) */
 const ORDER = ['보스 추가 동작', '몬스터 걷기와 피격', '밝은 전장 배경', '용사 추가 동작'];
 const TODO = ITEMS.filter((i) => LEFT.includes(i.no)).sort((a, b) => ORDER.indexOf(a.g) - ORDER.indexOf(b.g) || a.no - b.no);
