@@ -20,7 +20,7 @@
 | 59~61 | 보스 추가 동작 | 3 |
 | 49~58 | 몬스터 걷기와 피격 | 2 |
 | 42~48 | 밝은 전장 배경 | 7 |
-| 62~68 | 용사 추가 동작 | 7 |
+| 62~66 | 용사 추가 동작 | 5 |
 
 ---
 
@@ -232,28 +232,6 @@ Create a set of 4 separate pictures of the same single character from the refere
 ```
 
 <sub>적용(Claude용): `npm run sprite -- <그림> mage_<atk0|atk|hurt|win> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 67. 폭탄병 추가
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/bomber.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the bomber with goggles, with a different pose in each picture. Picture 1: lighting the fuse of the round bomb held in one hand. Picture 2: empty hand stretched forward right after throwing, no bomb. Picture 3: flinching backward from a hit, eyes shut. Picture 4: cheering in victory with one arm raised high, smiling. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Body turned to the right. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> bomber_<atk0|atk|hurt|win> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 68. 음유시인 추가
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/bard.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the bard with the orange cap and lute, with a different pose in each picture. Picture 1: strumming hand raised above the lute. Picture 2: leaning back, playing the lute with closed eyes. Picture 3: flinching backward from a hit, eyes shut. Picture 4: cheering in victory with one arm raised high, smiling. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Body turned to the right. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> bard_<atk0|atk|hurt|win> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
 
 ---
 
