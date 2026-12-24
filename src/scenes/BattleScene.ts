@@ -13,7 +13,7 @@ import { DMG_FONT } from '../art/fx';
 import { STAGES, StageDef, recommendedPower, endlessStage, endlessPower, endlessGold, ENDLESS_UNLOCK } from '../data/stages';
 import { W, H, C, txt, button, panel, toast, starsText, hex, drawBar, fit } from '../ui/theme';
 import { adsAvailable, adsLeft, showRewarded } from '../core/ads';
-import { texKey, ensureBg } from './BootScene';
+import { texKey, ensureBg, stageBg, loadStageBg } from './BootScene';
 import { sfx, setMusicMode, vibrate } from '../core/sfx';
 import { FEED_MAX, FEED_ATK, FEED_HP } from '../core/feed';
 import { BlessId, Blessing, BLESS_BY_ID, rollBlessings } from '../data/blessings';
@@ -357,9 +357,17 @@ export class BattleScene extends Phaser.Scene {
     return this.bless[id] ?? 0;
   }
 
+  private get bgId() {
+    return this.endless || this.raid ? 'endless' : stageBg(this.stage.chapter, this.stage.id, this.stage.boss);
+  }
+
+  preload() {
+    loadStageBg(this, this.bgId);
+  }
+
   create() {
     setMusicMode('battle');
-    this.add.image(W / 2, H / 2, this.bakeField(ensureBg(this, this.endless || this.raid ? 'endless' : `ch${this.stage.chapter}`)));
+    this.add.image(W / 2, H / 2, this.bakeField(ensureBg(this, this.bgId)));
     this.gBoard = this.add.graphics().setDepth(1);
     this.drawBoard();
     this.buildWall();

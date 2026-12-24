@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { SPRITES, renderSprite } from '../art/pixels';
 import { UNIT_IDS } from '../data/units';
 import { ENEMIES } from '../data/enemies';
+import { STAGES_PER_CHAPTER } from '../data/stages';
 import { W, H, drawBox, roundRectPath } from '../ui/theme';
 import { drawBackground, BgId } from '../art/backgrounds';
 import { makeFx } from '../art/fx';
@@ -27,9 +28,25 @@ const POSES = ['atk0', 'atk1', 'atk', 'atk3', 'atk20', 'atk2', 'hurt', 'win', 'd
 /** 배경 그림: src/assets/bg/<ch1~ch6|endless>.webp, 없으면 코드로 그린 배경 */
 const bgFiles = import.meta.glob('../assets/bg/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
+const bgUrl = (id: string) => bgFiles[`../assets/bg/${id}.webp`];
+
+/** 스테이지 배경: 챕터 안에서 1~3 / 4~6 / 7~9 / 보스마다 다른 그림(ch1_1~ch1_4). 아직 없는 구간은 바로 앞 구간 그림, 그것도 없으면 챕터 기본 배경 */
+export function stageBg(chapter: number, id: number, boss: boolean): string {
+  const part = boss ? 4 : Math.min(3, Math.ceil((((id - 1) % STAGES_PER_CHAPTER) + 1) / 3));
+  for (let n = part; n > 0; n--) if (bgUrl(`ch${chapter}_${n}`)) return `ch${chapter}_${n}`;
+  return `ch${chapter}`;
+}
+
+/** 구간별 배경은 한 장이 메모리 약 3.7MB 라서 전투에 들어갈 때 그 한 장만 불러오고, 앞서 쓰던 것은 지운다 */
+export function loadStageBg(scene: Phaser.Scene, id: string) {
+  for (const k of scene.textures.getTextureKeys()) if (/^bg_ch\d_\d$/.test(k) && k !== `bg_${id}`) scene.textures.remove(k);
+  if (/_\d$/.test(id) && !scene.textures.exists(`bg_${id}`)) scene.load.image(`bg_${id}`, bgUrl(id));
+}
+
 /** 배경 텍스처 이름. 코드 배경은 처음 쓸 때 만든다 (시작이 느려지지 않게) */
 export function ensureBg(scene: Phaser.Scene, id: BgId | string): string {
   const key = `bg_${id}`;
+  if (!scene.textures.exists(key) && /_\d$/.test(id)) return ensureBg(scene, id.slice(0, -2)); // 불러오지 못했으면 챕터 기본 배경
   if (!scene.textures.exists(key)) canvasTex(scene, key, W, H, (c) => drawBackground(c, id as BgId));
   return key;
 }
@@ -53,7 +70,7 @@ export class BootScene extends Phaser.Scene {
         const url = overrideUrl(id);
         if (url) this.load.image(texKey(id), url);
       }
-    for (const [path, url] of Object.entries(bgFiles)) this.load.image(`bg_${path.split('/').pop()!.replace('.webp', '')}`, url);
+    for (const [path, url] of Object.entries(bgFiles)) if (!/_\d\.webp$/.test(path)) this.load.image(`bg_${path.split('/').pop()!.replace('.webp', '')}`, url);
   }
 
   create() {

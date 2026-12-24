@@ -18,9 +18,9 @@
 |---|---|---|
 | 1~41 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
 | 59~61 | 보스 추가 동작 | 3 |
-| 49~58 | 몬스터 걷기와 피격 | 2 |
-| 42~48 | 밝은 전장 배경 | 7 |
-| 62~66 | 용사 추가 동작 | 5 |
+| 49 | 몬스터 걷기와 피격 | 1 |
+| 43~48 | 밝은 전장 배경 | 6 |
+| 63~66 | 용사 추가 동작 | 4 |
 
 ---
 
@@ -78,33 +78,11 @@ Create a set of 4 separate pictures of the same single character from the refere
 
 <sub>적용(Claude용): `npm run sprite -- <그림> slime_<atk|atk2|hurt|down|walk1|walk2> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
 
-## 58. 새끼 슬라임
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/slimelet.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the tiny magenta slime, with a different pose in each picture. Picture 1: squashed flat before a hop. Picture 2: stretched tall in the middle of a hop. Picture 3: dented by a hit, eyes shut. Picture 4: melted into a flat puddle, dizzy. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Facing the viewer. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> slimelet_<atk|atk2|hurt|down|walk1|walk2> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
 ---
 
 # 밝은 전장 배경
 
 참고 이미지를 붙이지 마세요. 지금은 어두운 그림을 억지로 밝힌 상태입니다. 4장을 **1~3 / 4~6 / 7~9 / 보스 스테이지**에 나눠 넣어, 같은 챕터 안에서도 풍경이 바뀌게 합니다.
-
-## 42. 균열 입구
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Create a set of 4 separate pictures of the same place, going deeper in each picture. Picture 1: the outer gate with few ruins. Picture 2: an inner courtyard with more broken pillars and ivy. Picture 3: a ruined hall with fallen statues. Picture 4: the great rift gate, the grandest and most dramatic spot. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Every picture is an empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Pale lavender stone tiles with small cracks and a little moss, bright, soft and slightly desaturated like daylight, even and low contrast, a wide plain path through the whole center and lower half. Broken stone gate pillars only along the left and right borders. A glowing rift crack in the sky across the very top edge. Soft violet daylight. Same camera angle and same path position in all 4 pictures. Detailed pixel art with crisp square pixels, easy on the eyes. Deserted scenery only, no characters, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> ch1`</sub>
 
 ## 43. 해골 회랑
 
@@ -177,17 +155,6 @@ Create a set of 4 separate pictures of the same place, going deeper in each pict
 # 용사 추가 동작
 
 가장 나중에 주셔도 됩니다. 지금은 공격 자세가 한 장뿐이라(기사만 두 장), **준비 → 끝 동작, 맞는 자세, 승리 자세**가 있으면 훨씬 부드러워집니다. 자주 쓰는 용사부터 주세요.
-
-## 62. 기사 추가
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/knight.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the silver armored knight with the blue shield, with a different pose in each picture. Picture 1: short sword pulled back behind his shoulder, about to swing. Picture 2: short sword swung all the way down, body leaning forward. Picture 3: flinching backward from a hit, eyes shut. Picture 4: cheering in victory with one arm raised high, smiling. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Body turned to the right. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> knight_<atk0|atk|hurt|win> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
 
 ## 63. 궁수 추가
 

@@ -16,7 +16,7 @@
  * 결과 화면 사진은 playtest-out/ 에 저장 (CI에서는 아티팩트로 올림).
  */
 import { spawn, execSync } from 'node:child_process';
-import { mkdirSync, rmSync, existsSync } from 'node:fs';
+import { mkdirSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -895,12 +895,14 @@ async function run(browser, part) {
     g.scene.start('Battle', { stageId: 3 });
   });
   for (let i = 0; i < 40 && (await ev(() => window.__pt.battle()?.phase)) !== 'place'; i++) await sleep(250);
-  const POSE_H = ['guard', 'twin', 'dragon', 'bomber', 'riftchild', 'bard', 'frost', 'sniper', 'oracle'];
+  const POSE_H = ['knight', 'archer', 'spear', 'mage', 'guard', 'twin', 'dragon', 'bomber', 'riftchild', 'bard', 'frost', 'sniper', 'oracle'];
   const POSE_E = ['slime', 'goblin', 'skeleton', 'orc', 'golem', 'bat', 'shielder', 'shaman', 'splitter', 'slimelet', 'boneking', 'voideye'];
   await ev(([hs, es]) => {
     const b = window.__pt.battle();
     b.speed = 1;
-    hs.forEach((id, i) => b.dropUnit(i % 5, id));
+    // 균열의 아이는 조커라 다른 용사와 바로 합쳐지므로 한 열에 혼자 세운다
+    b.dropUnit(4, 'riftchild');
+    hs.filter((id) => id !== 'riftchild').forEach((id, i) => b.dropUnit(i % 4, id));
     b.startFight();
     b.computePositions();
     for (const u of b.units) u.hp = u.maxHp = 1e6;
@@ -929,7 +931,7 @@ async function run(browser, part) {
     if (!missing.length && i > 14) break;
   }
   if (missing.length) fail(`공격 자세가 한 번도 안 나옴: ${missing.join(', ')}`);
-  else ok('나머지 용사 9명·몬스터 12종 공격 자세가 모두 나옴');
+  else ok(`용사 ${POSE_H.length}명·몬스터 ${POSE_E.length}종 공격 자세가 모두 나옴`);
   // 추가 동작: 그림이 있는 것은 모두 화면에 나와야 한다 (준비·끝 동작·피격·걷기 → 웨이브를 막으면 승리 자세)
   const want = await ev(([hs, es]) => {
     const has = (k) => window.game.textures.exists(`spr_${k}`);
@@ -940,7 +942,14 @@ async function run(browser, part) {
     left = await ev((w) => {
       const b = window.__pt.battle();
       const rest = w.filter((k) => !window.__seen[k]);
-      for (const u of b.units) if (rest.includes(`${u.def.id}_hurt`)) b.damageUnit(u, u.maxHp * 0.07);
+      // 빠르게 공격하는 용사는 틈이 없으므로 잠깐 공격을 쉬게 한 뒤 때린다 (철벽 가드·기사의 피해 감소를 넘게)
+      for (const u of b.units) if (rest.includes(`${u.def.id}_hurt`)) (u.cd = Math.max(u.cd, 1)), b.damageUnit(u, u.maxHp * 0.15);
+      // 박쥐는 성벽을 치면 사라지므로 다시 부른다
+      if (rest.some((k) => k.startsWith('bat_')) && !b.enemies.some((e) => !e.dead && e.def.id === 'bat')) {
+        b.spawnEnemy('bat', 360, 200);
+        const e = b.enemies[b.enemies.length - 1];
+        e.hp = e.maxHp = 1e6;
+      }
       for (const e of b.enemies) if (rest.includes(`${e.def.id}_hurt`)) b.flinch(e);
       // 걷기: 뒤로 물려 다시 걸어오게 한다
       for (const e of b.enemies) if (!e.dead && (rest.includes(`${e.def.id}_walk1`) || rest.includes(`${e.def.id}_walk2`)) && !e.walkTest) (e.walkTest = 1), (e.target = undefined), (e.y = 200);
@@ -1046,6 +1055,21 @@ async function run(browser, part) {
   const weak = { ...strong, levels: Object.fromEntries(units.map((k) => [k, 1])), stars: Object.fromEntries([...Array(31)].map((_, i) => [i + 1, 3])) };
   await save(weak);
   await boot();
+  // 구간별 배경: 그림이 있는 구간은 그 그림으로 싸우고, 안 쓰는 배경은 메모리에서 지운다
+  const bgParts = readdirSync('src/assets/bg').filter((f) => /^ch[1-3]_\d\.webp$/.test(f)).map((f) => f.slice(0, 5));
+  for (const id of bgParts) {
+    const stageId = (Number(id[2]) - 1) * 10 + [2, 5, 8, 10][Number(id[4]) - 1];
+    await ev((n) => {
+      const g = window.game;
+      g.scene.getScenes(true).forEach((s) => g.scene.stop(s.scene.key));
+      g.scene.start('Battle', { stageId: n });
+    }, stageId);
+    await sleep(700);
+    const got = await ev(() => window.game.textures.getTextureKeys().filter((k) => /^(field_)?bg_ch\d_\d$/.test(k)).sort().join(' '));
+    if (got !== `bg_${id} field_bg_${id}`) fail(`${stageId} 스테이지 배경이 ${id} 가 아님: ${got}`);
+    await shot(`배경_${id}`);
+  }
+  ok(`구간별 배경 ${bgParts.length}장 확인`);
   await ev(() => {
     const g = window.game;
     g.scene.getScenes(true).forEach((s) => g.scene.stop(s.scene.key));
