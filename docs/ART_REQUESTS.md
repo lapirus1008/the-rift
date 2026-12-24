@@ -18,9 +18,9 @@
 |---|---|---|
 | 1~41 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
 | 59~61 | 보스 추가 동작 | 3 |
-| 49~58 | 몬스터 걷기와 피격 | 4 |
+| 49~58 | 몬스터 걷기와 피격 | 2 |
 | 42~48 | 밝은 전장 배경 | 7 |
-| 62~71 | 용사 추가 동작 | 10 |
+| 62~68 | 용사 추가 동작 | 7 |
 
 ---
 
@@ -77,28 +77,6 @@ Create a set of 4 separate pictures of the same single character from the refere
 ```
 
 <sub>적용(Claude용): `npm run sprite -- <그림> slime_<atk|atk2|hurt|down|walk1|walk2> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 50. 고블린
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/goblin.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the goblin with the rusty dagger, with a different pose in each picture. Picture 1: walking toward the viewer, left foot forward. Picture 2: walking toward the viewer, right foot forward. Picture 3: flinching backward from a hit, eyes shut. Picture 4: knocked down on its back, dizzy. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Facing the viewer. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> goblin_<atk|atk2|hurt|down|walk1|walk2> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 51. 해골 궁수
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/skeleton.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the hooded skeleton archer, with a different pose in each picture. Picture 1: walking toward the viewer, left foot forward. Picture 2: walking toward the viewer, right foot forward. Picture 3: flinching backward from a hit, eyes shut. Picture 4: knocked down on its back, dizzy. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Facing the viewer. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> skeleton_<atk|atk2|hurt|down|walk1|walk2> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
 
 ## 58. 새끼 슬라임
 
@@ -276,39 +254,6 @@ Create a set of 4 separate pictures of the same single character from the refere
 ```
 
 <sub>적용(Claude용): `npm run sprite -- <그림> bard_<atk0|atk|hurt|win> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 69. 빙결사 추가
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/frost.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the ice mage in the blue hood, with a different pose in each picture. Picture 1: ice crystal staff pulled back, the crystal dim. Picture 2: staff swept forward, the crystal shining, robe blown back. Picture 3: flinching backward from a hit, eyes shut. Picture 4: cheering in victory with one arm raised high, smiling. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Body turned to the right. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> frost_<atk0|atk|hurt|win> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 70. 철벽 가드 추가
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/guard.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the guardian in golden armor with the lion shield, with a different pose in each picture. Picture 1: crouching behind the huge shield, ready to bash. Picture 2: shield pushed fully forward, back leg stretched. Picture 3: flinching backward from a hit, eyes shut. Picture 4: cheering in victory with one arm raised high, smiling. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Body turned to the right. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> guard_<atk0|atk|hurt|win> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
-## 71. 저격수 추가
-
-- 비율: **1:1**
-- 참고 이미지: `art/refs/sniper.jpg`
-
-```
-Create a set of 4 separate pictures of the same single character from the reference image, the marksman in the black hood, with a different pose in each picture. Picture 1: loading the crossbow, looking down at it. Picture 2: crossbow kicked upward by the recoil after a shot. Picture 3: flinching backward from a hit, eyes shut. Picture 4: cheering in victory with one arm raised high, smiling. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Body turned to the right. In all 4 pictures keep exactly the same face, colors, clothes, equipment, body proportions and drawing size as the reference, change only the pose. Exactly one character per picture. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
-```
-
-<sub>적용(Claude용): `npm run sprite -- <그림> sniper_<atk0|atk|hurt|win> --px <원본px/게임px> --cx <몸 중심 x>`</sub>
 
 ---
 
