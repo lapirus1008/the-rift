@@ -38,7 +38,7 @@ async function player(name, stage, lv) {
   await page.goto('http://localhost:4325/');
   const ids = ['knight', 'archer', 'spear', 'priest', 'mage', 'bomber', 'bard', 'frost'];
   await page.evaluate((s) => localStorage.setItem('riftstack.save.v1', JSON.stringify(s)), {
-    version: 1, econ: 2, name, gems: 0, levels: Object.fromEntries(ids.map((k) => [k, lv])), bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'], stars: Object.fromEntries([...Array(stage)].map((_, i) => [i + 1, 3])),
+    version: 1, econ: 2, news: 99, name, gems: 0, levels: Object.fromEntries(ids.map((k) => [k, lv])), bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'], stars: Object.fromEntries([...Array(stage)].map((_, i) => [i + 1, 3])),
   });
   p.open = async () => {
     await page.reload();

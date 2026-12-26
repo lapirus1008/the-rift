@@ -1,8 +1,9 @@
 /**
  * 난이도 측정 봇 (화면을 그리지 않고 가상 시간으로 빠르게 돌림)
  *   npm run balance -- 31:8 31:11 31:14 --runs 8      # 스테이지:가방레벨
+ *   npm run balance -- 60:30a5 60:30+                 # a5 = 기본 용사 각성 5, + = 전설·영웅 최대 각성 가방
  *   npm run balance -- endless:8 endless:15           # 무한 균열 도달 웨이브
- *   npm run balance -- raid:5 raid:30 raid:30+         # 길드 레이드 피해 (+ = 전설·영웅 최대 각성 가방)
+ *   npm run balance -- raid:5 raid:30 raid:30+         # 길드 레이드 피해
  * 봇: 합체 가능하면 합체, 아니면 낮은 열. 축복은 전투력 위주, 스킬은 적이 뭉쳤거나 보스가 있을 때.
  */
 import { spawn, execSync } from 'node:child_process';
@@ -28,21 +29,22 @@ const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 async function runCase(stage, lvRaw) {
   const lv = parseInt(lvRaw);
   const top = String(lvRaw).endsWith('+');
+  const aw = Number(String(lvRaw).split('a')[1]) || 0;
   const raid = stage === 'raid';
   const page = await browser.newPage({ viewport: { width: 180, height: 320 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(URL);
   const endless = stage === 'endless';
-  await page.evaluate(([st, l, best]) => {
+  await page.evaluate(([st, l, best, aw]) => {
     const ids = ['knight', 'archer', 'spear', 'priest', 'mage', 'bomber', 'bard', 'frost'];
     localStorage.setItem('riftstack.save.v1', JSON.stringify({
-      version: 1, econ: 2, gold: 0, gems: 0, levels: Object.fromEntries([...ids, 'dragon', 'riftchild', 'sniper', 'twin', 'oracle', 'guard'].map((k) => [k, l])), pity: 0,
-      owned: best ? { dragon: 6, riftchild: 6, sniper: 6, twin: 6, oracle: 6, guard: 6 } : {},
+      version: 1, econ: 2, news: 99, gold: 0, gems: 0, levels: Object.fromEntries([...ids, 'dragon', 'riftchild', 'sniper', 'twin', 'oracle', 'guard'].map((k) => [k, l])), pity: 0,
+      owned: best ? { dragon: 6, riftchild: 6, sniper: 6, twin: 6, oracle: 6, guard: 6 } : Object.fromEntries(ids.map((k) => [k, aw + 1])),
       bag: best ? ['dragon', 'riftchild', 'sniper', 'sniper', 'twin', 'twin', 'guard', 'oracle'] : ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'],
       stars: Object.fromEntries([...Array(st)].map((_, i) => [i + 1, 3])),
     }));
-  }, [endless || raid ? 30 : stage - 1, lv, top]);
+  }, [endless || raid ? 30 : stage - 1, lv, top, aw]);
   await page.reload();
   await page.waitForFunction(() => window.game?.scene?.isActive && window.game.isBooted && window.game.scene.isActive('Menu'), null, { timeout: 60000 });
   const out = [];

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { UNITS, UNIT_IDS, levelMul, awakenMul, upgradeCost, MAX_LEVEL, RARITY_COLOR, RARITY_NAME, UnitRole } from '../data/units';
-import { load, persist, isUnlocked, awakenOf, maxCopies, BAG_SIZE, BAG_PRESETS, bagAdd, bagRemoveAt, switchBag, upgradeTo } from '../core/save';
+import { load, persist, isUnlocked, awakenOf, awakenState, canLevel, maxCopies, BAG_SIZE, BAG_PRESETS, bagAdd, bagRemoveAt, switchBag, upgradeTo } from '../core/save';
 import { bagPower, unitPower, suggestBag } from '../core/power';
 import { sfx } from '../core/sfx';
 import { W, H, C, txt, button, panel, toast, topBar, TopBar, fit, popup } from '../ui/theme';
@@ -94,8 +94,8 @@ export class BagScene extends Phaser.Scene {
       }
       this.keep(this.add.image(x - 34, y - 6, texKey(id)).setDisplaySize(82, 82));
       this.keep(fit(txt(this, x + 40, y - 18, UNITS[id].name, 17, C.white, true), 78));
-      // 초록 ▲ = 지금 골드로 강화할 수 있음
-      const can = save.levels[id] < MAX_LEVEL && save.gold >= upgradeCost(save.levels[id]);
+      // 초록 ▲ = 지금 강화하거나 각성할 수 있음
+      const can = canLevel(save, id) || awakenState(save, id).ready;
       this.keep(fit(txt(this, x + 40, y + 14, `Lv.${save.levels[id]}${can ? ' ▲' : ''}`, 16, can ? C.good : C.gold, can), 78));
       this.hit(x, y, 164, 112, id, i);
     }
@@ -229,7 +229,8 @@ export class BagScene extends Phaser.Scene {
       return;
     }
     const cost = upgradeCost(lv);
-    add(txt(this, W / 2, bottom - 158, lv >= MAX_LEVEL ? `Lv.${lv} 최대` : `Lv.${lv} → Lv.${lv + 1}`, 24, C.gold, true));
+    const a = awakenState(save, id);
+    add(fit(txt(this, W / 2, bottom - 158, `${lv >= MAX_LEVEL ? `Lv.${lv} 최대` : `Lv.${lv} → Lv.${lv + 1}`} · 각성 ${a.aw} ${a.need ? `(카드 ${a.have}/${a.need})` : '최대'}`, 24, a.ready ? C.good : C.gold, true), 620));
     const put = add(button(this, W / 2 - 180, bottom - 80, 230, 84, '가방에 넣기', () => (close(), this.add1(id)), 0x3f9560, 24).root);
     put.setName('put');
     const up = button(this, W / 2 + 120, bottom - 80, 340, 104, lv >= MAX_LEVEL ? '최대 레벨' : `▲ 강화  ${cost.toLocaleString()}G`, () => {

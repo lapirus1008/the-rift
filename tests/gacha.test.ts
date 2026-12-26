@@ -42,9 +42,9 @@ describe('소환', () => {
   });
 });
 
-import { defaults, performSummon, SaveData, summonDaily, GOLD_SUMMON_COST, GOLD_SUMMON_DAILY } from '../src/core/save';
+import { defaults, performSummon, SaveData, summonDaily, cardsLeft, GOLD_SUMMON_COST, GOLD_SUMMON_DAILY } from '../src/core/save';
 import { effectiveLegend, OVERFLOW_GEMS, LOG_SIZE } from '../src/core/gacha';
-import { MAX_AWAKEN } from '../src/data/units';
+import { MAX_AWAKEN, AWAKEN_CARDS, SPECIAL_IDS } from '../src/data/units';
 
 const blank = (gems: number): SaveData => ({ ...defaults(), gems, bag: [] });
 
@@ -60,8 +60,49 @@ describe('소환 처리 (보석·보유·기록)', () => {
     const r = performSummon(s, 10, mulberry32(1));
     if ('error' in r) throw new Error();
     expect(s.gems).toBe(0);
-    expect(Object.values(s.owned).reduce((a, b) => a + b, 0)).toBe(10);
+    // 처음 얻은 용사 + 중복으로 받은 카드 = 10
+    expect(Object.values(s.owned).every((n) => n === 1)).toBe(true);
+    expect([...Object.values(s.owned), ...Object.values(s.cards)].reduce((a, b) => a + b, 0)).toBe(10);
     expect(s.summonLog.map((e) => e.id)).toEqual(r.results.map((x) => x.id));
+  });
+
+  it('중복은 그 용사 카드 1장. 저절로 각성하지 않는다', () => {
+    const s = blank(300);
+    const kinds = [1, 2, 3].map(() => {
+      const r = performSummon(s, 1, () => 0.99); // 항상 같은 희귀 용사
+      if ('error' in r) throw new Error();
+      return r.outcomes[0];
+    });
+    const id = s.summonLog[0].id;
+    expect(kinds).toEqual([{ kind: 'new' }, { kind: 'card', have: 1, need: 2 }, { kind: 'card', have: 2, need: 2 }]);
+    expect([s.owned[id], s.cards[id]]).toEqual([1, 2]);
+  });
+
+  it('카드를 다 모았으면 각성 전이라도 중복은 보석으로 환급', () => {
+    const s = blank(100);
+    for (const id of ['guard', 'sniper']) (s.owned[id] = 1), (s.cards[id] = 130);
+    const r = performSummon(s, 1, () => 0.99);
+    if ('error' in r) throw new Error();
+    expect(r.outcomes[0]).toEqual({ kind: 'refund', gems: OVERFLOW_GEMS.rare });
+    expect(s.cards[r.results[0].id]).toBe(130);
+  });
+
+  it('희귀·영웅·전설이 비슷한 소환 수에 끝난다 (어느 등급도 먼저 꽝이 되지 않게)', () => {
+    const rng = mulberry32(11);
+    const at: Record<string, number[]> = { rare: [], epic: [], legend: [] };
+    for (let run = 0; run < 60; run++) {
+      const s = blank(0);
+      const left = new Set(SPECIAL_IDS);
+      for (let i = 1; left.size && i < 3000; i++) {
+        s.gems = 100;
+        performSummon(s, 1, rng);
+        for (const id of left) if (s.owned[id] && !cardsLeft(s, id)) (left.delete(id), at[UNITS[id].rarity].push(i));
+      }
+    }
+    const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+    for (const r of ['rare', 'epic', 'legend']) expect(mean(at[r]), r).toBeGreaterThan(280);
+    for (const r of ['rare', 'epic', 'legend']) expect(mean(at[r]), r).toBeLessThan(400);
+    expect(AWAKEN_CARDS.rare).toHaveLength(MAX_AWAKEN);
   });
 
   it('최대 각성 이후 중복은 보석으로 환급', () => {

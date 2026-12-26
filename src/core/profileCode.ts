@@ -52,7 +52,7 @@ export function cleanCard(raw: unknown): Card | null {
     endless: int(r.endless, 0, 200),
     hero,
     lv: int(r.lv, 1, MAX_LEVEL),
-    aw: UNITS[hero].rarity === 'common' ? 0 : int(r.aw, 0, MAX_AWAKEN),
+    aw: int(r.aw, 0, MAX_AWAKEN),
     bag: (Array.isArray(r.bag) ? r.bag : []).filter((x): x is string => typeof x === 'string' && Object.hasOwn(UNITS, x)).slice(0, 8),
     at: int(r.at, 0, 8_640_000_000_000_000),
   };

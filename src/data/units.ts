@@ -109,9 +109,18 @@ export const starMarks = (star: number) => '★'.repeat(Math.max(0, star - 1));
 export const starName = (star: number) => `${star - 1}성`;
 /** 강화 레벨 배율: Lv당 +15% (Lv10 = 2.35배, Lv20 = 3.85배, Lv30 = 5.35배) */
 export const levelMul = (lv: number) => 1 + 0.15 * (lv - 1);
-/** 각성(중복 소환) 배율: 각성당 +15% */
+/** 각성 배율: 단계마다 +15% */
 export const awakenMul = (aw: number) => 1 + 0.15 * aw;
 export const MAX_AWAKEN = 5;
+/**
+ * 각성 1~5단계에 드는 같은 용사 카드 수. 특별 용사는 중복 소환, 기본 용사는 스테이지 승리로 모은다.
+ * 희귀·영웅·전설이 모두 약 340회 소환에 끝나게 맞췄다. 근거: docs/LEVEL_DESIGN.md v0.8.3
+ */
+export const AWAKEN_CARDS: Record<Rarity, number[]> = {
+  common: [2, 8, 20, 35, 65], rare: [2, 8, 20, 35, 65], epic: [1, 2, 5, 10, 15], legend: [1, 1, 1, 1, 1],
+};
+/** 각성 1~5단계에 드는 골드 (등급 공통) */
+export const AWAKEN_GOLD = [1000, 3000, 6000, 12000, 25000];
 /** 강화 비용: 레벨이 오를수록 가파르게 (Lv10→11 약 950, Lv20→21 약 2.7천, Lv29→30 약 4.7천). 근거: docs/LEVEL_DESIGN.md */
 export const upgradeCost = (lv: number) => Math.round((30 * Math.pow(lv, 1.5)) / 10) * 10;
 /** Lv1 에서 lv 까지 든 골드 */

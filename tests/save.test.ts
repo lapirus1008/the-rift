@@ -4,13 +4,15 @@ import {
   addMission, claimMission, claimableMissions, MISSIONS, ALL_DONE, claimMonthly, applyGrant,
 } from '../src/core/save';
 import { MAX_LEVEL, MAX_AWAKEN } from '../src/data/units';
+import { NEWS_ID } from '../src/data/news';
 
 const DAY = 86_400_000;
 
 describe('세이브 정리 (깨진 값·조작 값 방어)', () => {
   it('음수·NaN·문자열·범위 밖 값을 안전한 범위로', () => {
     const s = sanitize({
-      econ: 2, gold: -500, gems: 'abc', levels: { knight: 999, archer: -3, mage: 'x' }, owned: { dragon: 99, hacker: 5, knight: 3 },
+      econ: 2, gold: -500, gems: 'abc', levels: { knight: 999, archer: -3, mage: 'x' }, owned: { dragon: 99, hacker: 5, knight: 3, archer: 1 },
+      cards: { dragon: 3, knight: 1e9, mage: -2, guard: '7', hacker: 9 }, news: 99,
       pity: 1e9, bag: ['knight', 'nope', 42, 'dragon'], stars: { 1: 3, 2: 9, 999: 3, abc: 2 },
       monthlyUntil: Infinity, summonLog: [{ id: 'dragon', t: 1 }, { id: 'evil' }, 'x'],
     });
@@ -19,12 +21,22 @@ describe('세이브 정리 (깨진 값·조작 값 방어)', () => {
     expect(s.levels.knight).toBe(MAX_LEVEL);
     expect(s.levels.archer).toBe(1);
     expect(s.levels.mage).toBe(1);
-    expect(s.owned).toEqual({ dragon: MAX_AWAKEN + 1 }); // 모르는 용사·기본 용사 보유 수 제거
+    expect(s.owned).toEqual({ dragon: MAX_AWAKEN + 1, knight: 3 }); // 모르는 용사 제거. 기본 용사는 각성했을 때만
+    expect(s.cards).toEqual({ knight: 120, guard: 7 }); // 최대 각성까지 쓸 수 있는 만큼만 (기사 각성 2 → 20+35+65)
+    expect(s.news).toBe(NEWS_ID);
     expect(s.pity).toBeLessThan(60);
     expect(s.bag).toEqual(['knight', 'dragon']);
     expect(s.stars).toEqual({ 1: 3, 2: 3 });
     expect(s.monthlyUntil).toBe(0);
     expect(s.summonLog.map((e) => e.id)).toEqual(['dragon']);
+  });
+
+  it('0.8.2 이전 세이브: 이미 한 각성은 그대로, 바뀐 점 알림은 아직 안 읽은 상태', () => {
+    const s = sanitize({ version: 1, econ: 2, owned: { guard: 6, dragon: 3, oracle: 1 }, stars: { 1: 3 } });
+    expect(s.owned).toEqual({ guard: 6, dragon: 3, oracle: 1 });
+    expect(s.cards).toEqual({});
+    expect(s.news).toBe(0);
+    expect(defaults().news).toBe(NEWS_ID); // 새로 시작한 사람에게는 알리지 않는다
   });
 
   it('빈 가방이면 기본 가방', () => {
@@ -35,7 +47,8 @@ describe('세이브 정리 (깨진 값·조작 값 방어)', () => {
     const d = defaults();
     d.gold = 1234;
     d.stars = { 1: 3, 2: 1 };
-    d.owned = { dragon: 2 };
+    d.owned = { dragon: 2, knight: 2 };
+    d.cards = { dragon: 1, knight: 5 };
     expect(sanitize(JSON.parse(JSON.stringify(d)))).toEqual(d);
   });
 });

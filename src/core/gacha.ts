@@ -11,7 +11,7 @@ export const SUMMON_COST_10 = 1000;
 export const RATES: Record<Exclude<Rarity, 'common'>, number> = { rare: 0.77, epic: 0.2, legend: 0.03 };
 /** 천장: 이 횟수 안에 전설이 안 나오면 이번 소환은 전설 확정 */
 export const PITY = 60;
-/** 최대 각성(보유 MAX_AWAKEN+1)을 넘는 중복은 보석으로 돌려준다 */
+/** 최대 각성에 필요한 카드를 다 모은 뒤의 중복은 보석으로 돌려준다 */
 export const OVERFLOW_GEMS: Record<Exclude<Rarity, 'common'>, number> = { rare: 10, epic: 30, legend: 100 };
 /** 소환 기록 보관 개수 */
 export const LOG_SIZE = 100;

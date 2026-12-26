@@ -1,6 +1,6 @@
 import { SkillId, DEFAULT_SKILLS, cleanSkills } from '../data/skills';
 import { Preferences } from '@capacitor/preferences';
-import { UNITS, UNIT_IDS, SPECIAL_IDS, RARITY_COPIES, MAX_AWAKEN, MAX_LEVEL, upgradeCost, oldUpgradeCost, spentGold } from '../data/units';
+import { UNITS, UNIT_IDS, SPECIAL_IDS, RARITY_COPIES, MAX_AWAKEN, AWAKEN_CARDS, AWAKEN_GOLD, MAX_LEVEL, upgradeCost, oldUpgradeCost, spentGold } from '../data/units';
 import { ALL_PRODUCTS } from '../data/shop';
 import type { Grant } from '../data/shop';
 import type { Rarity } from '../data/units';
@@ -10,6 +10,7 @@ import { ENEMY_IDS } from '../data/enemies';
 import { ACHIEVEMENTS, CODEX_GEMS, StatId } from '../data/achievements';
 import { ENDLESS_REWARDS, ENDLESS_MAX } from '../data/stages';
 import { RAID_TRIES, raidClock, RAID_RUN_CAP } from '../data/raid';
+import { NEWS_ID } from '../data/news';
 import { cleanFriend, cleanName, Friend, FRIEND_MAX } from './profileCode';
 
 export const BAG_SIZE = 8;
@@ -21,8 +22,10 @@ export interface SaveData {
   /** 소환 재화 */
   gems: number;
   levels: Record<string, number>;
-  /** 특별 용사 보유 수 (1 = 보유, 2 이상 = 각성) */
+  /** 1 + 각성 단계. 특별 용사는 있으면 보유, 기본 용사는 각성했을 때만 있다 */
   owned: Record<string, number>;
+  /** 각성에 쓰려고 모은 같은 용사 카드 */
+  cards: Record<string, number>;
   /** 마지막 전설 이후 소환 횟수 (천장) */
   pity: number;
   bag: string[];
@@ -74,6 +77,8 @@ export interface SaveData {
   raid: RaidSave;
   /** 전투에 들고 가는 스킬 3개 */
   skills: SkillId[];
+  /** 마지막으로 읽은 바뀐 점 알림 (data/news.ts) */
+  news: number;
 }
 export interface RaidSave {
   /** 마지막으로 도전한 날 (한국 시간 기준 날 번호) / 그날 쓴 횟수 */
@@ -94,7 +99,7 @@ export interface SummonLogEntry {
   r: Rarity;
   /** 천장으로 확정된 결과 */
   p?: 1;
-  /** 최대 각성 초과로 보석 환급된 양 */
+  /** 카드를 다 모은 뒤의 중복이라 보석으로 환급된 양 */
   g?: number;
 }
 
@@ -168,6 +173,7 @@ export function defaults(): SaveData {
     gems: START_GEMS,
     levels: Object.fromEntries(UNIT_IDS.map((id) => [id, 1])),
     owned: {},
+    cards: {},
     pity: 0,
     bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'],
     stars: {},
@@ -198,6 +204,7 @@ export function defaults(): SaveData {
     econ: 2,
     raid: { day: 0, used: 0, best: 0, claimed: 0 },
     skills: [...DEFAULT_SKILLS],
+    news: NEWS_ID,
   };
 }
 
@@ -220,9 +227,12 @@ export function sanitize(raw: Record<string, unknown>): SaveData {
   const lv = rec(raw.levels);
   for (const id of UNIT_IDS) d.levels[id] = num(lv[id], 1, MAX_LEVEL, 1);
   const owned = rec(raw.owned);
-  for (const id of SPECIAL_IDS) {
+  const cards = rec(raw.cards);
+  for (const id of UNIT_IDS) {
     const n = num(owned[id], 0, MAX_AWAKEN + 1, 0);
-    if (n > 0) d.owned[id] = n;
+    if (n > (UNITS[id].rarity === 'common' ? 1 : 0)) d.owned[id] = n;
+    const c = num(cards[id], 0, cardsLeft(d, id), 0);
+    if (c > 0) d.cards[id] = c;
   }
   d.pity = num(raw.pity, 0, PITY - 1, 0);
   const bag = arr(raw.bag).filter((x): x is string => typeof x === 'string' && Object.hasOwn(UNITS, x)).slice(0, BAG_SIZE);
@@ -291,6 +301,7 @@ export function sanitize(raw: Record<string, unknown>): SaveData {
   d.supportUsed = arr(raw.supportUsed).filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 16)).slice(0, 10);
   if (raw.econ !== 2) for (const id of UNIT_IDS) d.gold = Math.min(MAX_CURRENCY, d.gold + spentGold(d.levels[id], oldUpgradeCost) - spentGold(d.levels[id]));
   d.skills = cleanSkills(raw.skills, clearedStage(d));
+  d.news = num(raw.news, 0, NEWS_ID, 0);
   const rd = rec(raw.raid);
   d.raid = { day: num(rd.day, 0, 1e6, 0), used: num(rd.used, 0, RAID_TRIES, 0), best: num(rd.best, 0, RAID_RUN_CAP, 0), claimed: num(rd.claimed, 0, 1e6, 0) };
   const pd = rec(rd.pend);
@@ -455,9 +466,14 @@ export function isUnlocked(s: SaveData, unitId: string): boolean {
   return clearedStage(s) >= d.unlockStage;
 }
 
-/** 각성 단계 (보유 수 - 1, 최대 MAX_AWAKEN) */
+/** 각성 단계 (0 ~ MAX_AWAKEN) */
 export function awakenOf(s: SaveData, unitId: string): number {
   return Math.min(MAX_AWAKEN, Math.max(0, (s.owned[unitId] ?? 0) - 1));
+}
+/** 최대 각성까지 앞으로 더 모을 카드 수. 0 이면 더 받아도 쓸 곳이 없다 */
+export function cardsLeft(s: SaveData, unitId: string): number {
+  const total = AWAKEN_CARDS[UNITS[unitId].rarity].slice(awakenOf(s, unitId)).reduce((a, b) => a + b, 0);
+  return Math.max(0, total - (s.cards[unitId] ?? 0));
 }
 
 export function maxCopies(unitId: string): number {
@@ -501,10 +517,11 @@ export function bagLevel(s: SaveData): number {
   return Math.floor((avg - 1) / 0.15 + 1);
 }
 
-export type SummonOutcome = { kind: 'new' } | { kind: 'awaken'; level: number } | { kind: 'refund'; gems: number };
+/** 새 용사 / 중복 = 카드 1장 (have/need = 다음 각성에 쓸 카드) / 카드를 다 모았으면 보석 */
+export type SummonOutcome = { kind: 'new' } | { kind: 'card'; have: number; need: number } | { kind: 'refund'; gems: number };
 
 /**
- * 소환 1건을 원자적으로 처리: 보석 차감 → 추첨 → 보유/각성/환급 반영 → 기록 → 저장.
+ * 소환 1건을 원자적으로 처리: 보석 차감 → 추첨 → 보유/카드/환급 반영 → 기록 → 저장.
  * 연출 전에 저장까지 끝내므로 연출 중 앱이 꺼져도 결과는 보존된다.
  */
 /** 일일 무료 소환 / 골드 소환 (확률은 보석 소환과 동일) */
@@ -551,18 +568,21 @@ export function performSummon(
   s.pity = pity;
   const now = nowMs(s);
   const outcomes = results.map((r): SummonOutcome => {
-    const before = s.owned[r.id] ?? 0;
     const entry: SummonLogEntry = { t: now, id: r.id, r: r.rarity };
     if (r.pityHit) entry.p = 1;
     let out: SummonOutcome;
-    if (before >= MAX_AWAKEN + 1) {
+    if (!s.owned[r.id]) {
+      s.owned[r.id] = 1;
+      out = { kind: 'new' };
+    } else if (cardsLeft(s, r.id)) {
+      s.cards[r.id] = (s.cards[r.id] ?? 0) + 1;
+      const { have, need } = awakenState(s, r.id);
+      out = { kind: 'card', have, need };
+    } else {
       const gems = OVERFLOW_GEMS[r.rarity as keyof typeof OVERFLOW_GEMS];
       s.gems += gems;
       entry.g = gems;
       out = { kind: 'refund', gems };
-    } else {
-      s.owned[r.id] = before + 1;
-      out = before === 0 ? { kind: 'new' } : { kind: 'awaken', level: before };
     }
     s.summonLog.push(entry);
     return out;
@@ -698,8 +718,44 @@ export function resetHero(s: SaveData, id: string): number {
   persist();
   return back;
 }
-/** 지금 강화할 수 있는 가방 용사 수 (알림 표시용) */
-export const upgradable = (s: SaveData) => [...new Set(s.bag)].filter((id) => s.levels[id] < MAX_LEVEL && s.gold >= upgradeCost(s.levels[id])).length;
+/** 지금 레벨을 올리거나 각성할 수 있는 가방 용사 수 (알림 표시용) */
+export const upgradable = (s: SaveData) => [...new Set(s.bag)].filter((id) => canLevel(s, id) || awakenState(s, id).ready).length;
+export const canLevel = (s: SaveData, id: string) => s.levels[id] < MAX_LEVEL && s.gold >= upgradeCost(s.levels[id]);
+
+// ── 각성 ────────────────────────────────────────────────
+/** 다음 각성에 드는 카드(need)·골드와 가진 카드(have). need 가 0 이면 최대 각성. ready = 지금 할 수 있음 */
+export function awakenState(s: SaveData, id: string) {
+  const aw = awakenOf(s, id);
+  const have = s.cards[id] ?? 0;
+  const need = AWAKEN_CARDS[UNITS[id].rarity][aw] ?? 0;
+  const gold = AWAKEN_GOLD[aw] ?? 0;
+  const enough = need > 0 && have >= need;
+  return { aw, have, need, gold, enough, ready: enough && s.gold >= gold && isUnlocked(s, id) };
+}
+/** 카드와 골드로 한 단계 각성. 모자라면 false */
+export function awaken(s: SaveData, id: string): boolean {
+  const { aw, have, need, gold, ready } = awakenState(s, id);
+  if (!ready) return false;
+  s.gold -= gold;
+  s.cards[id] = have - need;
+  s.owned[id] = aw + 2;
+  persist();
+  return true;
+}
+/** 스테이지를 이길 때마다 받는 기본 용사 카드 수 */
+export const WIN_CARDS = 2;
+/** 승리 보상 카드: 해금한 기본 용사 중 무작위. 카드를 다 모은 용사는 나오지 않는다 (저장은 호출한 쪽). 받은 용사 id 들 */
+export function addWinCards(s: SaveData, rng: Rng = Math.random): string[] {
+  const got: string[] = [];
+  for (let i = 0; i < WIN_CARDS; i++) {
+    const pool = UNIT_IDS.filter((id) => UNITS[id].rarity === 'common' && isUnlocked(s, id) && cardsLeft(s, id));
+    if (!pool.length) break;
+    const id = pool[Math.floor(rng() * pool.length)];
+    s.cards[id] = (s.cards[id] ?? 0) + 1;
+    got.push(id);
+  }
+  return got;
+}
 
 // ── 길드 레이드 ──────────────────────────────────────────
 export function raidLeft(s: SaveData): number {

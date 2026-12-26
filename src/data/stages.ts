@@ -3,7 +3,7 @@
  *
  * 레벨 디자인 의도
  *  - 1~30 (챕터 1~3): 무료 진행으로 술술. 적 강도가 완만하게 오르고, 첫 클리어 보상만으로도 강화가 따라간다.
- *  - 31~  (챕터 4~): +20% 계단 후 적 강도가 스테이지마다 4.5%씩 복리로 상승 → 무료 성장 속도를 앞지른다.
+ *  - 31~  (챕터 4~): 한 계단 뛴 뒤 적 강도가 스테이지마다 4.5%씩 복리로 상승 → 무료 성장 속도를 앞지른다.
  *    → 이전 스테이지 반복(골드 노가다), 소환(각성), 상점(골드/보석)으로 스펙을 올려야 뚫린다.
  *  - 챕터 마지막(×0)은 보스, 중간(×5)은 정예 웨이브.
  * 수치 검증: docs/LEVEL_DESIGN.md
@@ -55,10 +55,14 @@ export const CHAPTERS = [
 /** 적 1마리가 차지하는 '예산' */
 const COST: Record<string, number> = { slime: 1, goblin: 0.8, skeleton: 1.5, bat: 1.2, orc: 3, shielder: 2.4, shaman: 2, splitter: 2.2 };
 
+/** 챕터 4 진입 계단 → "여기서부터 막힌다"는 체감. 0.8.3 에서 각성을 고치며 1.15 → 1.32 (31단계부터 적 +15%) */
+const WALL_STEP = 1.32;
+/** 마지막 60단계는 웨이브 8개에 방패병이 이어져 같은 전투력에서 유독 어려웠다 → 마릿수만 줄여 다른 단계와 맞춤 (docs v0.8.3) */
+const FINAL_EASE = 0.85;
+
 export function stagePower(id: number): number {
   if (id <= EASY_UNTIL) return 1.7 + 0.075 * (id - 1); // 1.7 → 3.9
-  // 챕터 4 진입 시 +20% 계단 → "여기서부터 막힌다"는 체감, 이후 4.5%씩 복리
-  return (1.7 + 0.075 * (EASY_UNTIL - 1)) * 1.15 * Math.pow(1.045, id - EASY_UNTIL); // 31: 4.7, 40: 6.9, 50: 10.8, 60: 16.7
+  return (1.7 + 0.075 * (EASY_UNTIL - 1)) * WALL_STEP * Math.pow(1.045, id - EASY_UNTIL); // 31: 5.3, 40: 7.9, 50: 12.3, 60: 19.2
 }
 
 /** 첫 클리어 골드. 31부터는 강화 비용이 빨리 오르므로 보상도 5%씩 복리로 (반복 판수가 끝없이 늘지 않게) */
@@ -80,7 +84,7 @@ function makeStage(id: number): StageDef {
   const waves: WaveDef[] = [];
   for (let w = 0; w < waveCount; w++) {
     const last = w === waveCount - 1;
-    let budget = 6 + w * 2.2 + Math.min(10, id * 0.12);
+    let budget = (6 + w * 2.2 + Math.min(10, id * 0.12)) * (id === CHAPTERS.length * STAGES_PER_CHAPTER ? FINAL_EASE : 1);
     if (elite && last) budget *= 1.6;
     const counts = new Map<string, number>();
     // 웨이브마다 주력 적 2종을 골라 섞는다

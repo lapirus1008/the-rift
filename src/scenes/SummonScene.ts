@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { load, performSummon, SummonOutcome, SummonPay, summonDaily, GOLD_SUMMON_COST, GOLD_SUMMON_DAILY, FREE_SUMMON_DAILY } from '../core/save';
 import { perUnitRates, effectiveLegend, PITY, RATES, OVERFLOW_GEMS, LOG_SIZE, SUMMON_COST_1, SUMMON_COST_10, PullResult } from '../core/gacha';
-import { UNITS, RARITY_COLOR, RARITY_NAME, SPECIAL_IDS, MAX_AWAKEN } from '../data/units';
-import { W, H, C, txt, button, panel, toast, hex, topBar, TopBar, Button } from '../ui/theme';
+import { UNITS, RARITY_COLOR, RARITY_NAME, SPECIAL_IDS, MAX_AWAKEN, AWAKEN_CARDS } from '../data/units';
+import { W, H, C, txt, button, panel, toast, hex, topBar, TopBar, Button, fit } from '../ui/theme';
 import { openSettings } from '../ui/settings';
 import { texKey } from './BootScene';
 import { sfx } from '../core/sfx';
@@ -53,8 +53,8 @@ export class SummonScene extends Phaser.Scene {
     this.tweens.add({ targets: this.freeDot, scale: 1.2, yoyo: true, repeat: -1, duration: 500 });
     this.goldBtn = button(this, W / 2 + 165, 850, 290, 90, '', () => this.doPull(1, 'gold'), 0x6a5a1a, 22);
 
-    txt(this, W / 2, 928, `중복 획득 시 각성 (능력치 +15%, 최대 ${MAX_AWAKEN}단계)`, 17, C.dim);
-    txt(this, W / 2, 954, `최대 각성 후 중복은 보석 환급 (희귀 ${OVERFLOW_GEMS.rare} · 영웅 ${OVERFLOW_GEMS.epic} · 전설 ${OVERFLOW_GEMS.legend})`, 15, C.dim);
+    fit(txt(this, W / 2, 928, `중복은 카드 1장 → 모아서 각성 (단계마다 능력치 +15%, 최대 ${MAX_AWAKEN}단계)`, 17, C.dim), W - 40);
+    fit(txt(this, W / 2, 954, `카드를 다 모은 뒤 중복은 보석 환급 (희귀 ${OVERFLOW_GEMS.rare} · 영웅 ${OVERFLOW_GEMS.epic} · 전설 ${OVERFLOW_GEMS.legend})`, 15, C.dim), W - 40);
     button(this, W / 2 - 220, 1040, 200, 72, '확률 정보', () => this.showRates(), C.panelLight, 20);
     button(this, W / 2, 1040, 200, 72, '소환 기록', () => this.showLog(), C.panelLight, 20);
     button(this, W / 2 + 220, 1040, 200, 72, '보유 용사', () => this.scene.start('BagEdit'), C.panelLight, 20);
@@ -154,10 +154,10 @@ export class SummonScene extends Phaser.Scene {
       const rr = txt(this, 0, 76, RARITY_NAME[r.rarity], 16, RARITY_COLOR[r.rarity], true);
       card.add([g, glow, img, nm, rr]);
       const o = outcomes[i];
-      if (o.kind === 'new') card.add(txt(this, cw / 2 - 26, -ch / 2 + 14, 'NEW', 16, C.good, true));
-      else if (o.kind === 'awaken') card.add(txt(this, cw / 2 - 34, -ch / 2 + 14, `각성 ${o.level}`, 14, C.gold, true));
-      else card.add(txt(this, cw / 2 - 34, -ch / 2 + 14, `보석+${o.gems}`, 14, RARITY_COLOR.rare, true));
-      if (r.pityHit) card.add(txt(this, -cw / 2 + 26, -ch / 2 + 14, '천장', 14, RARITY_COLOR.legend, true));
+      // 새 용사 / 중복 = 각성 카드 (다 모였으면 초록) / 다 모은 뒤 = 보석
+      const [tag, color] = o.kind === 'new' ? ['NEW', C.good] : o.kind === 'card' ? [`카드 ${o.have}/${o.need}`, o.have >= o.need ? C.good : C.gold] : [`보석 +${o.gems}`, RARITY_COLOR.rare];
+      card.add(fit(txt(this, cw / 2 - 8, -ch / 2 + 16, tag, 14, color, true).setOrigin(1, 0.5), r.pityHit ? 66 : cw - 16));
+      if (r.pityHit) card.add(txt(this, -cw / 2 + 28, -ch / 2 + 16, '천장', 14, RARITY_COLOR.legend, true));
       layer.add(card);
       this.tweens.add({
         targets: card, scaleX: scale, scaleY: scale, delay: i * 140, duration: 180, ease: 'Back.out',
@@ -180,25 +180,27 @@ export class SummonScene extends Phaser.Scene {
   private showRates() {
     const layer = this.add.container(0, 0).setDepth(1000);
     layer.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.75).setInteractive());
-    layer.add(panel(this, W / 2, 630, 660, 960));
-    layer.add(txt(this, W / 2, 200, '확률 정보', 34, C.white, true));
+    layer.add(panel(this, W / 2, 640, 660, 1100));
+    layer.add(txt(this, W / 2, 142, '확률 정보', 34, C.white, true));
     const rows = perUnitRates();
     rows.forEach((r, i) => {
-      const y = 290 + i * 62;
+      const y = 218 + i * 58;
       layer.add(this.add.image(150, y, texKey(r.id)).setDisplaySize(52, 52));
       layer.add(txt(this, 240, y, RARITY_NAME[r.rarity], 22, RARITY_COLOR[r.rarity], true));
       layer.add(txt(this, 380, y, UNITS[r.id].name, 22).setOrigin(0.5));
       layer.add(txt(this, 560, y, `${(r.rate * 100).toFixed(2)}%`, 22, C.gold, true));
     });
-    const y0 = 290 + rows.length * 62;
+    const y0 = 218 + rows.length * 58;
     const eff = effectiveLegend();
+    const need = (r: 'rare' | 'epic' | 'legend') => AWAKEN_CARDS[r].reduce((a, b) => a + b, 0);
     const notes = [
       `· 등급 확률: 전설 ${(RATES.legend * 100).toFixed(1)}% / 영웅 ${(RATES.epic * 100).toFixed(1)}% / 희귀 ${(RATES.rare * 100).toFixed(1)}%`,
       '· 같은 등급 안의 용사는 모두 같은 확률이며, 소환마다 독립 추첨',
       `· 천장: ${PITY}회 동안 전설이 없으면 ${PITY}번째는 전설 확정`,
       `   (천장 포함 평균 ${eff.avgPulls.toFixed(1)}회에 전설 1명 = 실질 ${(eff.rate * 100).toFixed(2)}%)`,
       '· 10회 소환: 앞 9명이 모두 희귀면 10번째는 전설 3% / 영웅 97%',
-      `· 최대 각성 후 중복: 보석 환급 (희귀 ${OVERFLOW_GEMS.rare} / 영웅 ${OVERFLOW_GEMS.epic} / 전설 ${OVERFLOW_GEMS.legend})`,
+      `· 중복: 그 용사 카드 1장. 최대 각성(${MAX_AWAKEN}단계)까지 희귀 ${need('rare')}장 / 영웅 ${need('epic')}장 / 전설 ${need('legend')}장`,
+      `· 카드를 다 모은 뒤 중복: 보석 환급 (희귀 ${OVERFLOW_GEMS.rare} / 영웅 ${OVERFLOW_GEMS.epic} / 전설 ${OVERFLOW_GEMS.legend})`,
       `· 무료 소환(하루 ${FREE_SUMMON_DAILY}회)·골드 소환(하루 ${GOLD_SUMMON_DAILY}회)도 확률·천장 동일`,
       `· 소환 결과는 기기에 저장되며 최근 ${LOG_SIZE}회 기록을 볼 수 있음`,
     ];
@@ -208,7 +210,7 @@ export class SummonScene extends Phaser.Scene {
       layer.add(t);
       ny += t.height + 2;
     }
-    layer.add(button(this, W / 2, 1050, 260, 70, '닫기', () => layer.destroy(), C.panelLight, 26).root);
+    layer.add(button(this, W / 2, 1138, 260, 70, '닫기', () => layer.destroy(), C.panelLight, 26).root);
   }
 
   /** 최근 소환 기록 (최신순) */

@@ -211,10 +211,11 @@ async function run(browser, part) {
     fail(`${where}: ${key} 화면으로 가지 않음 (지금 ${await active()})`);
     return false;
   };
+  /** 세이브 넣기. 바뀐 점 알림(news)은 이미 읽은 것으로 둔다 (알림 검사 때만 news: 0) */
   const save = (data) =>
     ev((d) => {
       localStorage.clear();
-      if (d) localStorage.setItem('riftstack.save.v1', JSON.stringify(d));
+      if (d) localStorage.setItem('riftstack.save.v1', JSON.stringify({ news: 99, ...d }));
     }, data);
   const boot = async () => {
     await page.goto(URL);
@@ -335,7 +336,7 @@ async function run(browser, part) {
     // 전설 소환: 전체 화면 그림 → 눌러서 넘기기 → 카드 → 확인. 희귀는 그림 없이 바로 카드
     await ev(() => window.game.scene.getScene('Summon').reveal(
       ['dragon', 'riftchild', 'dragon', 'guard'].map((id) => ({ id, rarity: id === 'guard' ? 'rare' : 'legend', pityHit: false })),
-      [0, 1, 2, 3].map(() => ({ kind: 'new' })),
+      [{ kind: 'new' }, { kind: 'card', have: 1, need: 1 }, { kind: 'refund', gems: 100 }, { kind: 'card', have: 34, need: 35 }],
     ));
     for (const name of ['용기사', '균열의 아이']) {
       await sleep(1600);
@@ -347,10 +348,19 @@ async function run(browser, part) {
     await sleep(1800);
     if (await ev(() => window.__pt.find('화면을 누르면 계속'))) fail('전설 소환 그림이 같은 용사로 두 번 나옴');
     await shot('06_splash_cards');
+    for (const t of ['NEW', '카드 1/1', '보석 +100', '카드 34/35']) if (!(await ev((l) => window.__pt.find(l), t))) fail(`소환 결과에 "${t}" 표시가 없음`);
     if (await tap('확인')) ok('전설 소환: 그림 2장 → 카드 → 확인');
     if (await ev(() => window.game.scene.getScene('Summon').busy)) fail('전설 소환 뒤 소환 버튼이 풀리지 않음');
     await tap('확률 정보');
     await layout('확률 정보 창');
+    await shot('06_rates');
+    // 설명이 늘어나도 [닫기] 버튼과 겹치지 않아야 함
+    const over = await ev(() => {
+      const list = window.game.scene.getScene('Summon').children.list.flatMap((o) => o.list ?? []);
+      const notes = list.filter((o) => o.type === 'Text' && /^( {3}\(|·)/.test(o.text)).map((o) => o.getBounds().bottom);
+      return { n: notes.length, gap: window.__pt.find('닫기').y - 35 - Math.max(...notes) };
+    });
+    if (over.n < 8 || over.gap < 4) fail(`확률 정보: 설명 ${over.n}줄이 닫기 버튼과 겹침 (간격 ${Math.round(over.gap)})`);
     await tap('닫기');
     await tap('소환 기록');
     await layout('소환 기록 창');
@@ -418,6 +428,7 @@ async function run(browser, part) {
   await expectScene('Menu', '길드 → 로비');
   await tap('이어서 도전', false);
   await layout('스테이지 정보 창');
+  if (!(await ev(() => window.__pt.find('용사 카드 2장', false)))) fail('스테이지 정보 창 보상에 용사 카드가 없음');
   await shot('10_stage');
   if (!(await ev(() => window.__pt.find('친구하나')))) fail('스테이지 정보 창의 지원군 목록에 친구가 없음');
   await tap('X');
@@ -456,6 +467,33 @@ async function run(browser, part) {
   else ok('용사 강화: 알림 · 1레벨 · 한 번에 고르게 · 되돌리기');
   await tap('로비로');
   await expectScene('Menu', '강화 → 로비');
+  // 각성: 예전 세이브로 켜면 바뀐 점을 한 번만 알림 → 카드 + 골드로 직접 각성. 카드가 모자라면 안 됨
+  await save({ version: 1, econ: 2, news: 0, gold: 1100, stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 }, levels: { knight: 30, archer: 30, spear: 30, priest: 30, mage: 30, bomber: 30 }, owned: { guard: 4 }, cards: { mage: 3, guard: 34 }, bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'] });
+  await boot();
+  if (!(await ev(() => window.__pt.find('각성이 바뀌었어요')))) fail('예전 세이브인데 바뀐 점 알림이 없음');
+  await layout('바뀐 점 알림');
+  await shot('12_news');
+  await tap('확인');
+  await boot();
+  if (await ev(() => window.__pt.find('각성이 바뀌었어요'))) fail('바뀐 점 알림이 두 번 나옴');
+  if (!(await ev(() => window.__pt.find('▲')))) fail('각성할 수 있는데 로비에 알림이 없음');
+  await tap('용사 강화');
+  await layout('용사 강화 (각성 가능)', true);
+  await tap('각성 0 카드 3/2');
+  await layout('각성 창');
+  await shot('12_awaken');
+  await tap('각성하기', false);
+  const u3 = await sv();
+  if (u3.owned.mage !== 2 || u3.cards.mage !== 1 || u3.gold !== 100) fail(`각성이 되지 않음 (마법사 ${u3.owned.mage}, 카드 ${u3.cards.mage}, 골드 ${u3.gold})`);
+  await sleep(1400);
+  if (!(await ev(() => window.__pt.find('각성 1 카드 1/8')))) fail('각성 뒤 강화 화면의 단계·카드 표시가 바뀌지 않음');
+  await tap('각성 3 카드 34/35');
+  await tap('각성하려면 카드 1장 더 필요');
+  if ((await sv()).owned.guard !== 4) fail('카드가 모자란데 각성됨');
+  else ok('각성: 바뀐 점 알림 한 번 · 카드 2장 + 1,000골드 · 카드가 모자라면 막힘');
+  await tap('닫기');
+  await tap('로비로');
+  await expectScene('Menu', '각성 → 로비');
   // 업적·도감 보상: 한 번만 받아져야 함
   await save({ version: 1, gems: 0, stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 }, kills: { slime: 5 }, bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'] });
   await boot();
@@ -763,6 +801,10 @@ async function run(browser, part) {
       break;
     }
     ok(`S${i}: 승리`);
+    // 이길 때마다 기본 용사 카드 2장, 결과 화면에도 표시
+    const cardSum = await ev(() => Object.values(JSON.parse(localStorage.getItem('riftstack.save.v1')).cards ?? {}).reduce((a, b) => a + b, 0));
+    if (cardSum !== i * 2) fail(`S${i}: 승리 카드가 ${cardSum}장 (기대 ${i * 2}장)`);
+    if (!(await ev(() => window.__pt.find('용사 카드')))) fail(`S${i}: 결과 화면에 용사 카드가 안 보임`);
     if (i < stages) {
       await tap('다음 스테이지');
       await sleep(600);
@@ -1163,6 +1205,8 @@ async function run(browser, part) {
   if ((await ev(() => window.__pt.state())).stage !== 32) fail('패배판이 32스테이지가 아님');
   if (r1 !== 'lose') fail(`패배판1: 약한 가방 + 한 열만 썼는데 결과가 ${r1}`);
   else ok('패배판1: 성벽이 뚫려 패배');
+  const lostCards = await ev(() => ({ n: Object.keys(JSON.parse(localStorage.getItem('riftstack.save.v1')).cards ?? {}).length, shown: !!window.__pt.find('용사 카드') }));
+  if (lostCards.n || lostCards.shown) fail(`졌는데 용사 카드를 받음 ${JSON.stringify(lostCards)}`);
   if (!pauseChecked) notes.push('일시정지 검사를 못 함');
   if (!fedChecked) notes.push('가득 찬 열 흡수 검사를 못 함 (판이 차기 전에 끝남)');
   await tap('다시 하기');

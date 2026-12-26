@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Bag, shuffle } from '../core/Bag';
 import { Board, Stackable } from '../core/Board';
-import { load, persist, awakenOf, clearedStage, addMission, addStat, recordEndless, useSupport, useRaid, addRaidRun, raidLeft, upgradable } from '../core/save';
+import { load, persist, awakenOf, clearedStage, addMission, addStat, recordEndless, useSupport, useRaid, addRaidRun, raidLeft, upgradable, addWinCards } from '../core/save';
 import { bagPower } from '../core/power';
 import { Support, supportName, publish } from '../core/friends';
 import { UNITS, UnitDef, starMul, starMarks, starName, levelMul, awakenMul, RARITY_COLOR } from '../data/units';
@@ -2237,6 +2237,7 @@ export class BattleScene extends Phaser.Scene {
     }
     save.gold += gold;
     save.gems += gems;
+    const cards = win ? addWinCards(save) : [];
     persist();
     void publish(save);
 
@@ -2249,8 +2250,9 @@ export class BattleScene extends Phaser.Scene {
     if (win) this.winners(d);
     if (win) txt(this, W / 2, 505, starsText(stars), 64, C.gold, true).setDepth(d);
     else txt(this, W / 2, 505, `웨이브 ${this.waveIdx}/${this.stage.waves.length} 돌파`, 28).setDepth(d);
-    const goldTxt = txt(this, W / 2, 580, `+${gold} 골드`, 32, C.gold, true).setDepth(d);
-    if (gems) txt(this, W / 2, 625, `+${gems} 보석`, 32, RARITY_COLOR.rare, true).setDepth(d);
+    const goldTxt = txt(this, gems ? W / 2 - 130 : W / 2, 576, `+${gold} 골드`, 32, C.gold, true).setDepth(d);
+    if (gems) txt(this, W / 2 + 150, 576, `+${gems} 보석`, 32, RARITY_COLOR.rare, true).setDepth(d);
+    if (cards.length) this.cardRow(cards, 628, d);
     const unlockedNow = win && !prevStars ? Object.values(UNITS).filter((x) => x.rarity === 'common' && x.unlockStage === this.stage.id) : [];
     const newSkill = win && !prevStars ? Object.values(SKILLS).find((k) => k.unlock === this.stage.id) : undefined;
     if (newSkill) txt(this, W / 2, 698, `새 스킬 해금: ${newSkill.name}`, 22, newSkill.color).setDepth(d);
@@ -2281,7 +2283,7 @@ export class BattleScene extends Phaser.Scene {
         const s = load();
         s.gold += gold;
         persist();
-        goldTxt.setText(`+${gold * 2} 골드 (2배!)`);
+        fit(goldTxt.setText(`+${gold * 2} 골드 (2배!)`), gems ? 270 : 540);
         ad.setText('받기 완료');
         ad.setEnabled(false);
       }, 0x3f9560, 22);
@@ -2291,6 +2293,21 @@ export class BattleScene extends Phaser.Scene {
     const next = STAGES.find((s) => s.id === this.stage.id + 1);
     if (win && next) button(this, W / 2 + 140, 770, 240, 80, '다음 스테이지', () => this.scene.start('Battle', { stageId: next.id }), 0x3f9560, 24).root.setDepth(d);
     else button(this, W / 2 + 140, 770, 240, 80, '다시 하기', () => this.scene.start('Battle', { stageId: this.stage.id }), 0x3f9560, 26).root.setDepth(d);
+  }
+
+  /** 승리 보상 카드 한 줄: 얼굴 + 이름 +장수 */
+  private cardRow(ids: string[], y: number, d: number) {
+    const row = this.add.container(0, y).setDepth(d);
+    const label = txt(this, 0, 0, '용사 카드', 20, C.dim).setOrigin(0, 0.5);
+    row.add(label);
+    let x = label.width + 14;
+    for (const id of new Set(ids)) {
+      const img = this.add.image(x + 24, 0, texKey(id)).setDisplaySize(48, 48);
+      const t = txt(this, x + 54, 0, `${UNITS[id].name} +${ids.filter((k) => k === id).length}`, 21, C.white, true).setOrigin(0, 0.5);
+      row.add([img, t]);
+      x += 54 + t.width + 18;
+    }
+    row.setX(W / 2 - (x - 18) / 2);
   }
 
   // ── 길드 레이드 ─────────────────────────────────────────

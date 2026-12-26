@@ -43,6 +43,6 @@ export const GEM_PACKS: ShopProduct[] = [
 
 export const ALL_PRODUCTS = [...PACKAGES, ...GEM_PACKS];
 
-/** 보석 → 골드 교환 (진행도가 높을수록 많이 받음) */
+/** 보석 → 골드 교환. 30단계 기준 보석 100 = 3,000골드 = 반복 클리어 3판쯤. 더 후하면 반복도 각성 골드도 의미를 잃는다 */
 export const goldExchange = (gemCost: number, clearedStage: number) =>
-  Math.round(((3000 + 400 * clearedStage) * (gemCost / 100) * (gemCost >= 500 ? 1.1 : 1)) / 100) * 100;
+  Math.round(((1500 + 50 * clearedStage) * (gemCost / 100) * (gemCost >= 500 ? 1.1 : 1)) / 50) * 50;

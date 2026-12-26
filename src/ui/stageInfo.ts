@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { StageDef, recommendedPower, endlessStage, ENDLESS_REWARDS } from '../data/stages';
 import { ENEMIES } from '../data/enemies';
 import { UNITS } from '../data/units';
-import { load, bagValid, dayKey, supportState, SUPPORT_DAILY } from '../core/save';
+import { load, bagValid, dayKey, supportState, SUPPORT_DAILY, WIN_CARDS } from '../core/save';
 import { bagPower, verdict } from '../core/power';
 import { mercenary, toSupport, Support } from '../core/friends';
 import { sfx } from '../core/sfx';
@@ -59,7 +59,7 @@ export function openStageInfo(scene: Phaser.Scene, stage: StageDef | null) {
   // ── 보상 ──
   add(txt(scene, 60, top + 520, '보상', 20, C.accent, true).setOrigin(0, 0.5));
   const lines = stage
-    ? [stars ? `다시 클리어: 골드 ${Math.round(stage.reward * 0.8).toLocaleString()}까지` : `첫 클리어: 골드 ${stage.reward.toLocaleString()}까지 · 보석 ${stage.gems}`, stars === 3 ? '별 3개 보너스: 받음' : '별 3개 보너스: 보석 20 (성벽 피해 없이)']
+    ? [`${stars ? `다시 클리어: 골드 ${Math.round(stage.reward * 0.8).toLocaleString()}까지` : `첫 클리어: 골드 ${stage.reward.toLocaleString()}까지 · 보석 ${stage.gems}`} · 용사 카드 ${WIN_CARDS}장`, stars === 3 ? '별 3개 보너스: 받음' : '별 3개 보너스: 보석 20 (성벽 피해 없이)']
     : ['막아낸 웨이브가 많을수록 골드를 많이 받아요', '처음 넘은 3웨이브마다 보석 (한 번씩)'];
   lines.forEach((l, i) => add(txt(scene, cx, top + 556 + i * 32, l, 19)));
 

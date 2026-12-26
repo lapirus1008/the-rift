@@ -97,7 +97,7 @@ describe('친구', () => {
   });
   it('남이 보낸 값은 범위 안으로', () => {
     const c = cleanCard({ ...card, power: 1e12, lv: 999, stage: -5, aw: 9, bag: ['x', 'mage'] })!;
-    expect([c.power, c.lv, c.stage, c.aw, c.bag]).toEqual([99999, 30, 0, 0, ['mage']]);
+    expect([c.power, c.lv, c.stage, c.aw, c.bag]).toEqual([99999, 30, 0, 5, ['mage']]);
     expect(cleanCard({ ...card, hero: 'constructor' })).toBeNull();
   });
   it('별명 거르기', () => {

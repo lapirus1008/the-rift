@@ -15,6 +15,7 @@ import { W, H, C, txt, button, panel, toast, starsText, topBar, drawBar, popup, 
 import { texKey, ensureBg } from './BootScene';
 import { RARITY_COLOR } from '../data/units';
 import { SUMMON_COST_1 } from '../core/gacha';
+import { NEWS, NEWS_ID } from '../data/news';
 
 /** 지도 위 스테이지 자리 (아래에서 위로 굽이치는 길) */
 const NODE = [
@@ -129,6 +130,19 @@ export class MenuScene extends Phaser.Scene {
     const freeLeft = summonDaily(save).free;
     if (freeLeft > 0 || save.gems >= SUMMON_COST_1) this.dot(516, 1150, freeLeft > 0 ? '무료' : '!');
     button(this, 622, 1190, 160, 92, '상점', () => this.scene.start('Shop'), 0x4a72c0, 24);
+    this.showNews();
+  }
+
+  /** 업데이트로 바뀐 점을 한 번만 알린다 (아직 진행이 없는 사람에게는 안 보여 준다) */
+  private showNews() {
+    const s = load();
+    if (s.news >= NEWS_ID) return;
+    s.news = NEWS_ID;
+    persist();
+    if (!clearedStage(s)) return;
+    const { layer, top, bottom, close } = popup(this, NEWS.title, 560, undefined, C.gold);
+    NEWS.lines.forEach((l, i) => layer.add(fit(txt(this, 62, top + 130 + i * 58, `· ${l}`, 20).setOrigin(0, 0.5), 600)));
+    layer.add(button(this, W / 2, bottom - 62, 260, 76, '확인', close, 0x3f9560, 26).root);
   }
 
   /** 빨간 알림 점 */
