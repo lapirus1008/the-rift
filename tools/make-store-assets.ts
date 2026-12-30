@@ -1,7 +1,8 @@
 /**
- * 앱 아이콘 / 스플래시 / 스토어 그래픽 이미지 생성 (임시 도트 기반).
+ * 스플래시 / 스토어 그래픽 이미지 생성 (임시 도트 기반).
  * 드리미나 그림이 src/assets/sprites 에 있으면 그걸 우선 사용.
- *   npx tsx tools/make-store-assets.ts && npx @capacitor/assets generate --android
+ *   npx tsx tools/make-store-assets.ts
+ * 앱 아이콘은 node tools/make-icon.mjs 로 따로 만든다 (@capacitor/assets 로 다시 만들면 아이콘이 덮어써진다).
  */
 import sharp from 'sharp';
 import fs from 'node:fs';
@@ -48,16 +49,6 @@ async function compose(w: number, h: number, layers: { id: string; size: number;
 fs.mkdirSync('assets', { recursive: true });
 fs.mkdirSync('store', { recursive: true });
 
-// 앱 아이콘 (1024) — 용기사 + 기사
-const icon = await compose(1024, 1024, [
-  { id: 'knight', size: 520, x: 330, y: 600 },
-  { id: 'dragon', size: 640, x: 620, y: 560 },
-]);
-await icon.toFile('assets/icon-only.png');
-await sharp('assets/icon-only.png').resize(512, 512).toFile('store/icon-512.png');
-// 어댑티브 아이콘 (안드로이드): 전경/배경 분리
-await (await compose(1024, 1024, [{ id: 'dragon', size: 560, x: 512, y: 540 }])).toFile('assets/icon-foreground.png');
-await sharp(Buffer.from(bgSvg(1024, 1024))).png().toFile('assets/icon-background.png');
 // 스플래시
 const splashLayers = [{ id: 'dragon', size: 700, x: 1366, y: 1300 }];
 await (await compose(2732, 2732, splashLayers)).toFile('assets/splash.png');
@@ -72,4 +63,4 @@ await (await compose(1024, 500, [
   { id: 'riftchild', size: 200, x: 724, y: 290 },
   { id: 'mage', size: 170, x: 884, y: 300 },
 ], title)).toFile('store/feature-1024x500.png');
-console.log('done: assets/*.png, store/icon-512.png, store/feature-1024x500.png');
+console.log('done: assets/splash*.png, store/feature-1024x500.png');
