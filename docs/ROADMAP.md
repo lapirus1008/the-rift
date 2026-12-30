@@ -47,7 +47,7 @@
   ```
 - [ ] GitHub Secrets 등록 → Actions 수동 실행 → 서명된 `.aab` 다운로드
 - [ ] targetSdk 확인: 신규 앱/업데이트는 **Android 16 (API 36)** 타깃 필요 → 현재 프로젝트 36 ✅
-- [x] 앱 아이콘/스플래시 (`npx @capacitor/assets generate`)
+- [x] 앱 아이콘/스플래시 (`tools/make-icon.mjs`, `tools/make-store-assets.mjs`)
 
 ### 3-3. 스토어 등록정보
 - [ ] 앱 이름, 짧은 설명(80자), 전체 설명

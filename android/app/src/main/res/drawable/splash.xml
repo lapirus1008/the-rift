@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 앱 시작 화면: 배경색 + 가운데 그림. 화면 비율이 달라도 그림이 늘어나지 않는다. 그림은 tools/make-store-assets.mjs -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg" />
+    <item>
+        <bitmap android:gravity="center" android:src="@drawable/splash_art" />
+    </item>
+</layer-list>
