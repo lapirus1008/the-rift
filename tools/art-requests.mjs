@@ -131,6 +131,7 @@ const ITEMS = [
 /** 4장 중 한 장만 빠진 번호 → 그 한 장만 부탁한다 (나온 4장 중 고른다) */
 const ONE = {
   43: { p: ground('Pale grey-green marble tiles, bright like soft daylight', 'Old stone coffins and lit candles', 'Soft pale green light').replace('calm, dark, even', 'calm, bright, even').replace('dark sky', 'pale sky'), what: '돌 관이 있는 방', cmd: 'bg ch2_2' },
+  45: { p: ground('Light sandy packed dirt, bright and soft like daylight', 'A tall fence of wooden spiked palisades and small torches', 'Warm late afternoon light').replace('calm, dark, even', 'calm, bright, even').replace('dark sky', 'pale sky'), what: '바깥 울타리', cmd: 'bg ch4_1' },
   63: { p: attack('the green hooded archer', 'bow arm stretched forward right after releasing the arrow, the bowstring straight, no arrow anywhere, the other hand open beside the cheek', R), what: '화살을 쏜 직후', cmd: 'sprite archer_atk3 --px <원본px/게임px> --cx <몸 중심 x>' },
   66: { p: attack('the white bearded wizard in the purple robe', 'leaning back with his staff pulled back behind his shoulder, the cyan orb starting to glow, about to cast', R), what: '지팡이를 뒤로 당긴 준비', cmd: 'sprite mage_atk0 --px <원본px/게임px> --cx <몸 중심 x>' },
 };
@@ -138,7 +139,7 @@ for (const i of ITEMS) if (ONE[i.no]) Object.assign(i, { g: '한 장만 더', n:
 
 /** 아직 못 받은 번호. 나머지는 게임에 넣었다 (요청서에서 뺀다) */
 /** 이미 받은 번호 */
-const DONE = [42, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 75];
+const DONE = [42, 44, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 75];
 const LEFT = Array.from({ length: 34 }, (_, i) => 42 + i).filter((n) => !DONE.includes(n));
 /** 요청서에 보여 줄 순서 (급한 것부터) */
 const ORDER = ['보스 추가 동작', '몬스터 걷기와 피격', '한 장만 더', '밝은 전장 배경'];
@@ -181,7 +182,7 @@ ${RULES.map((r) => `- ${r}`).join('\n')}
 | 번호 | 내용 | 만드는 횟수 (한 번에 4장) |
 |---|---|---|
 | 1~41 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
-| ${DONE.join(', ')} | 용사·몬스터·보스 추가 동작, 균열 입구 배경 | 완료 |
+| ${DONE.join(', ')} | 용사·몬스터·보스 추가 동작, 전장 배경 | 완료 |
 ${groups.map(({ g, list }) => `| ${range(list)} | ${g} | ${list.length} |`).join('\n')}
 
 `;

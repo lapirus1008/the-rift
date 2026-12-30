@@ -13,8 +13,8 @@ const ci = args.indexOf('--crop');
 const crop = ci >= 0 ? args.splice(ci, 2)[1].split(',').map(Number) : null;
 const full = process.argv.includes('--full');
 const [input, id] = args;
-if (!input || !/^(ch[1-6](_[1-4])?|endless|splash_\w+)$/.test(id ?? '')) {
-  console.error('사용법: npm run bg -- <그림> <ch1~ch6 | endless | splash_용사id>');
+if (!input || !/^(ch[1-6](_[1-4])?|endless(_[1-4])?|splash_\w+)$/.test(id ?? '')) {
+  console.error('사용법: npm run bg -- <그림> <ch1~ch6(_1~4) | endless(_1~4) | splash_용사id>');
   process.exit(1);
 }
 mkdirSync('src/assets/bg', { recursive: true });

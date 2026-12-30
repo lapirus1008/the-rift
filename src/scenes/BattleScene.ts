@@ -13,7 +13,7 @@ import { DMG_FONT } from '../art/fx';
 import { STAGES, StageDef, recommendedPower, endlessStage, endlessPower, endlessGold, ENDLESS_UNLOCK } from '../data/stages';
 import { W, H, C, txt, button, panel, toast, starsText, hex, drawBar, fit } from '../ui/theme';
 import { adsAvailable, adsLeft, showRewarded } from '../core/ads';
-import { texKey, ensureBg, stageBg, loadStageBg } from './BootScene';
+import { texKey, ensureBg, stageBg, endlessBg, loadStageBg } from './BootScene';
 import { sfx, setMusicMode, vibrate } from '../core/sfx';
 import { FEED_MAX, FEED_ATK, FEED_HP } from '../core/feed';
 import { BlessId, Blessing, BLESS_BY_ID, rollBlessings } from '../data/blessings';
@@ -200,6 +200,7 @@ export class BattleScene extends Phaser.Scene {
 
   private phase: Phase = 'intro';
   private waveIdx = 0;
+  private fieldImg!: Phaser.GameObjects.Image;
   private baseHp = 20;
   /** 이번 전투에서 광고 이어하기를 썼는지 (전투당 1회) */
   private revived = false;
@@ -358,7 +359,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private get bgId() {
-    return this.endless || this.raid ? 'endless' : stageBg(this.stage.chapter, this.stage.id, this.stage.boss);
+    if (this.raid) return endlessBg(99);
+    return this.endless ? endlessBg(this.waveIdx) : stageBg(this.stage.chapter, this.stage.id, this.stage.boss);
   }
 
   preload() {
@@ -367,7 +369,7 @@ export class BattleScene extends Phaser.Scene {
 
   create() {
     setMusicMode('battle');
-    this.add.image(W / 2, H / 2, this.bakeField(ensureBg(this, this.bgId)));
+    this.fieldImg = this.add.image(W / 2, H / 2, this.bakeField(ensureBg(this, this.bgId)));
     this.gBoard = this.add.graphics().setDepth(1);
     this.drawBoard();
     this.buildWall();
@@ -402,10 +404,10 @@ export class BattleScene extends Phaser.Scene {
 
   // ── 보드/HUD 그리기 ─────────────────────────────────────
   /** 배경·발판·칸·성탑은 움직이지 않으므로 그림 한 장으로 합친다 → 매 프레임 겹쳐 그리지 않아 가볍다 */
-  private bakeField(bg: string): string {
+  private bakeField(bg: string, keep = ''): string {
     const key = `field_${bg}`;
     if (this.textures.exists(key)) return key;
-    for (const k of this.textures.getTextureKeys()) if (k.startsWith('field_')) this.textures.remove(k);
+    for (const k of this.textures.getTextureKeys()) if (k.startsWith('field_') && k !== keep) this.textures.remove(k);
     const cv = document.createElement('canvas');
     cv.width = W;
     cv.height = H;
@@ -428,6 +430,28 @@ export class BattleScene extends Phaser.Scene {
     c.restore();
     this.textures.addCanvas(key, cv);
     return key;
+  }
+
+  /** 무한 균열: 8웨이브마다 다음 풍경을 불러와 서서히 바꾸고, 앞 그림은 메모리에서 지운다 */
+  private shiftBg() {
+    const id = this.bgId;
+    const old = this.fieldImg;
+    if (!this.endless || old.texture.key === `field_bg_${id}`) return;
+    loadStageBg(this, id);
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      if (!this.textures.exists(`bg_${id}`) || this.fieldImg !== old) return;
+      const next = (this.fieldImg = this.add.image(W / 2, H / 2, this.bakeField(`bg_${id}`, old.texture.key)).setAlpha(0));
+      this.children.moveAbove(next, old);
+      this.tweens.add({
+        targets: next, alpha: 1, duration: 1400,
+        onComplete: () => {
+          const k = old.texture.key;
+          old.destroy();
+          this.textures.remove(k);
+        },
+      });
+    });
+    this.load.start();
   }
 
   private drawBoard() {
@@ -2096,6 +2120,7 @@ export class BattleScene extends Phaser.Scene {
     }
     persist();
     if (this.waveIdx >= this.stage.waves.length) return this.finish(true);
+    this.shiftBg();
     sfx.waveClear();
     this.cheer();
     this.banner('WAVE CLEAR', `생존 용사 ${Math.round(heal * 100)}% 회복`, () => this.offerBlessing());

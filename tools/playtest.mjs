@@ -1035,6 +1035,19 @@ async function run(browser, part) {
   await sleep(1500);
   const again = await ev(() => ({ s: window.__pt.state(), e: window.__pt.battle()?.endless }));
   if (!again.e || again.s.wave !== 0) fail('다시 도전이 무한 균열 1웨이브로 시작하지 않음');
+  // 8웨이브마다 풍경이 바뀌고, 앞 그림은 메모리에서 사라진다
+  const bgNow = () => ev(() => window.game.textures.getTextureKeys().filter((k) => /^(field_)?bg_endless_\d$/.test(k)).sort().join(' '));
+  const bg1 = await bgNow();
+  for (const n of [2, 3, 4]) {
+    await ev((w) => { const b = window.__pt.battle(); b.waveIdx = w; b.shiftBg(); }, (n - 1) * 8);
+    let got = '';
+    for (let i = 0; i < 30 && got !== `bg_endless_${n} field_bg_endless_${n}`; i++) (await sleep(200), (got = await bgNow()));
+    if (got !== `bg_endless_${n} field_bg_endless_${n}`) fail(`무한 균열 ${n}번째 풍경으로 바뀌지 않음: ${got}`);
+    await shot(`배경_endless_${n}`);
+  }
+  if (bg1 !== 'bg_endless_1 field_bg_endless_1') fail(`무한 균열 첫 풍경이 아님: ${bg1}`);
+  else ok('무한 균열: 풍경 4장이 차례로 바뀜');
+  await ev(() => { window.__pt.battle().waveIdx = 0; });
   // 여기서 끝내기 → 결과 화면
   await tapAt(660, 48);
   await sleep(400);
@@ -1098,10 +1111,10 @@ async function run(browser, part) {
   // 3) 일부러 성벽을 뚫리게 → 패배 → '다시 하기' → 다시 성벽 피격 (전투를 다시 시작할 때만 생기는 문제)
   console.log('\n▶ 성벽 피격 · 패배 · 다시 하기 · 판이 가득 찼을 때');
   const weak = { ...strong, levels: Object.fromEntries(units.map((k) => [k, 1])), stars: Object.fromEntries([...Array(31)].map((_, i) => [i + 1, 3])) };
-  await save(weak);
+  await save({ ...weak, stars: Object.fromEntries([...Array(60)].map((_, i) => [i + 1, 3])) });
   await boot();
   // 구간별 배경: 그림이 있는 구간은 그 그림으로 싸우고, 안 쓰는 배경은 메모리에서 지운다
-  const bgParts = readdirSync('src/assets/bg').filter((f) => /^ch[1-3]_\d\.webp$/.test(f)).map((f) => f.slice(0, 5));
+  const bgParts = readdirSync('src/assets/bg').filter((f) => /^ch[1-6]_\d\.webp$/.test(f)).map((f) => f.slice(0, 5));
   for (const id of bgParts) {
     const stageId = (Number(id[2]) - 1) * 10 + [2, 5, 8, 10][Number(id[4]) - 1];
     await ev((n) => {
@@ -1115,6 +1128,8 @@ async function run(browser, part) {
     await shot(`배경_${id}`);
   }
   ok(`구간별 배경 ${bgParts.length}장 확인`);
+  await save(weak);
+  await boot();
   // 균열의 아이: 별 없는 용사와만 합체, 별 붙은 다른 용사 위에는 함께 서고, 자기끼리 1성 → 2성 (열을 실제로 눌러서)
   await ev(() => {
     const g = window.game;

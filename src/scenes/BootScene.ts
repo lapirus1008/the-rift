@@ -37,9 +37,15 @@ export function stageBg(chapter: number, id: number, boss: boolean): string {
   return `ch${chapter}`;
 }
 
+/** 무한 균열 배경: 8웨이브마다 더 깊은 풍경 (endless_1~endless_4) */
+export function endlessBg(waveIdx: number): string {
+  for (let n = Math.min(4, 1 + Math.floor(waveIdx / 8)); n > 0; n--) if (bgUrl(`endless_${n}`)) return `endless_${n}`;
+  return 'endless';
+}
+
 /** 구간별 배경은 한 장이 메모리 약 3.7MB 라서 전투에 들어갈 때 그 한 장만 불러오고, 앞서 쓰던 것은 지운다 */
 export function loadStageBg(scene: Phaser.Scene, id: string) {
-  for (const k of scene.textures.getTextureKeys()) if (/^bg_ch\d_\d$/.test(k) && k !== `bg_${id}`) scene.textures.remove(k);
+  for (const k of scene.textures.getTextureKeys()) if (/^bg_(ch\d|endless)_\d$/.test(k) && k !== `bg_${id}`) scene.textures.remove(k);
   if (/_\d$/.test(id) && !scene.textures.exists(`bg_${id}`)) scene.load.image(`bg_${id}`, bgUrl(id));
 }
 

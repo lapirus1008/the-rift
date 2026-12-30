@@ -17,9 +17,8 @@
 | 번호 | 내용 | 만드는 횟수 (한 번에 4장) |
 |---|---|---|
 | 1~41 | 몬스터·보스·배경, 공격 자세, 소환 연출, 길드 보스와 그 움직임 | 완료 |
-| 42, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 75 | 용사·몬스터·보스 추가 동작, 균열 입구 배경 | 완료 |
-| 43, 63, 66 | 한 장만 더 | 3 |
-| 44~48 | 밝은 전장 배경 | 5 |
+| 42, 44, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 75 | 용사·몬스터·보스 추가 동작, 전장 배경 | 완료 |
+| 43, 45, 66 | 한 장만 더 | 3 |
 
 ---
 
@@ -38,16 +37,16 @@ Empty battlefield floor for a vertical mobile game, seen from high above, 9:16. 
 
 <sub>적용(Claude용): `npm run bg -- <그림> ch2_2`</sub>
 
-## 63. 궁수: 화살을 쏜 직후
+## 45. 오크 전초기지: 바깥 울타리
 
-- 비율: **1:1**
-- 참고 이미지: `art/refs/archer.jpg`
+- 비율: **9:16**
+- 참고 이미지: 없음
 
 ```
-Redraw the one character from the reference image in a new action pose: the green hooded archer, bow arm stretched forward right after releasing the arrow, the bowstring straight, no arrow anywhere, the other hand open beside the cheek. Body turned to the right. Keep exactly the same face, colors, clothes, equipment and body proportions as the reference, change only the pose. One single character, alone in the picture. Compact pose that fits inside a square. Pixel art game sprite with crisp square pixels, thick dark outline, flat shading, limited color palette, chibi proportions with a big head and a short body. Full body, nothing cut off, centered, large, filling about 80 percent of the picture. Plain pure white background, all four corners empty, no shadow, no text, no flying projectiles, no motion lines.
+Empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Light sandy packed dirt, bright and soft like daylight, calm, bright, even and low contrast across the whole center and lower half. A tall fence of wooden spiked palisades and small torches only along the left and right borders. A narrow glowing rift crack in a pale sky across the very top edge. Warm late afternoon light. Detailed pixel art with crisp square pixels. Deserted scenery only, no text.
 ```
 
-<sub>적용(Claude용): `npm run sprite -- <그림> archer_atk3 --px <원본px/게임px> --cx <몸 중심 x>`</sub>
+<sub>적용(Claude용): `npm run bg -- <그림> ch4_1`</sub>
 
 ## 66. 마법사: 지팡이를 뒤로 당긴 준비
 
@@ -59,67 +58,6 @@ Redraw the one character from the reference image in a new action pose: the whit
 ```
 
 <sub>적용(Claude용): `npm run sprite -- <그림> mage_atk0 --px <원본px/게임px> --cx <몸 중심 x>`</sub>
-
----
-
-# 밝은 전장 배경
-
-참고 이미지를 붙이지 마세요. 1·2챕터는 새 그림이 들어갔고, 나머지는 어두운 그림을 억지로 밝힌 상태입니다. **3챕터부터 순서대로** 주시면 좋습니다. 4장을 **1~3 / 4~6 / 7~9 / 보스 스테이지**에 나눠 넣어, 같은 챕터 안에서도 풍경이 바뀌게 합니다.
-
-## 44. 박쥐 동굴
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Create a set of 4 separate pictures of the same place, going deeper in each picture. Picture 1: the cave mouth with daylight. Picture 2: a mushroom grove. Picture 3: a crystal cavern beside water. Picture 4: a vast nest hall with giant crystals. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Every picture is an empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Light blue-grey cave rock floor, bright, soft and slightly desaturated like daylight, even and low contrast, a wide plain path through the whole center and lower half. Rocks, stalagmites and glowing cyan mushrooms only along the left and right borders. A glowing rift crack in the sky across the very top edge. Soft cyan light. The camera looks almost straight down: floor covers the picture from the bottom edge up to the top 10 percent, no horizon, no vanishing point, nothing standing in the middle. Same camera angle and same path position in all 4 pictures. Detailed pixel art with crisp square pixels, easy on the eyes. Deserted scenery only, no characters, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> ch3`</sub>
-
-## 45. 오크 전초기지
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Create a set of 4 separate pictures of the same place, going deeper in each picture. Picture 1: the outer fence. Picture 2: a camp with tents and crates. Picture 3: a training ground with weapon racks. Picture 4: the war chief arena with big banners. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Every picture is an empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Light sandy packed dirt, bright, soft and slightly desaturated like daylight, even and low contrast, a wide plain path through the whole center and lower half. Wooden spiked palisades, torches and war banners only along the left and right borders. A glowing rift crack in the sky across the very top edge. Warm late afternoon light. The camera looks almost straight down: floor covers the picture from the bottom edge up to the top 10 percent, no horizon, no vanishing point, nothing standing in the middle. Same camera angle and same path position in all 4 pictures. Detailed pixel art with crisp square pixels, easy on the eyes. Deserted scenery only, no characters, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> ch4`</sub>
-
-## 46. 공허의 숲
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Create a set of 4 separate pictures of the same place, going deeper in each picture. Picture 1: the forest edge. Picture 2: a path between giant roots. Picture 3: a glade with glowing flowers. Picture 4: an ancient hollow tree clearing. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Every picture is an empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Light teal-green forest ground, bright, soft and slightly desaturated like daylight, even and low contrast, a wide plain path through the whole center and lower half. Twisted trees and glowing teal roots only along the left and right borders. A glowing rift crack in the sky across the very top edge. Soft teal light with drifting spores. The camera looks almost straight down: floor covers the picture from the bottom edge up to the top 10 percent, no horizon, no vanishing point, nothing standing in the middle. Same camera angle and same path position in all 4 pictures. Detailed pixel art with crisp square pixels, easy on the eyes. Deserted scenery only, no characters, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> ch5`</sub>
-
-## 47. 균열의 심장
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Create a set of 4 separate pictures of the same place, going deeper in each picture. Picture 1: the crater rim. Picture 2: a crystal field. Picture 3: a bridge over glowing lava at the borders. Picture 4: the beating heart chamber with one huge crystal at the top edge. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Every picture is an empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Warm grey volcanic rock with thin crimson veins, bright, soft and slightly desaturated like daylight, even and low contrast, a wide plain path through the whole center and lower half. Large glowing crimson crystals only along the left and right borders. A glowing rift crack in the sky across the very top edge. Soft red light. The camera looks almost straight down: floor covers the picture from the bottom edge up to the top 10 percent, no horizon, no vanishing point, nothing standing in the middle. Same camera angle and same path position in all 4 pictures. Detailed pixel art with crisp square pixels, easy on the eyes. Deserted scenery only, no characters, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> ch6`</sub>
-
-## 48. 무한 균열
-
-- 비율: **9:16**
-- 참고 이미지: 없음
-
-```
-Create a set of 4 separate pictures of the same place, going deeper in each picture. Picture 1: a calm starry sky. Picture 2: a golden nebula. Picture 3: a storm of violet light. Picture 4: a huge broken rift ring in the sky at the top edge. Each picture is a separate full image, never a collage, never a grid, never several poses in one picture. Every picture is an empty battlefield floor for a vertical mobile game, seen from high above, 9:16. Light grey-violet stone platform with a faint golden rune circle, bright, soft and slightly desaturated like daylight, even and low contrast, a wide plain path through the whole center and lower half. Stars and golden nebula of deep space only along the left and right borders. A glowing rift crack in the sky across the very top edge. Soft golden light. The camera looks almost straight down: floor covers the picture from the bottom edge up to the top 10 percent, no horizon, no vanishing point, nothing standing in the middle. Same camera angle and same path position in all 4 pictures. Detailed pixel art with crisp square pixels, easy on the eyes. Deserted scenery only, no characters, no text.
-```
-
-<sub>적용(Claude용): `npm run bg -- <그림> endless`</sub>
 
 ---
 
