@@ -31,6 +31,15 @@ const places = (floor, edges, light, spots) =>
 const splash = (who) =>
   `One single character, alone in the picture: ${who}. Vertical 9:16 pixel art splash illustration, dynamic heroic pose, face clearly visible in the upper half, dramatic rim light, golden particles, dark purple rift background, highly detailed crisp pixel art, no text, no frame.`;
 
+/** 한 번에 4장: 서로 다른 스킬 아이콘 */
+const icons = (list) =>
+  `Create a set of 4 separate pictures, one game skill icon in each picture. ${list.map((p, i) => `Picture ${i + 1}: ${p}.`).join(' ')} ${NOGRID}. Each icon is one big simple bold symbol filling about 80 percent of a square picture, easy to recognize even at a very small size, glowing highlights, thick dark outline. The background of each picture is one plain very dark navy color filling the whole square to all four edges. All 4 icons share the same drawing style. Pixel art with crisp square pixels, flat shading, limited bright color palette. No frame, no border, no characters, no text, no numbers.`;
+/** 한 번에 4장: 물건 (흰 배경) */
+const things = (intro, list, frame) =>
+  `Create a set of 4 separate pictures${intro}. ${list.map((p, i) => `Picture ${i + 1}: ${p}.`).join(' ')} ${NOGRID}. Pixel art game asset with crisp square pixels, thick dark outline, flat shading, limited color palette. ${frame}. Plain pure white background, no ground, no shadow, no characters, no text.`;
+const WALL = 'the same straight castle wall section made of large blue-grey stone blocks, with battlements along the top and one closed wooden gate with iron bands exactly in the middle, two small torches beside the gate';
+const TOWER = 'the same single round castle tower made of large blue-grey stone blocks, with battlements on top, one warm lit arched window and a small orange flag';
+
 const R = 'Body turned to the right';
 const V = 'Facing the viewer';
 const ITEMS = [
@@ -126,7 +135,14 @@ const ITEMS = [
     ['dragon', '용기사', 'the crimson dragon knight', 'flaming lance pulled back, crouching', 'flaming lance thrust all the way forward, cape flying'],
     ['riftchild', '균열의 아이', 'the lilac haired child in the violet star robe', 'hands held together, a small cyan light between the palms', 'arms spread wide, hair and robe blown up by rift energy'],
   ].map(([id, n, who, ready, end]) => ({ g: '용사 추가 동작', n: `${n} 추가`, ref: id, p: four(who, R, [ready, end, 'flinching backward from a hit, eyes shut', 'cheering in victory with one arm raised high, smiling']), cmd: `sprite ${id}_<atk0|atk|hurt|win> --px <원본px/게임px> --cx <몸 중심 x>` })),
-].map((it, i) => ({ ...it, no: i + 2, ratio: /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
+  { g: '스킬 아이콘', n: '번개와 불', p: icons(['a bright cyan lightning chain jumping between three glowing orbs', 'one huge violet lightning bolt striking straight down', 'a flaming red meteor falling diagonally with a fire trail', 'a wall of tall orange flames in a row']), cmd: 'icon <chain|bolt|meteor|firewall>' },
+  { g: '스킬 아이콘', n: '얼음과 힘', p: icons(['one large pale blue snowflake with sharp crystal arms', 'three tall sharp ice spikes bursting upward from the ground', 'a rolling wooden log with iron spikes, seen from the front at a slight angle', 'a black iron cannon firing a round cannonball with an orange muzzle flash']), cmd: 'icon <frost|spike|log|cannon>' },
+  { g: '스킬 아이콘', n: '빛과 도움', p: icons(['one golden spear of light pointing diagonally down with bright rays', 'a wide vertical beam of holy golden light coming down from above onto a round glowing circle', 'a golden church bell with a green glowing cross on it', 'a large blue and gold shield with a bright protective aura around it']), cmd: 'icon <lance|beam|heal|guard>' },
+  { g: '성과 판', n: '성벽', ratio: '16:9', p: things(' of the same castle wall, more damaged in each picture', [`${WALL}, brand new and undamaged`, `${WALL}, with several cracks and a few chipped battlements`, `${WALL}, heavily cracked with missing stones and a splintered gate`, `${WALL}, almost collapsed, big holes, broken battlements and a broken gate, small fires`], 'Seen perfectly straight from the front, flat, no perspective. The wall is a long low horizontal strip that reaches from the left edge to the right edge of the picture, about five times wider than tall. Same size and same position in all 4 pictures'), cmd: 'castle wall' },
+  { g: '성과 판', n: '성탑', ratio: '9:16', p: things(' of the same castle tower, more damaged in each picture', [`${TOWER}, brand new and undamaged`, `${TOWER}, with several cracks and one chipped battlement`, `${TOWER}, heavily cracked with missing stones and a torn flag`, `${TOWER}, almost collapsed, broken top, a big hole and small fires`], 'Seen straight from the front, tall and narrow, the whole tower visible, nothing cut off, centered. Same size and same position in all 4 pictures'), cmd: 'castle tower' },
+  { g: '성과 판', n: '바닥 칸', p: things(', one square floor tile in each picture', ['a smooth plain blue-grey stone floor tile with a thin darker edge, calm and low contrast', 'the same stone tile with a bright golden glowing edge and a faint golden glow over its surface', 'the same stone tile with a bright violet glowing edge and a small violet star in the middle', 'the same stone tile with a soft green glowing edge'], 'Seen exactly from above, perfectly square with slightly rounded corners, filling about 90 percent of the picture. Same size and same stone in all 4 pictures'), cmd: 'castle tile' },
+  { g: '스킬 효과', n: '날아가는 것들', p: things(', one different game effect object in each picture', ['one burning meteor rock falling straight down, the rock at the bottom and the fire trail going straight up', 'one thick wooden log with iron bands and short spikes, lying perfectly horizontal, seen from the front', 'a cluster of five sharp pale blue ice spikes growing upward from one point', 'one bush of tall orange flames burning upward'], 'Each object is complete, centered, large, filling about 80 percent of the picture, with solid clear edges, no glow fading into the background'), cmd: 'sprite fx_<meteor|log|spike|fire>' },
+].map((it, i) => ({ ...it, no: i + 2, ratio: it.ratio ?? /배경|연출/.test(it.g) ? '9:16' : '1:1' }));
 
 /** 4장 중 한 장만 빠진 번호 → 그 한 장만 부탁한다 (나온 4장 중 고른다) */
 const ONE = {
@@ -140,12 +156,15 @@ for (const i of ITEMS) if (ONE[i.no]) Object.assign(i, { g: '한 장만 더', n:
 /** 아직 못 받은 번호. 나머지는 게임에 넣었다 (요청서에서 뺀다) */
 /** 이미 받은 번호 */
 const DONE = [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75];
-const LEFT = Array.from({ length: 34 }, (_, i) => 42 + i).filter((n) => !DONE.includes(n));
+const LEFT = Array.from({ length: 41 }, (_, i) => 42 + i).filter((n) => !DONE.includes(n));
 /** 요청서에 보여 줄 순서 (급한 것부터) */
-const ORDER = ['보스 추가 동작', '몬스터 걷기와 피격', '한 장만 더', '밝은 전장 배경'];
+const ORDER = ['스킬 아이콘', '성과 판', '스킬 효과', '보스 추가 동작', '몬스터 걷기와 피격', '한 장만 더', '밝은 전장 배경'];
 const TODO = ITEMS.filter((i) => LEFT.includes(i.no)).sort((a, b) => ORDER.indexOf(a.g) - ORDER.indexOf(b.g) || a.no - b.no);
 const groups = [...new Set(TODO.map((i) => i.g))].map((g) => ({ g, list: TODO.filter((i) => i.g === g) }));
 const NOTE = {
+  '스킬 아이콘': '참고 이미지를 붙이지 마세요. 한 번에 **서로 다른 아이콘 4개**가 나옵니다. 스킬이 12개로 늘어 세 번이면 끝납니다. 배경은 흰색이 아니라 **짙은 남색**입니다. 폰에서는 아주 작게 보이니 단순하고 큰 그림일수록 좋습니다.',
+  '성과 판': '참고 이미지를 붙이지 마세요. 성벽과 성탑은 **멀쩡함 → 금 감 → 많이 부서짐 → 무너지기 직전** 4장입니다. 체력이 줄 때마다 바꿔 보여 줍니다. 4장의 크기와 위치가 비슷해야 합니다.',
+  '스킬 효과': '참고 이미지를 붙이지 마세요. 스킬을 썼을 때 화면에 실제로 떨어지고 구르는 그림입니다. 가장 나중에 주셔도 됩니다.',
   '한 장만 더': '4장 중 한 장만 빠진 번호입니다. 이 프롬프트는 **같은 자세가 4장** 나옵니다. 가장 마음에 드는 한 장만 올려 주세요.',
   '보스 움직임': '내려치기·피격·쓰러짐 그림이 생기면 보스전이 가장 크게 달라집니다. 가장 먼저 부탁드려요.',
   '보스 추가 동작': '39~41번으로 공격·피격·쓰러짐은 생겼지만, 걸을 때 그림 한 장이 미끄러지듯 움직이고 공격이 두 장이라 뚝 끊겨 보입니다. **걷기 두 장과 공격 사이를 잇는 장면**을 부탁드려요. 심연의 눈은 눈을 질끈 감은 그림이 두 눈으로 나와서 다시 부탁드립니다.',
@@ -159,19 +178,19 @@ const NOTE = {
   '소환 연출': '아직 이 그림을 쓰는 화면이 없습니다. 그림이 오면 소환 화면에 넣습니다. 가장 나중에 주세요.',
 };
 const RULES = [
-  '**한 번에 한 번호씩** 만들고, 그 번호의 **참고 이미지 한 장만** 첨부합니다. 예전 시트(여러 명이 든 그림)는 붙이지 마세요.',
-  '한 번 만들면 4장이 나오는 것에 맞춰, **장마다 다른 자세(장소)**를 시키는 프롬프트로 바꿨습니다. 한 명령에 그림 4장이 **따로따로** 나오면 맞게 된 것입니다 (39번에서 확인). **나온 4장을 그대로 다 올려 주세요.** 순서는 상관없습니다.',
-  '4장이 모두 비슷한 자세로 나와도 버리지 말고 올려 주세요. 쓸 수 있는 것을 고르고, 빠진 자세만 다시 부탁드리겠습니다. 한 장 안에 네 자세가 모여 나왔을 때도 버리지 말고 올려 주세요.',
+  '**한 번에 한 번호씩** 만듭니다. 이번 번호들은 모두 **참고 이미지 없이** 글만 붙여넣으면 됩니다.',
+  '한 번 만들면 4장이 나오는 것에 맞춰, **장마다 다른 그림**을 시키는 프롬프트입니다. 한 명령에 그림 4장이 **따로따로** 나오면 맞게 된 것입니다. **나온 4장을 그대로 다 올려 주세요.** 순서는 상관없습니다.',
+  '4장이 비슷하게 나오거나 한 장 안에 네 개가 모여 나와도 버리지 말고 올려 주세요. 쓸 수 있는 것을 고르고, 빠진 것만 다시 부탁드리겠습니다.',
   '구석의 옅은 워터마크나 작은 "AI" 표시는 **그대로 두세요**. 캐릭터와 겹치지만 않으면 제가 잘라냅니다.',
-  '다시 뽑을 그림: 두 명 이상 나옴 / 몸이나 무기가 잘림 / 흰 배경이 아님(캐릭터만) / 4장의 갑옷·색이 서로 다른 캐릭터처럼 보임 / 배경 한가운데에 물건이나 캐릭터가 있음',
+  '다시 뽑을 그림: 그림이 가장자리에서 잘림 / 글자나 사람이 들어감 / 성·바닥 칸·효과의 배경이 흰색이 아님 / 성벽이나 성탑 4장이 서로 다른 건물처럼 보임',
 ];
 
 const range = (l) => (l.length > 1 && l.at(-1).no - l[0].no === l.length - 1 ? `${l[0].no}~${l.at(-1).no}` : l.map((i) => i.no).join(', '));
 let md = `<!-- tools/art-requests.mjs 가 만든 파일. 고칠 때는 그 파일을 고치고 node tools/art-requests.mjs -->
-# 이미지 요청서 (v0.8.4)
+# 이미지 요청서 (v0.9.0)
 
 회색 상자 안의 글을 통째로 붙여넣고, 나온 그림을 **번호와 함께** 채팅에 올려 주세요. 한꺼번에 안 주셔도 됩니다.
-${TODO.length ? '1~41번은 끝났고, 아래가 남은 요청의 전부입니다.' : '**1~75번을 모두 받았습니다. 지금은 남은 요청이 없습니다.**'}
+${TODO.length ? '1~75번은 끝났고, 아래가 남은 요청의 전부입니다.' : '**1~75번을 모두 받았습니다. 지금은 남은 요청이 없습니다.**'}
 
 ## 만드는 법
 
