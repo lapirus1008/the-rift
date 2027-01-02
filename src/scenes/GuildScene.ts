@@ -94,7 +94,7 @@ export class GuildScene extends Phaser.Scene {
   private async start() {
     const s = load();
     if (!s.name && !askName(this)) return;
-    if (!window.confirm('온라인을 시작할까요?\n\n별명, 스테이지, 전투력, 무한 균열 기록, 가방 용사, 길드 활동(레이드 피해)이 서버에 올라가고 다른 이용자가 볼 수 있어요.\n친구 화면에서 언제든 삭제할 수 있어요.')) return;
+    if (!window.confirm('온라인을 시작할까요?\n\n별명, 스테이지, 전투력, 무한 균열 기록, 팀 용사, 길드 활동(레이드 피해)이 서버에 올라가고 다른 이용자가 볼 수 있어요.\n친구 화면에서 언제든 삭제할 수 있어요.')) return;
     await this.act(() => startOnline(s), '온라인을 시작했어요!');
   }
 
@@ -114,7 +114,7 @@ export class GuildScene extends Phaser.Scene {
   private fight(mode: 'raid' | 'practice') {
     const s = load();
     if (clearedStage(s) < RAID_UNLOCK) return toast(this, `스테이지 ${RAID_UNLOCK}을 클리어하면 열려요`, 640, C.gold);
-    if (!bagValid(s)) return toast(this, '가방 8칸을 먼저 채우세요', 640, C.bad);
+    if (!bagValid(s)) return toast(this, '팀 8명을 먼저 채우세요', 640, C.bad);
     if (mode === 'raid' && !raidLeft(s)) return toast(this, '오늘은 모두 도전했어요. 자정에 다시 채워져요', 640, C.gold);
     this.scene.start('Battle', { mode });
   }

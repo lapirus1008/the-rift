@@ -101,6 +101,7 @@ export const sfx = {
   log: () => (noise(0.8, 0.26, 500), [0, 0.12, 0.24, 0.36].forEach((d) => tone(90, 0.1, 'triangle', 0.2, 55, d))),
   lance: () => (tone(1760, 0.24, 'triangle', 0.12, 500), noise(0.2, 0.1, 6000)),
   frost: () => (noise(0.5, 0.18, 9000), arp([1568, 1976, 2349, 2794], 0.05, 'triangle', 0.07)),
+  bingo: () => arp([659, 784, 988, 1319, 1568], 0.055, 'square', 0.1),
   ready: () => arp([784, 1175], 0.08, 'triangle', 0.1),
   waveStart: () => arp([330, 392], 0.09, 'square', 0.08),
   waveClear: () => arp([523, 659, 784], 0.08, 'square', 0.09),

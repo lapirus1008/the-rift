@@ -47,6 +47,7 @@ describe('세이브 정리 (깨진 값·조작 값 방어)', () => {
     const d = defaults();
     d.gold = 1234;
     d.stars = { 1: 3, 2: 1 };
+    d.skills = ['chain', 'log']; // 1단계를 깼으니 두 칸
     d.owned = { dragon: 2, knight: 2 };
     d.cards = { dragon: 1, knight: 5 };
     expect(sanitize(JSON.parse(JSON.stringify(d)))).toEqual(d);
@@ -155,11 +156,16 @@ describe('일일 임무', () => {
 
 describe('전투 스킬 장착', () => {
   const st = (n: number) => Object.fromEntries([...Array(n)].map((_, i) => [i + 1, 1]));
-  it('예전 세이브는 기본 스킬 3개', () => expect(sanitize({}).skills).toEqual(['chain', 'log', 'bolt']));
+  it('처음에는 1칸, 1단계를 깨면 2칸, 4단계를 깨면 3칸', () => {
+    expect(sanitize({}).skills).toEqual(['chain']);
+    expect(sanitize({ stars: st(1) }).skills).toEqual(['chain', 'log']);
+    expect(sanitize({ stars: st(3) }).skills).toHaveLength(2);
+    expect(sanitize({ stars: st(4) }).skills).toEqual(['chain', 'log', 'bolt']);
+  });
   it('모르는 것·중복·아직 안 열린 것은 빼고 채운다', () => {
-    expect(sanitize({ skills: ['lance', 'x', 'bolt', 'bolt'] }).skills).toEqual(['bolt', 'chain', 'log']);
-    expect(sanitize({ stars: st(3), skills: ['lance', 'x', 'bolt'] }).skills).toEqual(['lance', 'bolt', 'chain']);
+    expect(sanitize({ stars: st(4), skills: ['meteor', 'x', 'bolt', 'bolt'] }).skills).toEqual(['bolt', 'chain', 'log']);
+    expect(sanitize({ stars: st(3), skills: ['lance', 'x', 'bolt'] }).skills).toEqual(['lance', 'bolt']);
     expect(sanitize({ stars: st(12), skills: ['heal', 'frost', 'lance', 'bolt'] }).skills).toEqual(['heal', 'frost', 'lance']);
-    expect(sanitize({ skills: 'chain' }).skills).toHaveLength(3);
+    expect(sanitize({ stars: st(9), skills: 'chain' }).skills).toHaveLength(3);
   });
 });

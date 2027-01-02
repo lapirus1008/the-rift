@@ -4,8 +4,8 @@ import { sfx } from '../core/sfx';
 export const W = 720;
 export const H = 1280;
 
-export const FONT = 'Galmuri11';
-export const FONT_BOLD = 'Galmuri11Bold';
+export const FONT = 'GameText';
+export const FONT_BOLD = 'GameTextBold';
 
 export const C = {
   bg: 0x1a2236,
@@ -32,17 +32,20 @@ export function txt(
   scene: Phaser.Scene, x: number, y: number, s: string, size = 24, color = C.white, bold = false,
 ): Phaser.GameObjects.Text {
   size = fontPx(size);
-  return scene.add
+  const t = scene.add
     .text(x, y, s, {
       fontFamily: bold ? FONT_BOLD : FONT,
       fontSize: `${size}px`,
       color: hex(color),
       stroke: '#141b2c',
-      strokeThickness: Math.max(2, Math.round(size / 7)),
+      strokeThickness: Math.max(2, Math.round(size / 11)),
       align: 'center',
     })
     .setOrigin(0.5)
     .setResolution(2);
+  // 그림은 도트 그대로, 글자만 부드럽게 줄인다
+  t.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  return t;
 }
 
 // ── 질감 있는 상자 (단색 대신 그라데이션 + 테두리 빛 + 광택 + 미세한 도트 질감) ──────────

@@ -143,11 +143,13 @@ const PAGE_HELPERS = () => {
         if (e.x < -20 || e.x > W + 20 || e.y < 0 || e.y > H) v.push(`적 ${e.def.id} 화면 밖 (${Math.round(e.x)},${Math.round(e.y)})`);
       }
       if (s.drawsLeft < 0) v.push(`남은 배치 ${s.drawsLeft}`);
+      // 웨이브 사이에도 아래 칸은 늘 차 있어야 한다 (배경이 드러나던 문제)
+      if (['intro', 'place', 'fight', 'bless'].includes(s.phase) && !s.placeUi.visible && !s.fightUi.visible) v.push(`아래 칸이 비어 있음 (${s.phase})`);
       const placed = s.board.columns.reduce((n, c) => n + c.length, 0);
       return {
         active: true, fps: window.game.loop.actualFps, phase: s.phase, paused: s.paused, t: s.time.now, hp: s.baseHp, maxHp: s.stage.baseHp, wave: s.waveIdx,
         waves: s.stage.waves.length, stage: s.stage.id, draws: s.drawsLeft, timer: s.placeTimer, current: s.current, busy: s.mergeBusy,
-        autoPending: s.autoDropPending, autoPlanned: s.autoPlanned, autoDrops: s.autoDrops, playerDrops: s.playerDrops,
+        playerDrops: s.playerDrops, waveDraw: (s.stage.waves[s.waveIdx]?.draw ?? 0) + (s.bless.draw ?? 0),
         enemies: s.enemies.length, enraged: s.enemies.filter((e) => e.enraged && !e.dead).length, queue: s.spawnQueue.length, placed, units: s.units.length, violations: v,
         // 게임 논리가 움직였는지 (적 위치 합 + 남은 출현 수 + 배치 시간)
         motion: Math.round(s.enemies.reduce((n, e) => n + e.x + e.y, 0) * 10) / 10 + s.spawnQueue.length * 1e6 + (s.placeTimer || 0),
@@ -156,7 +158,7 @@ const PAGE_HELPERS = () => {
     /** 이번에 놓을 열: 합체 가능 열 > 가장 낮은 열 (onlyCols 가 있으면 그 안에서) */
     pickCol(onlyCols) {
       const s = window.__pt.battle();
-      if (!s || s.phase !== 'place' || !s.current || s.mergeBusy || s.autoDropPending) return null;
+      if (!s || s.phase !== 'place' || !s.current || s.mergeBusy) return null;
       let cols = s.board.validColumns(s.current);
       if (onlyCols) cols = cols.filter((c) => onlyCols.includes(c));
       if (!cols.length) return { col: onlyCols ? onlyCols[0] : 0, kind: 'feed' };
@@ -169,7 +171,7 @@ const PAGE_HELPERS = () => {
 };
 
 // ── 검사 시나리오 ─────────────────────────────────────
-/** part: 'ui'(화면) | 'win'(이기는 전투) | 'special'(대치·새 몬스터·무한 균열) | 'lose'(패배) — 서로 독립이라 동시에 돌린다 */
+/** part: 'ui'(화면) | 'win'(이기는 전투) | 'special'(대치·새 몬스터·무한 균열) | 'rules'(빙고·조커·이동·스킬) | 'lose'(패배) — 서로 독립이라 동시에 돌린다 */
 async function run(browser, part) {
   const fail = (m) => failAll(`[${part}] ${m}`);
   const ok = (m) => okAll(`[${part}] ${m}`);
@@ -244,20 +246,18 @@ async function run(browser, part) {
   await shot('03_missions');
   await tap('닫기');
   const sv = () => ev(() => JSON.parse(localStorage.getItem('riftstack.save.v1') || '{}'));
-  // 스킬 고르기: 첫 칸(번개 사슬)에 낙뢰를 넣으면 자리가 바뀌고, 잠긴 스킬은 안 들어간다
+  // 스킬 고르기: 처음에는 한 칸, 잠긴 스킬은 들어가지 않는다 (카드 위치는 skillPicker.ts 와 같게)
+  const skillCard = (k) => [162 + (k % 3) * 198, 416 + Math.floor(k / 3) * 156];
+  const SK = ['chain', 'log', 'bolt', 'lance', 'meteor', 'frost', 'cannon', 'heal', 'spike', 'firewall', 'beam', 'guard'];
   await tap('스킬');
-  await layout('스킬 고르기 창');
+  await layout('스킬 고르기 창 (처음)');
   await shot('03_skills');
-  const sk0 = (await sv()).skills ?? ['chain', 'log', 'bolt'];
-  await tap('빛의 창');
-  const sk1 = (await sv()).skills ?? sk0;
-  if (sk1.includes('lance')) fail('잠긴 스킬이 장착됨');
-  await tapAt(360, 75 + 366 + 2 * 112); // 목록 셋째 = 균열 낙뢰
-  await sleep(300);
-  const sk2 = (await sv()).skills;
-  if (sk2?.join() !== 'bolt,log,chain') fail(`스킬 자리 바꾸기가 안 됨 → ${sk2}`);
-  else ok('스킬 고르기: 자리 바꾸기, 잠긴 스킬 막기');
+  await tapAt(...skillCard(1));
+  await sleep(250);
+  if (((await sv()).skills ?? ['chain']).join() !== 'chain') fail(`1단계 전인데 잠긴 스킬이 장착됨 ${(await sv()).skills}`);
+  else ok('스킬: 처음에는 한 칸, 잠긴 스킬은 안 들어감');
   await tap('완료');
+  await sleep(300);
   answer = '검수용사';
   await tap('현황');
   await layout('내 현황 창');
@@ -267,9 +267,9 @@ async function run(browser, part) {
   await shot('03_profile');
   await tap('닫기');
   await sleep(400);
-  if (await tap('가방 편성')) {
-    await expectScene('BagEdit', '가방 편성');
-    await layout('가방 편성', true);
+  if (await tap('팀 짜기')) {
+    await expectScene('BagEdit', '팀 짜기');
+    await layout('팀 짜기', true);
     await shot('04_bag');
     const bag = async () => (await sv()).bag;
     const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -278,16 +278,16 @@ async function run(browser, part) {
     await tapAt(96, 262);
     await sleep(200);
     const b1 = await bag();
-    if (!eq(b1, b0.slice(1))) fail(`가방 칸을 눌러도 빠지지 않음 ${b0} → ${b1}`);
+    if (!eq(b1, b0.slice(1))) fail(`팀 칸을 눌러도 빠지지 않음 ${b0} → ${b1}`);
     // 7칸이면 나갈 수 없음
     await tap('완료');
-    if (!(await active()).includes('BagEdit')) fail('가방이 다 차지 않았는데 나가짐');
+    if (!(await active()).includes('BagEdit')) fail('팀이 다 차지 않았는데 나가짐');
     // 목록 누르기 = 넣기 (첫 용사 = 기사)
     await tapAt(60, 610);
     await sleep(200);
     const b2 = await bag();
     if (!eq(b2, [...b1, 'knight'])) fail(`목록을 눌러도 들어가지 않음 → ${b2}`);
-    // 끌어서 교체: 목록의 창병(셋째)을 가방 1번 칸으로
+    // 끌어서 교체: 목록의 창병(셋째)을 팀 1번 칸으로
     await page.mouse.move(420 * K, 610 * K);
     await page.mouse.down();
     await page.mouse.move(300 * K, 450 * K, { steps: 5 });
@@ -302,24 +302,24 @@ async function run(browser, part) {
     await sleep(1100);
     await page.mouse.up();
     await sleep(250);
-    if (!(await ev(() => window.__pt.find('가방에 넣기')))) fail('길게 눌러도 정보 창이 열리지 않음(또는 바로 닫힘)');
+    if (!(await ev(() => window.__pt.find('팀에 넣기')))) fail('길게 눌러도 정보 창이 열리지 않음(또는 바로 닫힘)');
     else {
       await layout('용사 정보 창');
       await shot('04_bag_detail');
       await tap('X');
     }
-    if (!eq(await bag(), b3)) fail('길게 눌렀을 뿐인데 가방이 바뀜');
+    if (!eq(await bag(), b3)) fail('길게 눌렀을 뿐인데 팀이 바뀜');
     // 프리셋·추천 편성
-    await tap('가방2');
+    await tap('팀2');
     if ((await bag()).length !== 0) fail('빈 프리셋으로 바뀌지 않음');
-    await tap('추천 편성');
+    await tap('추천 팀');
     if ((await bag()).length !== 8) fail(`추천 편성이 8칸을 채우지 않음 (${(await bag()).length})`);
-    await tap('가방1');
-    if (!eq(await bag(), b3)) fail('프리셋을 바꿨다 돌아오니 가방이 달라짐');
-    else ok('가방: 넣기·빼기·끌어서 교체·길게 눌러 정보·프리셋·추천 편성');
+    await tap('팀1');
+    if (!eq(await bag(), b3)) fail('프리셋을 바꿨다 돌아오니 팀이 달라짐');
+    else ok('팀: 넣기·빼기·끌어서 교체·길게 눌러 정보·프리셋·추천 팀');
     await tap('완료');
   }
-  await expectScene('Menu', '가방 → 로비');
+  await expectScene('Menu', '팀 → 로비');
   if (await tap('용사 소환')) {
     await expectScene('Summon', '용사 소환');
     await layout('소환', true);
@@ -382,7 +382,8 @@ async function run(browser, part) {
     await expectScene('Records', '기록실');
     await layout('업적', true);
     await shot('08_ach');
-    await tap('몬스터', false);
+    await tapAt(360, 184); // 몬스터 탭
+    await sleep(350);
     await layout('몬스터 도감', true);
     await tap('용사');
     await layout('용사 도감', true);
@@ -443,8 +444,8 @@ async function run(browser, part) {
   await layout('로비 (5단계 뒤)', true);
   await shot('11_menu5');
   if (!(await ev(() => window.__pt.find('▲')))) fail('강화할 수 있는데 로비에 알림이 없음');
-  await tap('가방 편성');
-  await layout('가방 편성 (강화 가능)', true);
+  await tap('팀 짜기');
+  await layout('팀 짜기 (강화 가능)', true);
   await shot('11_bag_up');
   await tap('용사 강화');
   await expectScene('Upgrade', '용사 강화');
@@ -453,7 +454,7 @@ async function run(browser, part) {
   await tap('▲ 강화', false);
   let u = await sv();
   if (!(Object.values(u.levels).filter((l) => l === 2).length === 1 && u.gold === 4970)) fail(`강화 버튼 한 번에 1레벨이 오르지 않음 (골드 ${u.gold})`);
-  await tap('가방 용사 한 번에 고르게 강화');
+  await tap('팀 용사 한 번에 고르게 강화');
   u = await sv();
   const lv6 = ['knight', 'archer', 'spear', 'priest', 'mage', 'bomber'].map((k) => u.levels[k]);
   if (Math.min(...lv6) < 4 || Math.max(...lv6) - Math.min(...lv6) > 1) fail(`한 번에 강화가 고르지 않음 (${lv6})`);
@@ -470,12 +471,12 @@ async function run(browser, part) {
   // 각성: 예전 세이브로 켜면 바뀐 점을 한 번만 알림 → 카드 + 골드로 직접 각성. 카드가 모자라면 안 됨
   await save({ version: 1, econ: 2, news: 0, gold: 1100, stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 }, levels: { knight: 30, archer: 30, spear: 30, priest: 30, mage: 30, bomber: 30 }, owned: { guard: 4 }, cards: { mage: 3, guard: 34 }, bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'] });
   await boot();
-  if (!(await ev(() => window.__pt.find('각성이 바뀌었어요')))) fail('예전 세이브인데 바뀐 점 알림이 없음');
+  if (!(await ev(() => window.__pt.find('전투가 새로워졌어요')))) fail('예전 세이브인데 바뀐 점 알림이 없음');
   await layout('바뀐 점 알림');
   await shot('12_news');
   await tap('확인');
   await boot();
-  if (await ev(() => window.__pt.find('각성이 바뀌었어요'))) fail('바뀐 점 알림이 두 번 나옴');
+  if (await ev(() => window.__pt.find('전투가 새로워졌어요'))) fail('바뀐 점 알림이 두 번 나옴');
   if (!(await ev(() => window.__pt.find('▲')))) fail('각성할 수 있는데 로비에 알림이 없음');
   await tap('용사 강화');
   await layout('용사 강화 (각성 가능)', true);
@@ -490,10 +491,56 @@ async function run(browser, part) {
   await tap('각성 3 카드 34/35');
   await tap('각성하려면 카드 1장 더 필요');
   if ((await sv()).owned.guard !== 4) fail('카드가 모자란데 각성됨');
-  else ok('각성: 바뀐 점 알림 한 번 · 카드 2장 + 1,000골드 · 카드가 모자라면 막힘');
+  else ok('각성: 카드 2장 + 1,000골드 · 카드가 모자라면 막힘');
   await tap('닫기');
   await tap('로비로');
   await expectScene('Menu', '각성 → 로비');
+  // 스킬 해금: 30단계까지 깬 사람은 세 칸 · 12종을 고를 수 있고, 이미 넣은 스킬은 자리를 맞바꾼다
+  await save({ version: 1, econ: 2, stars: Object.fromEntries([...Array(30)].map((_, i) => [i + 1, 3])), skills: ['chain', 'log', 'bolt'], bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'] });
+  await boot();
+  await tap('스킬');
+  await layout('스킬 고르기 창 (모두 열림)');
+  await tapAt(...skillCard(SK.indexOf('bolt'))); // 1번 칸 ↔ 3번 칸
+  await sleep(250);
+  const sk1 = (await sv()).skills.join();
+  await tapAt(...skillCard(SK.indexOf('guard'))); // 2번 칸
+  await sleep(250);
+  const sk2 = (await sv()).skills.join();
+  if (sk1 !== 'bolt,log,chain' || sk2 !== 'bolt,guard,chain') fail(`스킬 고르기가 이상함: ${sk1} → ${sk2}`);
+  else ok('스킬 고르기: 자리 바꾸기 · 새 스킬 넣기');
+  await shot('03_skills_all');
+  await tap('완료');
+  await sleep(300);
+  await tap('이어서 도전', false);
+  await layout('스테이지 정보 창 (약점)');
+  if (!(await ev(() => window.__pt.find('약점', false)))) fail('스테이지 정보 창에 약점이 없음');
+  await shot('10_stage_weak');
+  await tap('스킬');
+  await layout('스킬 고르기 창 (스테이지)');
+  await tap('추천 스킬로 바꾸기');
+  const sk3 = (await sv()).skills;
+  if (sk3.join() === sk2 || sk3.length !== 3) fail(`추천 스킬로 바뀌지 않음 ${sk3}`);
+  else ok(`추천 스킬: ${sk3}`);
+  await shot('03_skills_rec');
+  await tap('완료');
+  await tap('X');
+  // 일일 임무: 모두 받아도 창이 그대로 열려 있어야 함 (받자마자 닫히던 문제)
+  const today = await ev(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+  await save({ version: 1, econ: 2, gems: 0, daily: { day: today, prog: { clear: 99, merge: 99, kill: 99, skill: 99, summon: 99 }, claimed: [] } });
+  await boot();
+  await tap('일일 임무', true);
+  const m0 = await ev(() => window.__pt.find('모두 받기', false));
+  if (!m0) fail('일일 임무에 [모두 받기]가 없음');
+  await tap('모두 받기', false);
+  const gm = await sv();
+  if (!(gm.gems > 0)) fail('일일 임무 모두 받기가 되지 않음');
+  else if (!(await ev(() => window.__pt.find('닫기')))) fail('보상을 받자마자 임무 창이 닫힘');
+  else ok(`일일 임무: 모두 받기 (보석 ${gm.gems}), 창은 그대로`);
+  await sleep(1300);
+  await layout('일일 임무 창 (모두 받은 뒤)');
+  await shot('03_missions_all');
+  await tap('닫기');
+  await sleep(500);
   // 업적·도감 보상: 한 번만 받아져야 함
   await save({ version: 1, gems: 0, stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 }, kills: { slime: 5 }, bag: ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'] });
   await boot();
@@ -504,6 +551,20 @@ async function run(browser, part) {
   await tap('받을 보상이 없어요');
   if ((await sv()).gems !== g1.gems) fail('업적 보상이 두 번 받아짐');
   else ok(`업적 보상 한 번만 (보석 ${g1.gems})`);
+  // 도감: 몬스터를 누르면 설명만 나오고, 보상은 [모두 받기]로 받는다
+  await tapAt(360, 184); // 몬스터 탭
+    await sleep(350);
+  await shot('08_codex_monster');
+  await tapAt(126, 376);
+  await sleep(300);
+  if ((await sv()).gems !== g1.gems) fail('도감에서 몬스터를 눌렀더니 보상이 받아짐');
+  if (!(await ev(() => window.__pt.find('약점:', false)))) fail('도감 설명에 약점이 없음');
+  await layout('몬스터 설명 창');
+  await tap('X');
+  await tap('모두 받기', false);
+  const g2 = await sv();
+  if (!(g2.gems > g1.gems)) fail('도감 [모두 받기]가 되지 않음');
+  else ok(`도감: 누르면 설명만, 모두 받기로 보석 +${g2.gems - g1.gems}`);
   await tap('로비로');
   await tap('무한 균열');
   await layout('무한 균열 정보 창');
@@ -619,7 +680,6 @@ async function run(browser, part) {
         const pick = await ev((c) => window.__pt.pickCol(c), onlyCols ?? null);
         if (pick) {
           const draws = st.draws;
-          const autoBefore = st.autoDrops;
           await tapAt(colX(pick.col), 800);
           if (pick.kind === 'merge') {
             await sleep(150);
@@ -629,8 +689,7 @@ async function run(browser, part) {
           } else await sleep(160);
           const s2 = await ev(() => window.__pt.state());
           // 배치 시간이 다 돼서 자동 배치된 경우는 제외
-          // 선봉 자동 배치분은 빼고 센다
-          if (s2.phase === 'place' && s2.timer > 0.3 && s2.draws < draws - 1 - (s2.autoDrops - autoBefore)) fail(`${label}: 한 번 눌렀는데 용사가 ${draws - s2.draws}명 놓임 (timer ${s2.timer?.toFixed?.(2)}, busy ${s2.busy})`);
+          if (s2.phase === 'place' && s2.timer > 0.3 && s2.draws < draws - 1) fail(`${label}: 한 번 눌렀는데 용사가 ${draws - s2.draws}명 놓임 (timer ${s2.timer?.toFixed?.(2)}, busy ${s2.busy})`);
         }
       }
       if (st.phase === 'fight' && !shotFight && st.enemies >= 3) {
@@ -659,9 +718,6 @@ async function run(browser, part) {
         await sleep(1200);
         await layout(`${label} 결과 화면`);
         await shot(`${label}_result`);
-        // 선봉: 예정된 웨이브마다 정확히 한 번 자동으로 떨어졌는지
-        if (st.autoDrops !== st.autoPlanned) fail(`${label}: 웨이브 시작 선봉 자동 배치 ${st.autoPlanned}번 예정 중 ${st.autoDrops}번 실행`);
-        else if (st.autoPlanned > 0) ok(`${label}: 웨이브 시작 선봉 자동 배치 ${st.autoDrops}번 정상`);
         return st.hp > 0 ? 'win' : 'lose';
       }
       last = st;
@@ -682,7 +738,7 @@ async function run(browser, part) {
   await expectScene('Battle', '스테이지 1 출격');
   let supported = false;
   const callSupport = async (st) => {
-    if (supported || st.phase !== 'place' || st.busy || st.autoPending || !st.current || st.placed < 2) return;
+    if (supported || st.phase !== 'place' || st.busy || !st.current || st.placed < 2) return;
     supported = true;
     const before = await ev(() => window.__pt.state());
     await tapAt(646, 480);
@@ -704,100 +760,11 @@ async function run(browser, part) {
     else if (!used?.includes('merc')) fail('지원군을 불렀는데 하루 횟수가 기록되지 않음');
     else ok('지원군: 배치 횟수를 쓰지 않고 합류, 하루 횟수 기록');
   };
-  // 스킬: 바로 쓰기(번개 사슬) · 눌러서 줄 고르기(통나무) · 끌어다 놓기(낙뢰) · 덜 찼을 때 안 나감
-  let skilled = false;
-  const useSkills = async (st) => {
-    if (skilled || st.phase !== 'fight') return;
-    skilled = true;
-    const setup = (n) => ev((n) => {
-      const b = window.__pt.battle();
-      b.speed = 1;
-      for (const k of b.skills) k.charge = n * k.def.need;
-      b.refreshSkill();
-      for (let i = 0; i < 6; i++) {
-        b.spawnEnemy('orc', 270 + i * 36, 420);
-        const e = b.enemies[b.enemies.length - 1];
-        e.hp = e.maxHp = 5000;
-        e.mark = true;
-      }
-    }, n);
-    const read = () => ev(() => { const b = window.__pt.battle(); const m = b.enemies.filter((e) => e.mark); return { c: b.skills.map((k) => Math.round((k.charge / k.def.need) * 100)), hurt: m.filter((e) => e.hp < e.maxHp).length, y: m.reduce((a, e) => a + e.y, 0) / m.length, aim: b.aiming, ids: b.skills.map((k) => k.def.id) }; });
-    const heal = () => ev(() => window.__pt.battle().enemies.forEach((e) => (e.hp = e.maxHp)));
-    const slot = (i) => [98 + i * 172, 1172];
-    await setup(0.3);
-    await tapAt(...slot(0));
-    await sleep(150);
-    let r = await read();
-    if (r.ids.join() !== 'chain,log,bolt') fail(`기본 스킬이 다름 ${r.ids}`);
-    if (r.c[0] < 25) fail('덜 찬 스킬이 나감');
-    await setup(1);
-    await sleep(300);
-    await layout('스킬 준비 화면');
-    await tapAt(...slot(0));
-    await sleep(120);
-    await shot('스킬_번개사슬');
-    await sleep(600);
-    r = await read();
-    if (r.c[0] > 60 || r.hurt < 3) fail(`번개 사슬이 나가지 않음 ${JSON.stringify(r)}`);
-    else ok(`번개 사슬: 누르자마자 ${r.hurt}마리`);
-    await tapAt(...slot(1));
-    await sleep(250);
-    r = await read();
-    if (r.aim !== 1) fail(`통나무 버튼을 눌러도 조준되지 않음 ${r.aim}`);
-    await page.mouse.move(360 * K, 500 * K);
-    await sleep(120);
-    await shot('스킬_조준');
-    const y0 = (await read()).y;
-    await tapAt(360, 500);
-    await sleep(700);
-    await shot('스킬_통나무');
-    await sleep(900);
-    r = await read();
-    if (r.c[1] > 60 || !(r.y < y0 - 60)) fail(`통나무가 적을 밀어내지 않음 (${Math.round(y0)} → ${Math.round(r.y)}, 충전 ${r.c[1]})`);
-    else ok(`통나무: 적을 ${Math.round(y0 - r.y)}px 밀어냄`);
-    await heal();
-    const at = await ev(() => { const e = window.__pt.battle().enemies.find((x) => x.mark); return [e.x, Math.max(200, e.y)]; });
-    const [sx, sy] = slot(2);
-    await page.mouse.move(sx * K, sy * K);
-    await page.mouse.down();
-    await sleep(80);
-    await page.mouse.move(at[0] * K, at[1] * K, { steps: 6 });
-    await sleep(80);
-    await page.mouse.up();
-    await sleep(110);
-    await shot('스킬_낙뢰');
-    await sleep(400);
-    r = await read();
-    if (r.c[2] > 60 || !r.hurt) fail(`낙뢰 끌어다 놓기가 되지 않음 ${JSON.stringify(r)}`);
-    else ok('낙뢰: 버튼에서 끌어다 놓기');
-    if (r.aim !== -1) fail('스킬을 쓴 뒤에도 조준이 남아 있음');
-    // 나머지 스킬도 한 번씩
-    const rest = await ev(async () => {
-      const b = window.__pt.battle();
-      const keep = b.skills.map((k) => k.def);
-      const out = {};
-      const base = { lance: { id: 'lance', name: '빛의 창', aim: 'none', need: 1, dmg: 190, color: 0xffe07a }, frost: { id: 'frost', name: '서리 폭풍', aim: 'none', need: 1, dmg: 7, color: 0xa8ecff }, heal: { id: 'heal', name: '치유의 종', aim: 'none', need: 1, dmg: 0, color: 0x86e89a } };
-      for (const id of ['lance', 'frost', 'heal']) {
-        for (const e of b.enemies) e.hp = e.maxHp;
-        for (const u of b.units) u.hp = u.maxHp * 0.3;
-        b.skills[0].def = base[id];
-        b.skills[0].charge = 1;
-        out[id] = b.castSkill(0);
-        await new Promise((r) => setTimeout(r, 450));
-        out[id] = out[id] && (id === 'lance' ? b.enemies.some((e) => e.hp < e.maxHp * 0.98) : id === 'frost' ? b.enemies.every((e) => !e.mark || e.dead || e.slow > 0) : b.units.some((u) => u.hp > u.maxHp * 0.6));
-      }
-      b.skills.forEach((k, i) => (k.def = keep[i]));
-      for (const e of b.enemies) if (e.mark) e.hp = 1;
-      b.speed = 4;
-      return out;
-    });
-    for (const [id, good] of Object.entries(rest)) good ? ok(`스킬 ${id} 동작`) : fail(`스킬 ${id} 효과가 없음`);
-  };
   const stages = QUICK ? 2 : 3;
   for (let i = 1; i <= stages; i++) {
-    const r = await playBattle(`S${i}`, i === 1 ? { onTick: callSupport } : i === 2 ? { onTick: useSkills } : {});
+    const r = await playBattle(`S${i}`, i === 1 ? { onTick: callSupport } : {});
     if (r !== 'win') {
-      fail(`S${i}: 충분히 강한 가방(Lv8)인데 결과가 ${r}`);
+      fail(`S${i}: 충분히 강한 팀(Lv8)인데 결과가 ${r}`);
       break;
     }
     ok(`S${i}: 승리`);
@@ -805,6 +772,8 @@ async function run(browser, part) {
     const cardSum = await ev(() => Object.values(JSON.parse(localStorage.getItem('riftstack.save.v1')).cards ?? {}).reduce((a, b) => a + b, 0));
     if (cardSum !== i * 2) fail(`S${i}: 승리 카드가 ${cardSum}장 (기대 ${i * 2}장)`);
     if (!(await ev(() => window.__pt.find('용사 카드')))) fail(`S${i}: 결과 화면에 용사 카드가 안 보임`);
+    if (!(await ev(() => window.__pt.find('새 스킬', false)))) fail(`S${i}: 결과 화면에 새로 열린 스킬이 안 보임`);
+    if (i === 1 && !(await ev(() => window.__pt.find('2번째 칸 열림', false)))) fail('S1: 스킬 2번째 칸이 열렸다는 안내가 없음');
     if (i < stages) {
       await tap('다음 스테이지');
       await sleep(600);
@@ -814,7 +783,6 @@ async function run(browser, part) {
   }
 
   if (!supported) fail('지원군 검사를 못 함');
-  if (!skilled) fail('스킬 검사를 못 함');
   }
 
   if (part === 'special') {
@@ -836,7 +804,7 @@ async function run(browser, part) {
     onlyCols: [4], checkBless: false,
     onTick: async (st) => {
       enrageSeen = Math.max(enrageSeen, st.enraged || 0);
-      if (lone < 0 && st.phase === 'place' && !st.autoPending && !st.busy) {
+      if (lone < 0 && st.phase === 'place' && !st.busy) {
         lone = await ev(() => {
           const s = window.__pt.battle();
           const c = [0, 1].find((k) => s.board.columns[k].length === 0);
@@ -884,7 +852,7 @@ async function run(browser, part) {
         if (!window.game.textures.exists(`spr_${u.def.id}_atk`) || !u.img.active) continue;
         const k = u.img.texture.key;
         p.keys[k] = (p.keys[k] ?? 0) + 1;
-        const want = (86 + (u.star - 1) * 7) / 64;
+        const want = (84 + (u.star - 1) * 7) / 64;
         if (b.phase === 'fight' && Math.abs(u.img.scaleX - want) > 0.02) p.bad.push(`${k} ${u.img.scaleX.toFixed(2)}≠${want.toFixed(2)}`);
       }
     });
@@ -926,7 +894,7 @@ async function run(browser, part) {
   if (still.length) fail(`공격 자세가 한 번도 안 나온 용사: ${still.join(', ')}`);
   else ok(`공격 자세가 나온 용사: ${moved.join(', ')}`);
   const kills = await ev(() => JSON.parse(localStorage.getItem('riftstack.save.v1')).kills);
-  if (rn !== 'win') fail(`새 몬스터: Lv25 가방인데 결과 ${rn}`);
+  if (rn !== 'win') fail(`새 몬스터: Lv25 팀인데 결과 ${rn}`);
   for (const id of [...NEW, 'slimelet', 'skeleton']) if (!kills[id]) fail(`새 몬스터: ${id} 처치 기록이 없음 (화면에 나옴: ${seen.has(id)})`);
   if (NEW.every((id) => kills[id]) && kills.slimelet && kills.skeleton) ok('새 몬스터 5종 등장·분열·소환·처치 기록');
 
@@ -1107,6 +1075,236 @@ async function run(browser, part) {
   await expectScene('Guild', '레이드 결과 → 길드');
   }
 
+  if (part === 'rules') {
+  // 2-5) 새 규칙: 빙고 · 조커 · 처음에 혼자 떨어지지 않기 · 몬스터 이동 · 스킬 12종 · 약점
+  console.log('\n▶ 빙고 · 조커 · 몬스터 이동 · 스킬 12종');
+  const all30 = Object.fromEntries([...Array(30)].map((_, i) => [i + 1, 3]));
+  const startBattle = async (skills, stageId = 3) => {
+    await save({ ...strong, stars: all30, skills });
+    await boot();
+    await ev((id) => {
+      const g = window.game;
+      g.registry.set('speed', 1);
+      g.scene.getScenes(true).forEach((s) => g.scene.stop(s.scene.key));
+      g.scene.start('Battle', { stageId: id });
+    }, stageId);
+    await canDrop();
+  };
+  const canDrop = async () => {
+    for (let i = 0; i < 100; i++) {
+      if (await ev(() => { const b = window.__pt.battle(); return !!b && b.phase === 'place' && !b.mergeBusy && !!b.current; })) return;
+      await sleep(100);
+    }
+    fail('배치할 수 있는 상태가 되지 않음');
+  };
+  /** id 를 손에 들고 col 열을 실제로 누른다 */
+  const put = async (col, id) => {
+    await canDrop();
+    await ev((k) => { const b = window.__pt.battle(); b.placeTimer = 99; b.drawsLeft = 30; b.current = k; b.refreshPlaceUi(); }, id);
+    await tapAt(colX(col), 800);
+    await sleep(150);
+    await canDrop();
+  };
+  const colText = (c) => ev((k) => window.__pt.battle().board.columns[k].map((u) => u.defId + u.starTxt.text.replace(/[^★]/g, '').length).join(' '), c);
+  const bingo = () => ev(() => { const b = window.__pt.battle(); return { n: b.bingo, txt: b.bingoTxt.text }; });
+
+  await startBattle(['chain', 'log', 'bolt']);
+  await ev(() => { window.__pt.battle().placeTimer = 99; });
+  await sleep(1500);
+  await layout('배치 화면', true);
+  const idle = await ev(() => window.__pt.state());
+  if (idle.placed || idle.draws !== idle.waveDraw) fail(`아무것도 안 눌렀는데 용사가 놓임 (${idle.placed}명, 남은 배치 ${idle.draws}/${idle.waveDraw})`);
+  else ok('웨이브 시작: 누르기 전에는 아무도 떨어지지 않음');
+
+  const ROW = ['knight', 'archer', 'spear', 'priest', 'mage'];
+  for (let c = 0; c < 4; c++) await put(c, ROW[c]);
+  const b0 = await bingo();
+  await put(4, ROW[4]);
+  const b1 = await bingo();
+  await shot('빙고_1줄');
+  if (b0.n !== 0 || b1.n !== 1 || !b1.txt.includes('빙고 1줄')) fail(`한 줄을 채워도 빙고가 아님 ${JSON.stringify([b0, b1])}`);
+  else ok('빙고: 다섯 칸을 채우면 1줄');
+  // 조커가 낀 줄은 네 명이면 완성. 조커끼리는 합쳐지지 않는다
+  const ROW2 = ['bomber', 'bard', 'frost'];
+  for (let c = 0; c < 3; c++) await put(c, ROW2[c]);
+  await put(3, 'bomber'); // 사제 위 폭탄병
+  const b2 = await bingo();
+  await ev(() => { const b = window.__pt.battle(); const c = b.board.columns[3]; const u = c.pop(); b.units = b.units.filter((x) => x !== u); u.view.destroy(); b.refreshPlaceUi(); });
+  // 1성(합쳐지지 않는 별 둘) 위에 조커를 세운다
+  await ev(() => { const b = window.__pt.battle(); const t = b.board.top(3); t.star = 3; b.applyStats(t, true); });
+  await put(3, 'riftchild');
+  const b3 = await bingo();
+  if (b2.n !== 1 || b3.n < 2) fail(`조커 줄이 네 명으로 완성되지 않음 ${b2.n} → ${b3.n}`);
+  else ok(`조커: 네 명이면 빙고 (${b3.n}줄)`);
+  await shot('빙고_조커');
+  await put(3, 'riftchild');
+  const jc = await colText(3);
+  if (!jc.endsWith('riftchild0 riftchild0')) fail(`균열의 아이끼리 합쳐짐: [${jc}]`);
+  await put(0, 'riftchild'); // 폭탄병(0성) 위 → 합체
+  const j0 = await colText(0);
+  await put(0, 'riftchild'); // 1성 위 → 2성
+  const j1 = await colText(0);
+  if (j0 !== 'knight0 bomber1' || j1 !== 'knight0 bomber2') fail(`조커 합체가 이상함: [${j0}] → [${j1}]`);
+  else ok('조커: 0성 → 1성 → 2성 합체, 자기끼리는 안 합쳐짐');
+  await layout('빙고 화면');
+  // 다섯 줄이면 스킬이 모두 찬다
+  await ev(() => { const b = window.__pt.battle(); for (const k of b.skills) k.charge = 0; });
+  const ids = ['guard', 'twin', 'sniper', 'oracle', 'dragon', 'mage', 'archer'];
+  for (let k = 0; k < 16 && (await bingo()).n < 5; k++) {
+    const c = await ev(() => { const b = window.__pt.battle(); let best = 0; b.board.columns.forEach((x, i) => x.length < b.board.columns[best].length && (best = i)); return best; });
+    const used = await colText(c);
+    await ev(([c, id]) => { const b = window.__pt.battle(); b.dropUnit(c, id); b.refreshPlaceUi(); }, [c, ids.filter((x) => x !== 'twin' && !used.endsWith(x + '0'))[k % 5]]);
+    await sleep(120);
+  }
+  const b5 = await ev(() => { const b = window.__pt.battle(); return { n: b.bingo, full: b.skills.every((k) => k.charge >= k.def.need) }; });
+  await shot('빙고_5줄');
+  if (b5.n < 5 || !b5.full) fail(`빙고 5줄인데 스킬이 차지 않음 ${JSON.stringify(b5)}`);
+  else ok(`빙고 ${b5.n}줄: 스킬 모두 충전`);
+
+  // 몬스터 이동: 빈 줄은 곧게 내려와 성벽으로, 바로 옆 줄 용사에게는 다가간다. 좌우로 흔들리지 않는다
+  await startBattle(['chain', 'log', 'bolt']);
+  await put(0, 'knight');
+  await ev(() => {
+    const b = window.__pt.battle();
+    b.endPlacement();
+  });
+  for (let i = 0; i < 60 && (await ev(() => window.__pt.battle().phase)) !== 'fight'; i++) await sleep(100);
+  await ev(() => {
+    const b = window.__pt.battle();
+    b.spawnQueue = [];
+    b.enemies.forEach((e) => (e.hp = 0, e.dead = true, e.view.destroy()));
+    b.enemies = [];
+    b.speed = 3;
+    const u = b.units[0];
+    u.hp = u.maxHp = 1e6;
+    u.atk = 0;
+    window.__path = {};
+    [[3, 'far'], [1, 'near']].forEach(([c, k]) => {
+      b.spawnEnemy('goblin', 75 + 114 * (c + 0.5), 200);
+      const e = b.enemies[b.enemies.length - 1];
+      e.hp = e.maxHp = 1e6;
+      const p = (window.__path[k] = { x0: e.x, min: e.x, max: e.x, turns: 0, dir: 0, last: e.x, target: false, wall: false });
+      b.events.on('postupdate', () => {
+        if (p.wall) return;
+        const d = e.x - p.last;
+        if (Math.abs(d) > 0.05) { if (p.dir && Math.sign(d) !== p.dir) p.turns++; p.dir = Math.sign(d); }
+        p.last = e.x; p.min = Math.min(p.min, e.x); p.max = Math.max(p.max, e.x);
+        p.target ||= !!e.target; p.wall ||= e.windup > 0;
+      });
+    });
+  });
+  let path;
+  for (let i = 0; i < 120; i++) {
+    await sleep(200);
+    path = await ev(() => window.__path);
+    if (path.far.wall && path.near.target) break;
+  }
+  if (!path.far.wall || path.far.target || path.far.max - path.far.min > 3) fail(`빈 줄의 몬스터가 곧게 성벽으로 가지 않음 ${JSON.stringify(path.far)}`);
+  else ok('빈 줄의 몬스터: 좌우로 흔들리지 않고 곧게 성벽으로');
+  if (!path.near.target || path.near.turns > 1) fail(`옆 줄 몬스터가 용사에게 가지 않거나 흔들림 ${JSON.stringify(path.near)}`);
+  else ok('옆 줄 몬스터: 용사에게 바로 다가감');
+
+  // 스킬 12종을 실제 버튼과 조준으로 한 번씩
+  const slot = (i) => [98 + i * 172, 1172];
+  const SETS = [['chain', 'log', 'bolt'], ['lance', 'meteor', 'frost'], ['cannon', 'heal', 'spike'], ['firewall', 'beam', 'guard']];
+  for (const set of SETS) {
+    await startBattle(set);
+    await ev(() => {
+      const b = window.__pt.battle();
+      ['knight', 'archer', 'priest'].forEach((id, c) => b.dropUnit(c + 1, id));
+      b.endPlacement();
+    });
+    for (let i = 0; i < 60 && (await ev(() => window.__pt.battle().phase)) !== 'fight'; i++) await sleep(100);
+    for (const [i, id] of set.entries()) {
+      // 적 여섯을 모아 세우고 (힘이 세지 않은 용사는 쉬게) 스킬을 채운다
+      const ready = (k) => ev(([i, k]) => {
+        const b = window.__pt.battle();
+        b.spawnQueue = [];
+        b.speed = 1;
+        for (const e of b.enemies) (e.dead = true), e.view.destroy();
+        b.enemies = [];
+        for (let n = 0; n < 6; n++) {
+          b.spawnEnemy('orc', 285 + n * 30, 400);
+          const e = b.enemies[b.enemies.length - 1];
+          e.hp = e.maxHp = 1e5;
+        }
+        for (const u of b.units) (u.cd = 99), (u.hp = u.maxHp * 0.3);
+        b.skills.forEach((s, n) => (s.charge = n === i ? s.def.need * k : 0));
+        b.refreshSkill();
+        return { y: 400, name: b.skills[i].def.name, aim: b.skills[i].def.aim };
+      }, [i, k]);
+      await ready(0.3);
+      await tapAt(...slot(i));
+      await sleep(120);
+      if (await ev((i) => { const b = window.__pt.battle(); return b.skills[i].charge < b.skills[i].def.need * 0.25 || b.aiming >= 0; }, i)) fail(`${id}: 덜 찬 스킬이 나감`);
+      const info = await ready(1);
+      await sleep(150);
+      await tapAt(...slot(i));
+      await sleep(120);
+      if (info.aim !== 'none') {
+        if ((await ev(() => window.__pt.battle().aiming)) !== i) fail(`${id}: 버튼을 눌러도 조준되지 않음`);
+        const aimAt = await ev(() => { const e = window.__pt.battle().enemies; return [e.reduce((a, x) => a + x.x, 0) / e.length, e.reduce((a, x) => a + x.y, 0) / e.length + 20]; });
+        await page.mouse.move(aimAt[0] * K, aimAt[1] * K);
+        await sleep(120);
+        if (id === 'bolt' || id === 'log' || id === 'firewall') await shot(`스킬_${id}_조준`);
+        await layout(`${id} 조준`);
+        if (id === 'bolt') {
+          // 낙뢰는 버튼에서 끌어다 놓기로 (먼저 취소하고 다시)
+          await tapAt(...slot(i));
+          await sleep(120);
+          if ((await ev(() => window.__pt.battle().aiming)) !== -1) fail('조준 중에 버튼을 다시 눌러도 취소되지 않음');
+          const [sx, sy] = slot(i);
+          await page.mouse.move(sx * K, sy * K);
+          await page.mouse.down();
+          await sleep(80);
+          await page.mouse.move(aimAt[0] * K, aimAt[1] * K, { steps: 6 });
+          await sleep(80);
+          await page.mouse.up();
+        } else await tapAt(...aimAt);
+      }
+      // 효과가 보일 때까지 (느린 컴퓨터에서도) 기다린다
+      let r;
+      for (let n = 0; n < 25; n++) {
+        await sleep(120);
+        if (n === 2) await shot(`스킬_${id}_1`);
+        r = await ev((i) => {
+          const b = window.__pt.battle();
+          const e = b.enemies;
+          return { c: b.skills[i].charge, aim: b.aiming, hurt: e.filter((x) => x.hp < x.maxHp).length, y: e.reduce((a, x) => a + x.y, 0) / e.length, slow: e.filter((x) => x.slow > 0).length, burn: e.filter((x) => x.burn > 0).length, heal: b.units.every((u) => u.hp > u.maxHp * 0.6), guard: b.guardT > 0 };
+        }, i);
+        if (n < 4) continue;
+        if ({ chain: r.hurt >= 3, log: r.hurt >= 3 && r.y < 360, bolt: r.hurt >= 3 && r.slow > 0, lance: r.hurt >= 1, meteor: r.hurt >= 3 && r.burn > 0, frost: r.slow === 6, cannon: r.hurt >= 3, heal: r.heal, spike: r.hurt >= 3 && r.slow > 0, firewall: r.hurt >= 3, beam: r.hurt >= 3, guard: r.guard }[id]) { r.good = true; break; }
+      }
+      await shot(`스킬_${id}_2`);
+      if (!r.good) fail(`스킬 ${info.name}: 효과가 없음 ${JSON.stringify(r)}`);
+      else if (r.aim !== -1) fail(`스킬 ${info.name}: 쓴 뒤에도 조준이 남음`);
+      else ok(`스킬 ${info.name}`);
+      if (id === 'guard') {
+        const g = await ev(() => {
+          const b = window.__pt.battle();
+          const u = b.units.find((x) => x.defId === 'archer');
+          const hit = () => { u.hp = u.maxHp; b.damageUnit(u, 20); return u.maxHp - u.hp; };
+          const on = hit();
+          const t = b.guardT; b.guardT = 0;
+          const off = hit();
+          b.guardT = t;
+          return [on, off];
+        });
+        if (Math.abs(g[0] * 2 - g[1]) > 0.5) fail(`수호의 방패: 피해가 절반이 아님 ${g}`);
+      }
+    }
+  }
+  // 약점 1.5배 (오크 = 얼음)
+  const wk = await ev(() => {
+    const b = window.__pt.battle();
+    const e = b.enemies.find((x) => !x.dead && x.def.id === 'orc');
+    const hit = (el) => { e.hp = e.maxHp; b.hitSkill(e, 100, el); return e.maxHp - e.hp; };
+    return hit('ice') / hit('fire');
+  });
+  if (Math.abs(wk - 1.5) > 0.01) fail(`약점 피해가 1.5배가 아님 (${wk})`);
+  else ok('약점: 피해 1.5배');
+  }
+
   if (part === 'lose') {
   // 3) 일부러 성벽을 뚫리게 → 패배 → '다시 하기' → 다시 성벽 피격 (전투를 다시 시작할 때만 생기는 문제)
   console.log('\n▶ 성벽 피격 · 패배 · 다시 하기 · 판이 가득 찼을 때');
@@ -1130,41 +1328,6 @@ async function run(browser, part) {
   ok(`구간별 배경 ${bgParts.length}장 확인`);
   await save(weak);
   await boot();
-  // 균열의 아이: 별 없는 용사와만 합체, 별 붙은 다른 용사 위에는 함께 서고, 자기끼리 1성 → 2성 (열을 실제로 눌러서)
-  await ev(() => {
-    const g = window.game;
-    g.scene.getScenes(true).forEach((s) => g.scene.stop(s.scene.key));
-    g.scene.start('Battle', { stageId: 3 });
-  });
-  const canDrop = async () => {
-    for (let i = 0; i < 80; i++) {
-      if (await ev(() => { const b = window.__pt.battle(); return !!b && b.phase === 'place' && !b.autoDropPending && !b.mergeBusy && !!b.current; })) return;
-      await sleep(100);
-    }
-    fail('균열의 아이 검사: 배치할 수 있는 상태가 되지 않음');
-  };
-  await canDrop();
-  const rc = await ev(() => {
-    const b = window.__pt.battle();
-    b.drawsLeft = 30;
-    return b.board.columns.findIndex((c) => !c.length);
-  });
-  const steps = [
-    ['knight', 'knight0'], ['riftchild', 'knight1'], ['riftchild', 'knight1 riftchild0'], ['riftchild', 'knight1 riftchild1'],
-    ['riftchild', 'knight1 riftchild1 riftchild0'], ['riftchild', 'knight1 riftchild2'],
-  ];
-  let riftOk = true;
-  for (const [id, wantCol] of steps) {
-    await canDrop();
-    await ev((k) => { const b = window.__pt.battle(); b.placeTimer = 99; b.current = k; b.refreshPlaceUi(); }, id);
-    await tapAt(colX(rc), 800);
-    await sleep(150);
-    await canDrop();
-    const col = await ev((c) => window.__pt.battle().board.columns[c].map((u) => u.defId + u.starTxt.text.replace(/[^★]/g, '').length).join(' '), rc);
-    if (col !== wantCol) (riftOk = false), fail(`균열의 아이 합체: ${id} 를 놓은 뒤 [${col}] (기대: [${wantCol}])`);
-  }
-  if (riftOk) ok('균열의 아이: 0성과만 합체 · 다른 1성과 함께 섬 · 자기끼리 2성까지');
-  await shot('균열의아이_합체');
   await ev(() => {
     const g = window.game;
     g.scene.getScenes(true).forEach((s) => g.scene.stop(s.scene.key));
@@ -1192,7 +1355,7 @@ async function run(browser, part) {
         else ok('일시정지 / 계속하기');
       }
       // 판이 가득 찬 열에 놓기 → 맨 앞 용사 흡수
-      if (!fedChecked && st.phase === 'place' && st.current && !st.busy && !st.autoPending) {
+      if (!fedChecked && st.phase === 'place' && st.current && !st.busy) {
         // 패배가 빨라 판이 차기 전에 끝날 수 있으니, 0번 열을 미리 가득 채운 뒤 실제 터치로 흡수를 확인한다
         await ev((ids) => {
           const s = window.__pt.battle();
@@ -1218,7 +1381,7 @@ async function run(browser, part) {
     },
   });
   if ((await ev(() => window.__pt.state())).stage !== 32) fail('패배판이 32스테이지가 아님');
-  if (r1 !== 'lose') fail(`패배판1: 약한 가방 + 한 열만 썼는데 결과가 ${r1}`);
+  if (r1 !== 'lose') fail(`패배판1: 약한 팀 + 한 열만 썼는데 결과가 ${r1}`);
   else ok('패배판1: 성벽이 뚫려 패배');
   const lostCards = await ev(() => ({ n: Object.keys(JSON.parse(localStorage.getItem('riftstack.save.v1')).cards ?? {}).length, shown: !!window.__pt.find('용사 카드') }));
   if (lostCards.n || lostCards.shown) fail(`졌는데 용사 카드를 받음 ${JSON.stringify(lostCards)}`);
@@ -1246,7 +1409,7 @@ try {
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   const only = process.argv.find((a) => a.startsWith('--part='))?.slice(7).split(',');
   // CI 는 그래픽 카드 없이 화면을 그려 네 개를 한꺼번에 돌리면 초당 4장까지 떨어진다 → 두 개씩
-  const queue = ['special', 'win', 'lose', 'ui'].filter((x) => !only || only.includes(x));
+  const queue = ['special', 'rules', 'win', 'lose', 'ui'].filter((x) => !only || only.includes(x));
   await Promise.all([...Array(process.env.CI ? 2 : 4)].map(async () => {
     for (let x; (x = queue.shift()); ) await run(browser, x).catch((e) => failAll(`[${x}] 검수 스크립트 오류: ${e.stack || e}`));
   }));

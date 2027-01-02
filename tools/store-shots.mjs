@@ -70,7 +70,7 @@ try {
           b.pickBless(0);
         }
         let col = -1;
-        if (b.phase === 'place' && b.current && !b.mergeBusy && !b.autoDropPending) {
+        if (b.phase === 'place' && b.current && !b.mergeBusy) {
           const cols = b.board.validColumns(b.current);
           const m = cols.find((c) => b.board.preview(c, b.current).kind === 'merge');
           col = m ?? cols.sort((x, y) => b.board.columns[x].length - b.board.columns[y].length)[0] ?? 0;

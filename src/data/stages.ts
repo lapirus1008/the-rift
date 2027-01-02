@@ -36,8 +36,8 @@ export interface StageDef {
   waves: WaveDef[];
 }
 
-/** 성벽 내구도 (몬스터 1마리 = 1) */
-export const WALL_HP = 40;
+/** 성벽 내구도 (몬스터 1마리 = 1 = 하트 반 칸) */
+export const WALL_HP = 20;
 export const STAGES_PER_CHAPTER = 10;
 /** 여기까지는 무료로 쉽게 */
 export const EASY_UNTIL = 30;
@@ -56,13 +56,13 @@ export const CHAPTERS = [
 const COST: Record<string, number> = { slime: 1, goblin: 0.8, skeleton: 1.5, bat: 1.2, orc: 3, shielder: 2.4, shaman: 2, splitter: 2.2 };
 
 /** 챕터 4 진입 계단 → "여기서부터 막힌다"는 체감. 0.8.3 에서 각성을 고치며 1.15 → 1.32 (31단계부터 적 +15%) */
-const WALL_STEP = 1.32;
+const WALL_STEP = 1.55;
 /** 마지막 60단계는 웨이브 8개에 방패병이 이어져 같은 전투력에서 유독 어려웠다 → 마릿수만 줄여 다른 단계와 맞춤 (docs v0.8.3) */
 const FINAL_EASE = 0.85;
 
 export function stagePower(id: number): number {
   if (id <= EASY_UNTIL) return 1.7 + 0.075 * (id - 1); // 1.7 → 3.9
-  return (1.7 + 0.075 * (EASY_UNTIL - 1)) * WALL_STEP * Math.pow(1.045, id - EASY_UNTIL); // 31: 5.3, 40: 7.9, 50: 12.3, 60: 19.2
+  return (1.7 + 0.075 * (EASY_UNTIL - 1)) * WALL_STEP * Math.pow(1.04, id - EASY_UNTIL); // 31: 6.2, 40: 8.9, 50: 13.2, 60: 19.5
 }
 
 /** 첫 클리어 골드. 31부터는 강화 비용이 빨리 오르므로 보상도 5%씩 복리로 (반복 판수가 끝없이 늘지 않게) */
@@ -84,7 +84,7 @@ function makeStage(id: number): StageDef {
   const waves: WaveDef[] = [];
   for (let w = 0; w < waveCount; w++) {
     const last = w === waveCount - 1;
-    let budget = (6 + w * 2.2 + Math.min(10, id * 0.12)) * (id === CHAPTERS.length * STAGES_PER_CHAPTER ? FINAL_EASE : 1);
+    let budget = (4 + w * 3.1 + Math.min(10, id * 0.12) * (0.6 + w * 0.16)) * (id === CHAPTERS.length * STAGES_PER_CHAPTER ? FINAL_EASE : 1);
     if (elite && last) budget *= 1.6;
     const counts = new Map<string, number>();
     // 웨이브마다 주력 적 2종을 골라 섞는다
@@ -123,7 +123,7 @@ export const STAGES: StageDef[] = Array.from({ length: CHAPTERS.length * STAGES_
  * 권장 레벨: 가방 평균 강화 배율 × WALL_RATIO ≥ 적 배율 이면 무난히 클리어.
  * WALL_RATIO 는 봇 테스트로 보정 (docs/LEVEL_DESIGN.md)
  */
-export const WALL_RATIO = 1.8;
+export const WALL_RATIO = 1.95;
 export function recommendedLevel(stage: StageDef): number {
   // 31+ 보스 스테이지는 마지막 웨이브 보스 때문에 +3 (30까지는 봇 테스트상 불필요)
   return Math.max(1, Math.ceil((stage.power / WALL_RATIO - 1) / 0.15 + 1) + (stage.boss && stage.id > EASY_UNTIL ? 3 : 0));

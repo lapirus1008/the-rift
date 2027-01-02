@@ -38,7 +38,7 @@ export class BagScene extends Phaser.Scene {
     const save = load();
     this.bar = topBar(this, save.gold, save.gems, () => openSettings(this, () => this.scene.restart()), () => this.scene.start('Shop'));
     txt(this, W / 2, 1188, '누르면 넣기·빼기 · 끌어서 교체 · 길게 눌러 정보', 18, C.dim);
-    button(this, 104, 1236, 172, 68, '추천 편성', () => {
+    button(this, 104, 1236, 172, 68, '추천 팀', () => {
       const s = load();
       s.bag = suggestBag(s);
       persist();
@@ -59,7 +59,7 @@ export class BagScene extends Phaser.Scene {
 
   /** 완료·뒤로가기. 8칸이 차지 않았으면 나가지 않는다 */
   leave(to = 'Menu') {
-    if (load().bag.length !== BAG_SIZE) return toast(this, `가방 ${BAG_SIZE}칸을 모두 채워 주세요`, 560, C.bad);
+    if (load().bag.length !== BAG_SIZE) return toast(this, `팀 ${BAG_SIZE}명을 모두 채워 주세요`, 560, C.bad);
     this.scene.start(to);
   }
 
@@ -77,12 +77,12 @@ export class BagScene extends Phaser.Scene {
     // ── 프리셋 + 전투력 ──
     for (let i = 0; i < BAG_PRESETS; i++) {
       const on = i === save.bagIdx;
-      this.keep(button(this, 76 + i * 108, 120, 100, 60, `가방${i + 1}`, () => (switchBag(load(), i), this.redraw()), on ? 0xb98a2a : C.panelLight, 20).root);
+      this.keep(button(this, 76 + i * 108, 120, 100, 60, `팀${i + 1}`, () => (switchBag(load(), i), this.redraw()), on ? 0xb98a2a : C.panelLight, 20).root);
     }
     this.keep(txt(this, W - 24, 104, `전투력 ${bagPower(save).toLocaleString()}`, 24, C.gold, true).setOrigin(1, 0.5));
     this.keep(txt(this, W - 24, 140, `${save.bag.length}/${BAG_SIZE}칸`, 20, save.bag.length === BAG_SIZE ? C.good : C.bad, true).setOrigin(1, 0.5));
 
-    // ── 가방 8칸 ──
+    // ── 팀 8명 ──
     this.keep(panel(this, W / 2, 323, 700, 262, 0x1a1230, C.gold));
     for (let i = 0; i < BAG_SIZE; i++) {
       const { x, y } = slotXY(i);
@@ -141,7 +141,7 @@ export class BagScene extends Phaser.Scene {
         this.press = undefined;
         this.detail(id);
       });
-      this.press = { id, slot, x: p.x, y: p.y, timer };
+      this.press = { id, slot, x: p.worldX, y: p.worldY, timer };
     });
   }
 
@@ -149,11 +149,11 @@ export class BagScene extends Phaser.Scene {
     const d = this.press;
     if (!d) return;
     if (!d.img) {
-      if (Math.hypot(p.x - d.x, p.y - d.y) < 22 || !isUnlocked(load(), d.id)) return;
+      if (Math.hypot(p.worldX - d.x, p.worldY - d.y) < 22 || !isUnlocked(load(), d.id)) return;
       d.timer.remove();
-      d.img = this.add.image(p.x, p.y, texKey(d.id)).setDisplaySize(110, 110).setAlpha(0.9).setDepth(2000);
+      d.img = this.add.image(p.worldX, p.worldY, texKey(d.id)).setDisplaySize(110, 110).setAlpha(0.9).setDepth(2000);
     }
-    d.img.setPosition(p.x, p.y - 20);
+    d.img.setPosition(p.worldX, p.worldY - 20);
   }
 
   private onUp(p: Phaser.Input.Pointer) {
@@ -173,7 +173,7 @@ export class BagScene extends Phaser.Scene {
       return this.add1(d.id);
     }
     // 끌어다 놓음
-    const over = Array.from({ length: BAG_SIZE }, (_, i) => i).find((i) => Math.abs(p.x - slotXY(i).x) < 86 && Math.abs(p.y - slotXY(i).y) < 60);
+    const over = Array.from({ length: BAG_SIZE }, (_, i) => i).find((i) => Math.abs(p.worldX - slotXY(i).x) < 86 && Math.abs(p.worldY - slotXY(i).y) < 60);
     if (d.slot >= 0) {
       if (over === undefined) bagRemoveAt(save, d.slot); // 가방 밖 = 빼기
       else if (over < save.bag.length && over !== d.slot) {
@@ -231,7 +231,7 @@ export class BagScene extends Phaser.Scene {
     const cost = upgradeCost(lv);
     const a = awakenState(save, id);
     add(fit(txt(this, W / 2, bottom - 158, `${lv >= MAX_LEVEL ? `Lv.${lv} 최대` : `Lv.${lv} → Lv.${lv + 1}`} · 각성 ${a.aw} ${a.need ? `(카드 ${a.have}/${a.need})` : '최대'}`, 24, a.ready ? C.good : C.gold, true), 620));
-    const put = add(button(this, W / 2 - 180, bottom - 80, 230, 84, '가방에 넣기', () => (close(), this.add1(id)), 0x3f9560, 24).root);
+    const put = add(button(this, W / 2 - 180, bottom - 80, 230, 84, '팀에 넣기', () => (close(), this.add1(id)), 0x3f9560, 24).root);
     put.setName('put');
     const up = button(this, W / 2 + 120, bottom - 80, 340, 104, lv >= MAX_LEVEL ? '최대 레벨' : `▲ 강화  ${cost.toLocaleString()}G`, () => {
       const s = load();

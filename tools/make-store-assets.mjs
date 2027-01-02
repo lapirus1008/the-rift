@@ -10,7 +10,7 @@ import sharp from 'sharp';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const b64 = (f, t) => `data:${t};base64,${readFileSync(f).toString('base64')}`;
 const cut = (n) => b64(`art/cut/${n}.png`, 'image/png');
-const head = `<style>@font-face{font-family:G;src:url(${b64('public/fonts/Galmuri11-Bold.woff2', 'font/woff2')})}*{margin:0}body{overflow:hidden;position:relative;font-family:G}
+const head = `<style>@font-face{font-family:G;src:url(${b64('public/fonts/Pretendard-ExtraBold.woff2', 'font/woff2')})}*{margin:0}body{overflow:hidden;position:relative;font-family:G}
 h1{position:absolute;width:100%;text-align:center;line-height:1;color:#fff;letter-spacing:2px;-webkit-text-stroke:14px #1c0f45;paint-order:stroke fill;text-shadow:0 0 34px #a46bff}h1 b{color:#ffd75e}`;
 
 const hero = (n, css) => `<img src="${cut(n)}" style="${css}">`;

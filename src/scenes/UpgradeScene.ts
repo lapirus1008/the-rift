@@ -37,7 +37,7 @@ export class UpgradeScene extends Phaser.Scene {
     txt(this, 24, 112, '용사 강화', 34, C.white, true).setOrigin(0, 0.5);
     txt(this, 24, 158, '골드로 레벨, 같은 용사 카드로 각성 (단계마다 +15%)', 18, C.dim).setOrigin(0, 0.5);
     button(this, 170, 1220, 300, 74, '로비로', () => this.scene.start('Menu'), C.panelLight, 26);
-    button(this, 526, 1220, 340, 74, '가방 편성', () => this.scene.start('BagEdit'), 0x3f9560, 26);
+    button(this, 526, 1220, 340, 74, '팀 짜기', () => this.scene.start('BagEdit'), 0x3f9560, 26);
     this.redraw();
   }
 
@@ -48,7 +48,7 @@ export class UpgradeScene extends Phaser.Scene {
     const keep = <T extends Phaser.GameObjects.GameObject>(o: T) => (this.dyn.push(o), o);
     const s = load();
     this.bar.refresh(s.gold, s.gems);
-    keep(txt(this, W - 24, 112, `가방 전투력 ${bagPower(s).toLocaleString()}`, 22, C.gold, true).setOrigin(1, 0.5));
+    keep(txt(this, W - 24, 112, `팀 전투력 ${bagPower(s).toLocaleString()}`, 22, C.gold, true).setOrigin(1, 0.5));
 
     this.ids.slice(this.page * PER, this.page * PER + PER).forEach((id, i) => {
       const y = TOP + i * ROW_H;
@@ -61,7 +61,7 @@ export class UpgradeScene extends Phaser.Scene {
       keep(panel(this, W / 2, y, 692, 110, inBag ? 0x3c4c74 : C.panel, RARITY_COLOR[d.rarity], 12));
       keep(this.add.image(74, y, texKey(id)).setDisplaySize(84, 84));
       keep(fit(txt(this, 128, y - 30, d.name, 22, C.white, true).setOrigin(0, 0.5), 150));
-      if (inBag) keep(txt(this, 408, y - 30, '가방', 16, C.good, true).setOrigin(1, 0.5));
+      if (inBag) keep(txt(this, 408, y - 30, '팀', 16, C.good, true).setOrigin(1, 0.5));
       const mul = (l: number) => levelMul(l) * awakenMul(awakenOf(s, id));
       const base = d.atk || 16;
       keep(txt(this, 128, y + 2, `Lv.${lv}${max ? ' 최대' : ''}`, 20, C.gold, true).setOrigin(0, 0.5));
@@ -87,7 +87,7 @@ export class UpgradeScene extends Phaser.Scene {
 
     const pages = Math.ceil(this.ids.length / PER);
     if (pages > 1) keep(button(this, 604, 1118, 184, 74, `다음 (${this.page + 1}/${pages})`, () => ((this.page = (this.page + 1) % pages), this.redraw()), C.panelLight, 21).root);
-    const all = button(this, pages > 1 ? 262 : W / 2, 1118, pages > 1 ? 484 : 676, 80, '가방 용사 한 번에 고르게 강화', () => {
+    const all = button(this, pages > 1 ? 262 : W / 2, 1118, pages > 1 ? 484 : 676, 80, '팀 용사 한 번에 고르게 강화', () => {
       const n = upgradeBag(load());
       if (!n) return toast(this, '골드가 부족해요', 640, C.bad);
       sfx.merge(3);

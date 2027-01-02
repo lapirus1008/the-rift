@@ -1,4 +1,4 @@
-import { SkillId, DEFAULT_SKILLS, cleanSkills } from '../data/skills';
+import { SkillId, cleanSkills } from '../data/skills';
 import { Preferences } from '@capacitor/preferences';
 import { UNITS, UNIT_IDS, SPECIAL_IDS, RARITY_COPIES, MAX_AWAKEN, AWAKEN_CARDS, AWAKEN_GOLD, MAX_LEVEL, upgradeCost, oldUpgradeCost, spentGold } from '../data/units';
 import { ALL_PRODUCTS } from '../data/shop';
@@ -203,7 +203,7 @@ export function defaults(): SaveData {
     supportUsed: [],
     econ: 2,
     raid: { day: 0, used: 0, best: 0, claimed: 0 },
-    skills: [...DEFAULT_SKILLS],
+    skills: cleanSkills([], 0),
     news: NEWS_ID,
   };
 }

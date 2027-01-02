@@ -80,7 +80,7 @@ export const UNITS: Record<string, UnitDef> = {
   }),
   riftchild: u({
     id: 'riftchild', name: '균열의 아이', role: '마법', rarity: 'legend', hp: 120, atk: 30, cd: 1.0, range: 3.5, block: 2,
-    trait: '0성 용사 누구와도 합쳐져 1성으로! 1성 위에는 함께 서고, 균열의 아이끼리도 합체', color: 0xb48ae0,
+    trait: '조커! 0성·1성 용사 누구와도 합체. 빙고 줄에 끼면 네 명으로 완성', color: 0xb48ae0,
   }),
   dragon: u({
     id: 'dragon', name: '용기사', role: '탱커', rarity: 'legend', hp: 420, atk: 26, cd: 1.0, range: 0.8, block: 10,

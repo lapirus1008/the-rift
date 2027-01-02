@@ -101,7 +101,7 @@ export class FriendsScene extends Phaser.Scene {
     if (this.busy) return;
     const s = load();
     if (!s.name && !askName(this)) return;
-    if (!window.confirm('온라인 친구를 시작할까요?\n\n별명, 스테이지, 전투력, 무한 균열 기록, 가방 용사가 서버에 올라가고, 내 친구 코드를 아는 사람이 볼 수 있어요.\n언제든 이 화면에서 삭제할 수 있어요.')) return;
+    if (!window.confirm('온라인 친구를 시작할까요?\n\n별명, 스테이지, 전투력, 무한 균열 기록, 팀 용사가 서버에 올라가고, 내 친구 코드를 아는 사람이 볼 수 있어요.\n언제든 이 화면에서 삭제할 수 있어요.')) return;
     this.busy = true;
     const err = await startOnline(s);
     this.busy = false;
@@ -210,7 +210,7 @@ export class FriendsScene extends Phaser.Scene {
       add(txt(this, 440, y, a.toLocaleString(), 23, a >= b ? C.good : C.white, true));
       add(txt(this, 590, y, b.toLocaleString(), 23, b >= a ? C.good : C.white, true));
     });
-    add(txt(this, W / 2, top + 564, `가방 구성 · ${agoText(f.at)} 정보`, 18, C.dim));
+    add(txt(this, W / 2, top + 564, `팀 용사 · ${agoText(f.at)} 정보`, 18, C.dim));
     f.bag.forEach((id, i) => add(this.add.image(W / 2 + (i - (f.bag.length - 1) / 2) * 72, top + 620, texKey(id)).setDisplaySize(64, 64)));
     add(button(this, W / 2 - 150, bottom - 66, 270, 76, '친구 끊기', () => {
       if (!window.confirm(`${f.name}과(와) 친구를 끊을까요?`)) return;

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ACHIEVEMENTS, CODEX_GEMS } from '../data/achievements';
-import { ENEMIES, ENEMY_IDS } from '../data/enemies';
+import { ENEMIES, ENEMY_IDS, ELEMENTS } from '../data/enemies';
 import { UNITS, UNIT_IDS, RARITY_COLOR, RARITY_NAME } from '../data/units';
 import { load, achProgress, achTier, claimables, claimReward, isUnlocked } from '../core/save';
 import { sfx } from '../core/sfx';
@@ -87,7 +87,9 @@ export class RecordsScene extends Phaser.Scene {
 
   private drawMonsters(ready: string[]) {
     const s = load();
-    this.keep(txt(this, W / 2, 252, `처음 처치하면 보석 ${CODEX_GEMS} · 누르면 특징`, 19, C.dim));
+    const mine = ready.filter((k) => k.startsWith('m:'));
+    const all = this.keep(button(this, W / 2, 248, 684, 52, mine.length ? `모두 받기 (${mine.length})` : `처음 처치하면 보석 ${CODEX_GEMS} · 누르면 특징`, () => this.claim(mine), 0x3f9560, 22).root);
+    all.setAlpha(mine.length ? 1 : 0.55);
     ENEMY_IDS.forEach((id, i) => {
       const x = 126 + (i % 3) * 234;
       const y = 376 + Math.floor(i / 3) * 206;
@@ -98,16 +100,16 @@ export class RecordsScene extends Phaser.Scene {
       const img = this.keep(this.add.image(x, y - 34, texKey(id)).setDisplaySize(96, 96));
       if (!n) img.setTint(0x000000).setAlpha(0.6);
       this.keep(fit(txt(this, x, y + 32, n ? e.name : '???', 20, C.white, true), 206));
-      this.keep(txt(this, x, y + 66, can ? `보석 ${CODEX_GEMS} 받기` : n ? `${n.toLocaleString()}마리 처치` : '아직 못 만남', 17, can ? C.gold : C.dim, can));
+      this.keep(txt(this, x, y + 66, can ? `보상 보석 ${CODEX_GEMS}` : n ? `${n.toLocaleString()}마리 처치` : '아직 못 만남', 17, can ? C.gold : C.dim, can));
       const z = this.keep(this.add.zone(x, y, 222, 194).setInteractive({ useHandCursor: true }));
       z.on('pointerup', () => {
-        if (can) return this.claim([`m:${id}`]);
         sfx.click();
         if (!n) return toast(this, '아직 만나지 못한 몬스터예요', 640, C.dim);
         const { layer, top } = popup(this, e.name, 520, undefined, e.boss ? C.bad : C.accent);
         layer.add(this.add.image(W / 2, top + 190, texKey(id)).setDisplaySize(190, 190));
         layer.add(txt(this, W / 2, top + 330, e.trait, 22, C.gold).setWordWrapWidth(590));
-        layer.add(txt(this, W / 2, top + 410, `체력 ${e.hp} · 공격 ${e.atk} · 속도 ${e.speed}`, 19));
+        layer.add(txt(this, W / 2, top + 372, e.weak ? `약점: ${ELEMENTS[e.weak].name} 스킬 (피해 1.5배)` : '약점 없음', 20, e.weak ? ELEMENTS[e.weak].color : C.dim, true));
+        layer.add(txt(this, W / 2, top + 418, `체력 ${e.hp} · 공격 ${e.atk} · 속도 ${e.speed}`, 19));
         layer.add(txt(this, W / 2, top + 450, `${n.toLocaleString()}마리 처치`, 19, C.dim));
       });
     });

@@ -4,6 +4,7 @@
  *   npm run balance -- 60:30a5 60:30+                 # a5 = 기본 용사 각성 5, + = 전설·영웅 최대 각성 가방
  *   npm run balance -- endless:8 endless:15           # 무한 균열 도달 웨이브
  *   npm run balance -- raid:5 raid:30 raid:30+         # 길드 레이드 피해
+ *   npm run balance -- 31:15@cannon+frost+log         # @ 뒤에 들고 갈 스킬 (없으면 기본 세 개)
  * 봇: 합체 가능하면 합체, 아니면 낮은 열. 축복은 전투력 위주, 스킬은 적이 뭉쳤거나 보스가 있을 때.
  */
 import { spawn, execSync } from 'node:child_process';
@@ -26,7 +27,8 @@ for (let i = 0; i < 60; i++) {
 const exe = existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined;
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 
-async function runCase(stage, lvRaw) {
+async function runCase(stage, raw) {
+  const [lvRaw, sk] = raw.split('@');
   const lv = parseInt(lvRaw);
   const top = String(lvRaw).endsWith('+');
   const aw = Number(String(lvRaw).split('a')[1]) || 0;
@@ -36,15 +38,15 @@ async function runCase(stage, lvRaw) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(URL);
   const endless = stage === 'endless';
-  await page.evaluate(([st, l, best, aw]) => {
+  await page.evaluate(([st, l, best, aw, skills]) => {
     const ids = ['knight', 'archer', 'spear', 'priest', 'mage', 'bomber', 'bard', 'frost'];
     localStorage.setItem('riftstack.save.v1', JSON.stringify({
-      version: 1, econ: 2, news: 99, gold: 0, gems: 0, levels: Object.fromEntries([...ids, 'dragon', 'riftchild', 'sniper', 'twin', 'oracle', 'guard'].map((k) => [k, l])), pity: 0,
+      version: 1, econ: 2, news: 99, ...(skills ? { skills } : {}), gold: 0, gems: 0, levels: Object.fromEntries([...ids, 'dragon', 'riftchild', 'sniper', 'twin', 'oracle', 'guard'].map((k) => [k, l])), pity: 0,
       owned: best ? { dragon: 6, riftchild: 6, sniper: 6, twin: 6, oracle: 6, guard: 6 } : Object.fromEntries(ids.map((k) => [k, aw + 1])),
       bag: best ? ['dragon', 'riftchild', 'sniper', 'sniper', 'twin', 'twin', 'guard', 'oracle'] : ['knight', 'knight', 'archer', 'archer', 'spear', 'priest', 'mage', 'bomber'],
       stars: Object.fromEntries([...Array(st)].map((_, i) => [i + 1, 3])),
     }));
-  }, [endless || raid ? 30 : stage - 1, lv, top, aw]);
+  }, [endless || raid ? 30 : stage - 1, lv, top, aw, sk?.split('+')]);
   await page.reload();
   await page.waitForFunction(() => window.game?.scene?.isActive && window.game.isBooted && window.game.scene.isActive('Menu'), null, { timeout: 60000 });
   const out = [];
@@ -68,14 +70,16 @@ async function runCase(stage, lvRaw) {
         step();
         if (i % 20000 === 0) await new Promise((ok) => setTimeout(ok));
         const s = g.scene.getScene('Battle');
-        if (!s.sys.isActive() || ++think < 20) continue;
+        // 그림을 불러오는 동안은 시간에 넣지 않는다
+        if (!s.sys.isActive()) { i--; await new Promise((ok) => setTimeout(ok, 2)); continue; }
+        if (++think < 20) continue;
         think = 0;
         if (s.phase === 'over') return { dmg: Math.round(s.raidDmg), t: Math.round(s.raidT), win: s.baseHp > 0, hp: Math.max(0, s.baseHp), wave: s.waveIdx, sec: Math.round(i / 60) };
         if (s.phase === 'revive') { s.phase = 'fight'; s.finish(false); continue; }
         if (s.phase === 'bless') {
           const c = s.blessChoices.map((b) => PREF.indexOf(b.id));
           s.pickBless(c.indexOf(Math.min(...c)));
-        } else if (s.phase === 'place' && s.current && !s.mergeBusy && !s.autoDropPending) {
+        } else if (s.phase === 'place' && s.current && !s.mergeBusy) {
           const cols = s.board.validColumns(s.current);
           if (!cols.length) { s.dropAt(s.bestFeedCol()); continue; }
           const m = cols.find((c) => s.board.preview(c, s.current).kind === 'merge');
@@ -90,8 +94,11 @@ async function runCase(stage, lvRaw) {
             const lane = (e) => live.filter((o) => Math.abs(o.x - e.x) < 110).length;
             const boss = live.find((e) => e.def.boss);
             const top = (f) => live.reduce((a, b) => (f(b) > f(a) ? b : a));
-            if (k.def.id === 'bolt') { const e = top((x) => near(x, 140) + (x.def.boss ? 5 : 0)); if (near(e, 140) >= 4 || boss) s.castSkill(idx, e.x, e.y); }
-            else if (k.def.id === 'log') { const e = top(lane); if (lane(e) >= 4 || (boss && boss.y > 600)) s.castSkill(idx, e.x, e.y); }
+            const row = (e) => live.filter((o) => Math.abs(o.y - e.y) < 60 || (o.y < e.y && e.y - o.y < 200)).length;
+            if (k.def.id === 'bolt' || k.def.id === 'meteor') { const e = top((x) => near(x, 140) + (x.def.boss ? 5 : 0)); if (near(e, 140) >= 4 || boss) s.castSkill(idx, e.x, e.y); }
+            else if (k.def.aim === 'row') { const e = top(row); if (row(e) >= 4 || boss) s.castSkill(idx, e.x, (boss && row(e) < 4 ? boss : e).y); }
+            else if (k.def.id === 'guard') { if (live.filter((e) => e.y > 700).length >= 4 || (boss && boss.y > 560)) s.castSkill(idx); }
+            else if (k.def.aim === 'lane') { const e = top(lane); if (lane(e) >= 4 || (boss && boss.y > 600)) s.castSkill(idx, e.x, e.y); }
             else if (k.def.id === 'heal') { if (s.units.filter((u) => u.hp < u.maxHp * 0.6).length >= 3) s.castSkill(idx); }
             else if (k.def.id === 'lance' || live.length >= 5 || boss) s.castSkill(idx);
           });

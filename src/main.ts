@@ -17,9 +17,15 @@ import { restoreFromNative } from './core/save';
 import { pauseAudio, startMusic } from './core/sfx';
 import { App } from '@capacitor/app';
 
+/** 화면을 기기 픽셀에 맞춰 더 촘촘히 그린다 (글자가 또렷해진다). 좌표는 그대로 720×1280 */
+const ZOOM = (() => {
+  const css = Math.min(window.innerWidth / W, window.innerHeight / H);
+  return Math.min(1.5, Math.max(1, css * (window.devicePixelRatio || 1)));
+})();
+
 async function start() {
-  // 한글 도트 폰트가 로드된 뒤 게임을 시작해야 텍스트가 깨지지 않는다
-  await Promise.all([document.fonts.load('20px Galmuri11'), document.fonts.load('20px Galmuri11Bold')]).catch(() => {});
+  // 한글 폰트가 로드된 뒤 게임을 시작해야 텍스트가 깨지지 않는다
+  await Promise.all([document.fonts.load('20px GameText'), document.fonts.load('20px GameTextBold')]).catch(() => {});
   await restoreFromNative();
   await initFriends();
   // 결제 모듈은 실패해도 게임은 시작되게
@@ -29,13 +35,21 @@ async function start() {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
-    width: W,
-    height: H,
+    width: Math.round(W * ZOOM),
+    height: Math.round(H * ZOOM),
     backgroundColor: C.bg,
     pixelArt: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 2 },
     scene: [BootScene, MenuScene, BagScene, BattleScene, SummonScene, ShopScene, RecordsScene, FriendsScene, UpgradeScene, GuildScene],
+  });
+  // 모든 화면의 카메라를 ZOOM 배로: 코드의 좌표는 720×1280 그대로 쓴다
+  game.events.once(Phaser.Core.Events.READY, () => {
+    for (const s of game.scene.scenes) {
+      const zoom = () => s.cameras.main.setOrigin(0, 0).setZoom(ZOOM);
+      s.events.on(Phaser.Scenes.Events.START, zoom);
+      if (s.cameras?.main) zoom();
+    }
   });
   // 개발 서버에서만 콘솔/자동 테스트용으로 노출 (출시 빌드에서는 게임 내부에 접근할 수 없게)
   if (import.meta.env.MODE !== 'production') (window as unknown as { game: Phaser.Game }).game = game;

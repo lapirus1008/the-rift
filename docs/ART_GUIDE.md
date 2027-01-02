@@ -108,4 +108,4 @@ top-down view pixel art dungeon floor, dark purple stone tiles, a glowing purple
 
 - **상업적 이용 조건**: 드리미나 이용약관(플랜별 상업 이용 가능 여부, 생성물 권리)을 출시 전에 확인하고, 생성 기록(프롬프트·날짜)을 보관.
 - 특정 게임/애니 캐릭터 이름이나 화풍을 프롬프트에 넣지 않는다.
-- 폰트 갈무리(Galmuri)는 OFL 라이선스 → 상업 사용 가능, `public/fonts/OFL.md` 동봉 유지.
+- 폰트 프리텐다드(Pretendard)는 OFL 라이선스 → 상업 사용 가능, `public/fonts/OFL.md` 동봉 유지.

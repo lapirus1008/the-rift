@@ -120,7 +120,7 @@ export class MenuScene extends Phaser.Scene {
     if (raidOpen && raidLeft(save)) this.dot(686, 1022, raidLeft(save));
 
     // ── 하단 메뉴 ──
-    button(this, 98, 1190, 160, 92, '가방 편성', () => this.scene.start('BagEdit'), 0x3f9560, 24);
+    button(this, 98, 1190, 160, 92, '팀 짜기', () => this.scene.start('BagEdit'), 0x3f9560, 24);
     const ups = upgradable(save);
     button(this, 273, 1190, 166, 92, '용사 강화', () => this.scene.start('Upgrade'), 0xd09a2a, 24);
     if (ups) this.dot(344, 1150, '▲');
@@ -170,36 +170,50 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private showMissions() {
-    const { layer, top, bottom, close } = popup(this, '일일 임무', 760);
+    // 받아도 창은 그대로 둔다. 로비 숫자(보석·알림 점)는 창을 닫을 때 한 번에 맞춘다
+    let got = 0;
+    const { layer, top, bottom, close } = popup(this, '일일 임무', 760, () => got && this.scene.restart({ chapter: this.chapter }));
     layer.add(txt(this, W / 2, top + 96, '매일 자정에 초기화 · 보상은 보석', 18, C.dim));
-    const s = load();
-    const d = dailyOf(s);
+    const body = this.add.container(0, 0);
+    layer.add(body);
+    const claim = (ids: string[]) => {
+      let sum = 0;
+      for (const id of ids) sum += claimMission(load(), id);
+      if (!sum) return;
+      got += sum;
+      sfx.coin();
+      toast(this, `보석 +${sum}`, 300, RARITY_COLOR.rare);
+      draw();
+    };
     const rows = [...MISSIONS.map((m) => ({ id: m.id, name: m.name, goal: m.goal, gems: m.gems })), { ...ALL_DONE, goal: MISSIONS.length }];
-    rows.forEach((m, i) => {
-      const y = top + 172 + i * 112;
-      const all = m.id === ALL_DONE.id;
-      const prog = all ? MISSIONS.filter((x) => missionDone(s, x.id)).length : d.prog[m.id] ?? 0;
-      const claimed = d.claimed.includes(m.id);
-      const done = missionDone(s, m.id);
-      layer.add(panel(this, W / 2, y, 600, 98, all ? 0x2a2410 : 0x26314c, done && !claimed ? C.gold : C.line, 12));
-      layer.add(txt(this, 82, y - 20, m.name, 22, all ? C.gold : C.white, true).setOrigin(0, 0.5));
-      const g = this.add.graphics();
-      drawBar(g, 82, y + 14, 260, 16, Math.min(prog, m.goal) / m.goal, done ? C.good : C.accent);
-      layer.add(g);
-      layer.add(txt(this, 360, y + 22, `${Math.min(prog, m.goal)}/${m.goal}`, 18, C.dim).setOrigin(0, 0.5));
-      const b = button(this, 570, y, 150, 64, claimed ? '받음' : `보석 ${m.gems}`, () => {
-        const got = claimMission(load(), m.id);
-        if (!got) return;
-        sfx.coin();
-        toast(this, `보석 +${got}`, 300, RARITY_COLOR.rare);
-        layer.destroy();
-        this.time.delayedCall(250, () => this.scene.restart({ chapter: this.chapter }));
-      }, done && !claimed ? 0x3f9560 : C.panelLight, 20);
-      b.setEnabled(done && !claimed);
-      layer.add(b.root);
-    });
+    const draw = () => {
+      body.removeAll(true);
+      const s = load();
+      const d = dailyOf(s);
+      rows.forEach((m, i) => {
+        const y = top + 172 + i * 112;
+        const all = m.id === ALL_DONE.id;
+        const prog = all ? MISSIONS.filter((x) => missionDone(s, x.id)).length : d.prog[m.id] ?? 0;
+        const claimed = d.claimed.includes(m.id);
+        const done = missionDone(s, m.id);
+        body.add(panel(this, W / 2, y, 600, 98, all ? 0x2a2410 : 0x26314c, done && !claimed ? C.gold : C.line, 12));
+        body.add(txt(this, 82, y - 20, m.name, 22, all ? C.gold : C.white, true).setOrigin(0, 0.5));
+        const g = this.add.graphics();
+        drawBar(g, 82, y + 14, 260, 16, Math.min(prog, m.goal) / m.goal, done ? C.good : C.accent);
+        body.add(g);
+        body.add(txt(this, 360, y + 22, `${Math.min(prog, m.goal)}/${m.goal}`, 18, C.dim).setOrigin(0, 0.5));
+        const b = button(this, 570, y, 150, 64, claimed ? '받음' : `보석 ${m.gems}`, () => claim([m.id]), done && !claimed ? 0x3f9560 : C.panelLight, 20);
+        b.setEnabled(done && !claimed);
+        body.add(b.root);
+      });
+      const n = claimableMissions(s);
+      const all = button(this, W / 2 - 110, bottom - 66, 340, 76, n ? `모두 받기 (${n})` : '받을 보상이 없어요', () => claim(rows.map((m) => m.id)), 0x3f9560, 24);
+      all.setEnabled(n > 0);
+      body.add(all.root);
+    };
+    draw();
     layer.add(txt(this, W / 2, bottom - 128, '스킬은 전투 중 적을 처치하면 충전돼요', 17, C.dim));
-    layer.add(button(this, W / 2, bottom - 62, 240, 68, '닫기', close, C.panelLight, 24).root);
+    layer.add(button(this, W / 2 + 190, bottom - 66, 200, 76, '닫기', close, C.panelLight, 24).root);
   }
 
   // ── 챕터 지도 ───────────────────────────────────────────

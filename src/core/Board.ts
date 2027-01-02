@@ -11,6 +11,22 @@ export interface Stackable {
 /** 내부 값 1~4 (화면에는 별 0~3개 = 0성~3성). 같은 용사 + 같은 ★끼리만 합체 (★4 = 같은 용사 8명) */
 export const MAX_STAR = 4;
 
+/** 빙고가 될 수 있는 줄: 가로, 세로, (정사각형이면) 대각선 2개. 칸은 [열, 행] */
+export function bingoLines(cols: number, rows: number): [number, number][][] {
+  const n = (k: number) => Array.from({ length: k }, (_, i) => i);
+  const out: [number, number][][] = [];
+  for (const r of n(rows)) out.push(n(cols).map((c) => [c, r]));
+  for (const c of n(cols)) out.push(n(rows).map((r) => [c, r]));
+  if (cols === rows) out.push(n(cols).map((i) => [i, i]), n(cols).map((i) => [i, rows - 1 - i]));
+  return out;
+}
+/** 효과가 더 커지지 않는 줄 수 (이때 스킬이 모두 찬다) */
+export const BINGO_MAX = 5;
+/** 공격속도가 붙기 시작하는 줄 수 */
+export const BINGO_SPEED_AT = 3;
+export const bingoAtk = (n: number) => 1 + 0.1 * Math.min(BINGO_MAX, n);
+export const bingoSpd = (n: number) => (n >= BINGO_SPEED_AT ? 1.2 : 1);
+
 export type DropResult =
   | { kind: 'place'; col: number; row: number }
   | { kind: 'merge'; col: number; row: number }
@@ -19,7 +35,7 @@ export type DropResult =
 export class Board<T extends Stackable> {
   readonly columns: T[][];
 
-  /** 어떤 ★1 용사와도 합체되는 만능 용사 id 목록 */
+  /** 조커 용사 id 목록: 0성·1성 용사와 합체, 빙고 줄에서는 빈칸 하나를 대신한다 */
   wildcards = new Set<string>();
 
   constructor(readonly cols: number, readonly rows: number) {
@@ -35,10 +51,10 @@ export class Board<T extends Stackable> {
   preview(col: number, defId: string): DropResult {
     const t = this.top(col);
     // 같은 용사(★1)를 맨 위의 같은 용사 ★1 위에 떨어뜨리면 합체(★+1).
-    // 만능 용사도 자신과 같은 성급(★1) 위에서만 합체 → 용사 1명 몫 (★3 위에서 4명 몫을 하던 것 방지).
-    // 별이 붙은 다른 용사 위에는 그냥 쌓여 함께 서고, 만능 용사끼리는 보통 용사처럼 성급이 오른다
+    // 조커는 다른 용사 0성·1성(★1·★2) 위에서 합체. 2성부터는 너무 세지므로 그냥 쌓이고,
+    // 조커끼리는 합쳐지지 않는다 (조커만 모아 키우지 않고 다른 용사에게 쓰게)
     const wild = this.wildcards.has(defId);
-    if (t && t.star === 1 && (wild || t.defId === defId)) {
+    if (t && (wild ? t.star <= 2 && !this.wildcards.has(t.defId) : t.star === 1 && t.defId === defId)) {
       return { kind: 'merge', col, row: this.columns[col].length - 1 };
     }
     if (this.columns[col].length >= this.rows) return { kind: 'blocked', col };
@@ -75,7 +91,7 @@ export class Board<T extends Stackable> {
     while (c.length >= 2) {
       const a = c[c.length - 1];
       const b = c[c.length - 2];
-      if (a.defId !== b.defId || a.star !== b.star || b.star >= MAX_STAR) break;
+      if (a.defId !== b.defId || a.star !== b.star || b.star >= MAX_STAR || this.wildcards.has(a.defId)) break;
       c.pop();
       b.star += 1;
       onAbsorb?.(a, b);
@@ -122,6 +138,14 @@ export class Board<T extends Stackable> {
       this.columns[c].push(...keep);
     }
     return removed;
+  }
+
+  /** 완성된 빙고 줄. 다섯 칸이 다 차면 빙고, 조커가 낀 줄은 한 칸이 비어도 된다 */
+  bingos(): [number, number][][] {
+    return bingoLines(this.cols, this.rows).filter((l) => {
+      const us = l.map(([c, r]) => this.columns[c][r]).filter((u): u is T => !!u);
+      return us.length >= l.length - (us.some((u) => this.wildcards.has(u.defId)) ? 1 : 0);
+    });
   }
 
   all(): T[] {
