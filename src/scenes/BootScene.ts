@@ -131,18 +131,18 @@ function drawBattleUi(scene: Phaser.Scene) {
     c.fillRect(0, 4, W, 2);
   });
   // 용사 진형이 서는 돌 발판
-  canvasTex(scene, 'deck', 604, 366, (c) => {
+  canvasTex(scene, 'deck', 604, 420, (c) => {
     c.fillStyle = 'rgba(16,24,40,0.3)';
-    roundRectPath(c, 4, 10, 596, 354, 26);
+    roundRectPath(c, 4, 10, 596, 408, 26);
     c.fill();
-    const g = c.createLinearGradient(0, 0, 0, 360);
+    const g = c.createLinearGradient(0, 0, 0, 414);
     g.addColorStop(0, '#8c9bb8');
     g.addColorStop(1, '#5d6c8c');
     c.fillStyle = g;
-    roundRectPath(c, 6, 4, 592, 354, 24);
+    roundRectPath(c, 6, 4, 592, 408, 24);
     c.fill();
     c.fillStyle = '#4a5876';
-    roundRectPath(c, 13, 13, 578, 338, 18);
+    roundRectPath(c, 13, 13, 578, 392, 18);
     c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.35)';
     c.lineWidth = 3;

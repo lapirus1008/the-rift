@@ -925,6 +925,8 @@ async function run(browser, part) {
     });
     window.__seen = {};
     b.events.on('postupdate', () => {
+      // 느린 컴퓨터에서 오래 걸려도 광폭화한 적이 용사를 쓰러뜨리거나 성벽이 무너지지 않게
+      if (b.phase === 'fight') (b.lingerT = 0), (b.baseHp = b.stage.baseHp);
       for (const o of [...b.units, ...b.enemies]) if (o.img.active) {
         const k = o.img.texture.key.slice(4);
         window.__seen[k] = 1;
@@ -957,6 +959,16 @@ async function run(browser, part) {
       const rest = w.filter((k) => !window.__seen[k]);
       // 빠르게 공격하는 용사는 틈이 없으므로 잠깐 공격을 쉬게 한 뒤 때린다 (철벽 가드·기사의 피해 감소를 넘게)
       for (const u of b.units) if (rest.includes(`${u.def.id}_hurt`)) (u.cd = Math.max(u.cd, 1)), (u.hp = u.maxHp), b.damageUnit(u, u.maxHp * 0.15);
+      // 상대가 멀어 공격하지 못하는 용사 앞에는 적을 세워 준다
+      const idle = b.units.find((u) => rest.some((k) => k.startsWith(`${u.def.id}_atk`)) && !u.img.getData('busy'));
+      const foe = idle && b.enemies.find((e) => !e.dead && !e.def.flying && !e.def.boss);
+      if (foe) {
+        const p = b.pos.get(idle);
+        foe.target = undefined;
+        foe.x = p.x + 30;
+        foe.y = p.y - 50;
+        idle.cd = 0;
+      }
       // 박쥐는 성벽을 치면 사라지므로 다시 부른다
       if (rest.some((k) => k.startsWith('bat_')) && !b.enemies.some((e) => !e.dead && e.def.id === 'bat')) {
         b.spawnEnemy('bat', 360, 200);
@@ -972,7 +984,7 @@ async function run(browser, part) {
     }, want);
     await sleep(250);
   }
-  if (left.length) fail(`추가 동작이 화면에 안 나옴: ${left.join(', ')}`);
+  if (left.length) fail(`추가 동작이 화면에 안 나옴: ${left.join(', ')} (단계 ${await ev(() => { const b = window.__pt.battle(); return `${b.phase} · 웨이브 ${b.waveIdx + 1} · 남은 적 ${b.enemies.length}+${b.spawnQueue.length} · 용사 ${b.units.map((u) => u.def.id)}`; })})`);
   else ok(`추가 동작 ${want.length}종이 모두 나옴 (피격·걷기까지 ${Math.round(winAt / 1000)}초, 승리까지 ${Math.round((Date.now() - t0) / 1000)}초)`);
   await shot('추가동작');
   const stand = await ev(() => {
