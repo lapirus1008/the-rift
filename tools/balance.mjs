@@ -125,4 +125,4 @@ await Promise.all([...Array(4)].map(async () => {
   }
 }));
 await browser.close();
-process.kill(-server.pid);
+try { process.kill(-server.pid); } catch { /* 이미 꺼짐 */ }

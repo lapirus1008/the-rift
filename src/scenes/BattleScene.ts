@@ -2099,7 +2099,7 @@ export class BattleScene extends Phaser.Scene {
         const d = Math.hypot(dx, dy);
         if (d >= min || d === 0) continue;
         // 한 번에 조금씩만 밀어 좌우로 떨리지 않게
-        const push = Math.min(1.5, (min - d) * 0.15);
+        const push = Math.min(4, (min - d) * 0.4);
         const wa = a.def.boss ? 0.1 : 1;
         const wb = b.def.boss ? 0.1 : 1;
         a.x -= (dx / d) * push * wa;
